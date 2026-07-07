@@ -1,11 +1,20 @@
-"""自动截取系统页面截图"""
+"""自动截取系统页面截图
+
+前置：
+  1. 后端 FastAPI 跑在 8000（cd backend && uvicorn app.main:app --port 8000）
+  2. 前端 Next dev 跑在 4101（cd frontend && npm run dev）  ← 注意端口是 4101 不是 3000
+  3. pip install playwright && playwright install chromium
+
+执行：python docs/take_screenshots.py
+"""
 import os
 from playwright.sync_api import sync_playwright
 
 SCREENSHOTS_DIR = os.path.join(os.path.dirname(__file__), "screenshots")
 os.makedirs(SCREENSHOTS_DIR, exist_ok=True)
 
-BASE_URL = "http://localhost:3000"
+# dev server 实际端口 4101（package.json: next dev -p 4101）
+BASE_URL = os.environ.get("SCREENSHOT_BASE_URL", "http://localhost:4101")
 
 def take_screenshots():
     with sync_playwright() as p:

@@ -41,18 +41,6 @@ import { displayTierLabel, displayTierTone, sanitizeDisplayText, signalTypeLabel
 export default function AdminPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
-
-  if (user && user.role !== "admin") {
-    return (
-      <div className="mx-auto max-w-[960px] p-6" style={{ background: "var(--bg-page)" }}>
-        <EmptyState
-          message="权限不足"
-          description="当前账号可以使用研究功能，但无权访问管理员运行驾驶舱。请使用管理员账号登录后再查看。"
-        />
-      </div>
-    );
-  }
-
   const [activeTab, setActiveTab] = useState("overview");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -65,6 +53,17 @@ export default function AdminPage() {
     setMsg({ type, text });
     setTimeout(() => setMsg(null), 3000);
   };
+
+  if (user && user.role !== "admin") {
+    return (
+      <div className="mx-auto max-w-[960px] p-6" style={{ background: "var(--bg-page)" }}>
+        <EmptyState
+          message="权限不足"
+          description="当前账号可以使用研究功能，但无权访问管理员运行驾驶舱。请使用管理员账号登录后再查看。"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6 max-w-[1400px] mx-auto" style={{ background: "var(--bg-page)" }}>
@@ -130,6 +129,15 @@ const ratingColors: Record<string, string> = {
   WATCH: "bg-amber-500/15 text-amber-400 border-amber-500/30",
   REDUCE: "bg-orange-500/15 text-orange-400 border-orange-500/30",
   SELL: "bg-red-500/15 text-red-400 border-red-500/30",
+};
+
+const RATING_LABELS: Record<string, string> = {
+  BUY: "关注增强",
+  ADD: "观察增强",
+  WATCH: "持续观察",
+  REDUCE: "风险升高",
+  SELL: "回避观察",
+  DATA_INSUFFICIENT: "数据质量受限",
 };
 
 const signalColors: Record<string, string> = {
@@ -679,12 +687,12 @@ function StocksTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =>
                     <td className="py-2.5 px-3">
                       {editing?.id === s.id ? (
                         <select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })} className="px-2 py-1 bg-white/[0.06] border border-primary-500/30 rounded text-xs text-dark-text">
-                          <option value="ACTIVE">ACTIVE</option>
-                          <option value="DELISTED">DELISTED</option>
-                          <option value="SUSPENDED">SUSPENDED</option>
+                          <option value="ACTIVE">正常</option>
+                          <option value="DELISTED">已退市</option>
+                          <option value="SUSPENDED">停牌</option>
                         </select>
                       ) : (
-                        <Badge text={s.status} className={s.status === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-red-500/10 text-red-400 border-red-500/20"} />
+                        <Badge text={s.status === "ACTIVE" ? "正常" : s.status === "DELISTED" ? "已退市" : s.status === "SUSPENDED" ? "停牌" : s.status} className={s.status === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-red-500/10 text-red-400 border-red-500/20"} />
                       )}
                     </td>
                     <td className="py-2.5 px-3">
@@ -763,7 +771,7 @@ function ScoresTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =>
           </div>
           <select value={rating} onChange={(e) => { setRating(e.target.value); setPage(1); }} className="px-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg text-sm text-dark-text">
             <option value="">{t("admin.allRatings")}</option>
-            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{r}</option>)}
+            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{RATING_LABELS[r] || r}</option>)}
           </select>
         </div>
       </GlassCard>
@@ -799,10 +807,10 @@ function ScoresTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =>
                       <td className="py-2.5 px-2">
                         {isEditing ? (
                           <select value={editing.rating} onChange={(e) => setEditing({ ...editing, rating: e.target.value })} className="px-1.5 py-1 bg-white/[0.06] border border-primary-500/30 rounded text-xs">
-                            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{r}</option>)}
+                            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{RATING_LABELS[r] || r}</option>)}
                           </select>
                         ) : (
-                          <Badge text={s.rating} className={ratingColors[s.rating]} />
+                          <Badge text={RATING_LABELS[s.rating] || s.rating} className={ratingColors[s.rating]} />
                         )}
                       </td>
                       <td className="py-2.5 px-2 text-xs text-dark-muted">{s.score_date}</td>
@@ -871,13 +879,13 @@ function SignalsTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =
   const handleExpire = async (sig: AdminSignalItem) => {
     try {
       await updateAdminSignal(sig.id, { status: "EXPIRED" });
-      showMsg("ok", t("admin.signalVoided", { type: sig.signal_type }));
+      showMsg("ok", t("admin.signalVoided", { type: RATING_LABELS[sig.signal_type] || sig.signal_type }));
       fetchSignals();
     } catch (e: any) { showMsg("err", e.message || t("admin.operationFailed")); }
   };
 
   const handleDelete = async (sig: AdminSignalItem) => {
-    if (!confirm(t("admin.confirmDeleteSignal", { symbol: sig.symbol, type: sig.signal_type }))) return;
+    if (!confirm(t("admin.confirmDeleteSignal", { symbol: sig.symbol, type: RATING_LABELS[sig.signal_type] || sig.signal_type }))) return;
     try {
       await deleteAdminSignal(sig.id);
       showMsg("ok", t("admin.signalDeleted"));
@@ -894,13 +902,13 @@ function SignalsTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =
           </div>
           <select value={sigType} onChange={(e) => { setSigType(e.target.value); setPage(1); }} className="px-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg text-sm text-dark-text">
             <option value="">{t("admin.allTypes")}</option>
-            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{r}</option>)}
+            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{RATING_LABELS[r] || r}</option>)}
           </select>
           <select value={sigStatus} onChange={(e) => { setSigStatus(e.target.value); setPage(1); }} className="px-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg text-sm text-dark-text">
             <option value="">{t("admin.allStatus")}</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="EXPIRED">EXPIRED</option>
-            <option value="EXECUTED">EXECUTED</option>
+            <option value="ACTIVE">正常</option>
+            <option value="EXPIRED">已过期</option>
+            <option value="EXECUTED">已执行</option>
           </select>
         </div>
       </GlassCard>
@@ -926,10 +934,10 @@ function SignalsTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =
                       <td className="py-2.5 px-2">
                         {isEditing ? (
                           <select value={editing.signal_type} onChange={(e) => setEditing({ ...editing, signal_type: e.target.value })} className="px-1.5 py-1 bg-white/[0.06] border border-primary-500/30 rounded text-xs">
-                            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{r}</option>)}
+                            {["BUY", "ADD", "WATCH", "REDUCE", "SELL"].map((r) => <option key={r} value={r}>{RATING_LABELS[r] || r}</option>)}
                           </select>
                         ) : (
-                          <Badge text={s.signal_type} className={signalColors[s.signal_type]} />
+                          <Badge text={RATING_LABELS[s.signal_type] || s.signal_type} className={signalColors[s.signal_type]} />
                         )}
                       </td>
                       {(["entry_price", "target_price", "stop_loss_price"] as const).map((field) => (
@@ -947,7 +955,7 @@ function SignalsTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) =
                             {["ACTIVE", "EXPIRED", "EXECUTED"].map((r) => <option key={r} value={r}>{r}</option>)}
                           </select>
                         ) : (
-                          <Badge text={s.status} className={s.status === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-dark-muted/10 text-dark-muted border-white/10"} />
+                          <Badge text={s.status === "ACTIVE" ? "正常" : s.status === "EXPIRED" ? "已过期" : s.status === "EXECUTED" ? "已执行" : s.status} className={s.status === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-dark-muted/10 text-dark-muted border-white/10"} />
                         )}
                       </td>
                       <td className="py-2.5 px-2 text-xs text-dark-muted">{s.signal_date}</td>

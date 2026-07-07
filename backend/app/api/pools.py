@@ -216,14 +216,52 @@ def _empty_pool_message(system_status: dict, diagnostics_summary: dict | None = 
     return f"当前暂无可正式展示的股票池。真实评分样本已接入({real_count}只)，但当前样本多处于风险观察或数据质量受限状态，尚未达到该股票池筛选门槛。"
 
 
+from datetime import datetime, timedelta
+import copy
+
+_pools_cache: dict[str, dict] = {}
+_POOLS_CACHE_TTL = 300
+
+
 @router.get("")
 def get_stock_pool(
     type: str = Query("quality", description="pool type"),
     limit: int = Query(30, ge=1, le=30, description="max items"),
     include_demo: bool = Query(False, description="是否包含演示评分"),
+    refresh: bool = Query(False, description="Skip cache and force refresh"),
     db: Session = Depends(get_db),
 ):
     include_demo = include_demo_enabled(include_demo)
+    cache_key = f"pools:type={type}:include_demo={str(include_demo).lower()}"
+
+    # 尝试读缓存
+    if not refresh:
+        entry = _pools_cache.get(cache_key)
+        if entry and datetime.now() < entry["expires_at"]:
+            result = copy.deepcopy(entry["payload"])
+            result.setdefault("meta", {})
+            result["meta"]["cacheHit"] = True
+            result["meta"]["cacheTtlSeconds"] = _POOLS_CACHE_TTL
+            result["meta"]["generatedAt"] = entry["generated_at"]
+            return result
+
+    generated_at = datetime.now().isoformat(timespec="seconds")
+    payload = _build_stock_pool(db, type, limit, include_demo)
+    payload.setdefault("meta", {})
+    payload["meta"]["cacheHit"] = False
+    payload["meta"]["cacheTtlSeconds"] = _POOLS_CACHE_TTL
+    payload["meta"]["generatedAt"] = generated_at
+
+    # 写缓存
+    _pools_cache[cache_key] = {
+        "payload": copy.deepcopy(payload),
+        "generated_at": generated_at,
+        "expires_at": datetime.now() + timedelta(seconds=_POOLS_CACHE_TTL),
+    }
+    return payload
+
+
+def _build_stock_pool(db: Session, type: str, limit: int, include_demo: bool) -> dict:
     system_status = build_system_status(db)
     summary = build_research_display_summary(db, include_demo=include_demo)
     diagnostics = summary["diagnostics"]

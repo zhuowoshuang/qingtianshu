@@ -40,7 +40,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen" style={{ background: "var(--bg-page)" }}>
         <Sidebar />
-        <main className={`flex-1 transition-all duration-300 ${collapsed ? "ml-16" : "ml-60"}`}>
+        <main
+          className={`flex-1 transition-all duration-300 ${
+            collapsed ? "lg:ml-16" : "lg:ml-60"
+          }`}
+        >
           <div className="mx-auto flex min-h-screen max-w-2xl items-center justify-center p-6">
             <div className="card w-full p-8 text-center">
               <p className="text-sm font-semibold text-primary-600">权限不足</p>
@@ -61,7 +65,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen" style={{ background: "var(--bg-page)" }}>
       <Sidebar />
-      <main className={`flex-1 transition-all duration-300 ${collapsed ? "ml-16" : "ml-60"}`}>
+      <main
+        className={`flex-1 transition-all duration-300 ${
+          collapsed ? "lg:ml-16" : "lg:ml-60"
+        }`}
+      >
         {children}
       </main>
     </div>

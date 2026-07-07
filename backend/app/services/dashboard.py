@@ -113,7 +113,6 @@ def _empty_dashboard(meta: dict | None = None) -> dict:
             "valuation_gap": {},
             "recent_reports": [],
             "backtest_entry": {},
-            "demo_entry": {},
         },
         "meta": meta or {},
     }
@@ -498,13 +497,7 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
         "date_range": f"{date_range_row[0]} ~ {date_range_row[1]}" if date_range_row and date_range_row[0] else None,
     }
 
-    # --- 7. demo_entry ---
-    demo_entry = {
-        "demo_score_count": system_status.get("demo_score_count", 0),
-        "enabled": True,
-        "label": "演示评分数据（quick_seed_demo）",
-    }
-
+    # --- 7. demo_entry（仅在 include_demo=true 时返回）---
     dashboard_sections = {
         "data_coverage": data_coverage,
         "core_ready_samples": core_ready_samples,
@@ -512,8 +505,17 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
         "valuation_gap": valuation_gap,
         "recent_reports": recent_reports,
         "backtest_entry": backtest_entry,
-        "demo_entry": demo_entry,
     }
+    if include_demo:
+        dashboard_sections["demo_entry"] = {
+            "demo_score_count": system_status.get("demo_score_count", 0),
+            "enabled": True,
+            "label": "演示评分数据（quick_seed_demo）",
+            "isDemo": True,
+            "dataBoundary": "demo",
+            "sourceLabel": "演示数据",
+            "demoDisclaimer": "该数据仅用于演示，不参与正式研究结论",
+        }
 
     return {
         "market_summary": market_a + market_hk,

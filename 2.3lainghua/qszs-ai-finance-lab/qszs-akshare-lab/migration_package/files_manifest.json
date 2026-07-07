@@ -1,0 +1,106 @@
+{
+  "safe_to_migrate": [
+    {
+      "source_file": "app/market_snapshot_router.py",
+      "purpose": "A股/HK快照多源fallback路由",
+      "reason": "已验证13+8核心池全部通过, dual-source稳定",
+      "dependencies": ["app/providers/direct_http.py", "app/providers/tencent_kline.py"],
+      "migration_risk": "LOW",
+      "required_tests": ["snapshot返回price+PE+PB(港股PB=null)"]
+    },
+    {
+      "source_file": "app/kline_router.py",
+      "purpose": "A股/HK K线多源fallback路由",
+      "reason": "code非空已修复, 21只全部通过回归, upsert无重复",
+      "dependencies": ["app/akshare_provider.py", "app/providers/tencent_kline.py"],
+      "migration_risk": "LOW",
+      "required_tests": ["kline code非空", "21只分组bars>=60"]
+    },
+    {
+      "source_file": "app/normalizer.py",
+      "purpose": "字段标准化, 代码标准化, 安全类型转换, 单位推断",
+      "reason": "已验证A股/HK代码格式统一, safe_float/safe_int逻辑正确",
+      "dependencies": [],
+      "migration_risk": "LOW",
+      "required_tests": ["sh600519→600519", "1810.HK→01810"]
+    },
+    {
+      "source_file": "app/providers/direct_http.py",
+      "purpose": "Sina + Tencent 直连 HTTP 快照",
+      "reason": "绕过东财push2反爬, 稳定0.1s响应",
+      "dependencies": ["requests"],
+      "migration_risk": "LOW",
+      "required_tests": ["HTTP 200", "price/PE/PB字段解析"]
+    },
+    {
+      "source_file": "app/providers/tencent_kline.py",
+      "purpose": "Tencent A股/HK K线 + HK估值快照",
+      "reason": "A股4只+HK6只失败股票的fallback修复源",
+      "dependencies": ["requests"],
+      "migration_risk": "LOW",
+      "required_tests": ["K线 >=60 bars", "HK PE+市值可用"]
+    },
+    {
+      "source_file": "app/storage.py (DDL + upsert逻辑)",
+      "purpose": "6表DDL + upsert + provider_stats",
+      "reason": "通过回归测试, upsert无重复, code非空校验有效",
+      "dependencies": [],
+      "migration_risk": "MEDIUM (需SQLite→PostgreSQL适配)",
+      "required_tests": ["upsert无重复", "code空值拒绝写入"]
+    },
+    {
+      "source_file": "scripts/regression_core_data_integrity.py",
+      "purpose": "核心数据完整性回归测试",
+      "reason": "8项检查全部通过, 迁移前后必备验证",
+      "dependencies": [],
+      "migration_risk": "LOW",
+      "required_tests": ["exit code = 0"]
+    }
+  ],
+  "migrate_with_adapter": [
+    {
+      "source_file": "app/data_quality.py (L1/L2部分)",
+      "purpose": "Readiness分级: L1_BROWSABLE, L2_ANALYZABLE, L2_ANALYZABLE_WITH_PB_MISSING",
+      "reason": "分类逻辑已验证, 但需适配主项目DB查询方式",
+      "dependencies": ["app/storage.py"],
+      "migration_risk": "MEDIUM",
+      "required_tests": ["13 L2_ANALYZABLE", "8 L2_PB_MISSING"]
+    },
+    {
+      "source_file": "app/report_builder.py (非AI部分)",
+      "purpose": "Markdown数据摘要生成",
+      "reason": "输出格式已验证, 但需对接主项目报告系统",
+      "dependencies": ["app/storage.py"],
+      "migration_risk": "LOW",
+      "required_tests": ["报告含数据来源/缺失字段/免责声明"]
+    }
+  ],
+  "do_not_migrate": [
+    {
+      "source_file": "app/ai_report.py (空壳)",
+      "purpose": "AI研究观察",
+      "reason": "未实现, L3_REPORTABLE=0, 财务/新闻数据未入库",
+      "migration_risk": "N/A"
+    },
+    {
+      "source_file": "app/akshare_provider.py (spot_em部分)",
+      "purpose": "东财spot_em接口",
+      "reason": "东财push2在当前网络环境100%失败, 已被tencent/sina直连替代",
+      "migration_risk": "N/A"
+    }
+  ],
+  "future_phase": [
+    {
+      "source_file": "scripts/fetch_financials.py",
+      "purpose": "财务指标采集",
+      "reason": "接口已probe但未实现采集入库",
+      "precondition": "A股 financial probe 真实字段验证"
+    },
+    {
+      "source_file": "app/ai_report.py (实现后)",
+      "purpose": "AI报告",
+      "reason": "需财务/新闻/公告先入库, 再接入LLM",
+      "precondition": "财务+新闻+公告数据链路打通 + L3_REPORTABLE启用"
+    }
+  ]
+}

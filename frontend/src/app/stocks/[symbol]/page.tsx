@@ -2,101 +2,203 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AlertTriangle, CheckCircle2, HelpCircle, Info, XCircle } from "lucide-react";
 
 import TopSearch from "@/components/TopSearch";
-import ScoreBreakdown from "@/components/ScoreBreakdown";
-import CandlestickChart from "@/components/charts/CandlestickChart";
+import KlineFullscreenModal from "@/components/charts/KlineFullscreenModal";
+import TradingViewKlineChart from "@/components/charts/TradingViewKlineChart";
+import StockQuoteMetricsCard from "@/components/stocks/StockQuoteMetricsCard";
 import GlassCard from "@/components/ui/GlassCard";
-import DataStatusBadge from "@/components/ui/DataStatusBadge";
-import SimulatedDataNotice from "@/components/ui/SimulatedDataNotice";
 import { SkeletonCard } from "@/components/ui/Skeleton";
-import TabSwitch from "@/components/ui/TabSwitch";
-import ChartTooltip from "@/components/ui/ChartTooltip";
-import { getStockDetail } from "@/lib/api";
-import {
-  displayTierLabel,
-  displayTierTone,
-  formatPercent,
-  marketLabel,
-  readinessLabel,
-  sanitizeDisplayText,
-  signalTypeClass,
-  signalTypeLabel,
-} from "@/lib/utils";
-import type { StockDetail } from "@/types";
+import { mapSignalLabel, mapSourceLabel } from "@/lib/displayMappers";
+import { normalizeKlines } from "@/lib/technicalIndicators";
+import { formatPrice, formatChangePct } from "@/lib/formatters";
+import { sanitizeDisplayText } from "@/lib/utils";
+import { getFreeStockDetail } from "@/services/freeStockApi";
+import type { StockDetailResponse } from "@/types/freeStock";
 
-type TabKey = "overview" | "financial" | "score" | "signal" | "reports";
+// ── 数据状态等级 ──
+type DataTier = "real" | "partial" | "insufficient" | "demo";
 
-function statusRows(data: StockDetail) {
-  return [
-    { label: "行情数据", value: data.latest_price ? "有" : "暂无" },
-    { label: "财务数据", value: data.financial_metrics?.length ? `${data.financial_metrics.length} 期` : "暂无" },
-    { label: "技术指标", value: data.technical_indicators ? "有" : "暂无" },
-    { label: "真实评分", value: data.score ? "有" : "暂无" },
-    { label: "报告摘要", value: data.reports?.length ? "有" : "无" },
-  ];
+function deriveDataTier(data: StockDetailResponse | null): DataTier {
+  if (!data) return "insufficient";
+  const ag = data.aggregateLineage;
+  // 演示评分标记
+  if (data.scoreStatus === "unavailable_due_to_mixed_source") return "demo";
+  if (data.scoreConfidence === "low" && data.score === null) return "insufficient";
+  // 聚合可用性
+  if (ag?.usable) return "real";
+  if (ag && !ag.usable) {
+    // 部分可用但未完全满足
+    const statuses = Object.values(ag.componentStatuses || {});
+    if (statuses.some((s) => s === "tushare_live" || s === "tushare_cache" || s === "public_live")) return "partial";
+  }
+  if (data.quote && data.klines.length >= 5) return "partial";
+  return "insufficient";
 }
 
+const dataTierConfig: Record<DataTier, { label: string; icon: typeof CheckCircle2; tone: string; desc: string }> = {
+  real: { label: "真实数据", icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700 border-emerald-200", desc: "行情、估值、财务数据完整，评分基于真实数据计算" },
+  partial: { label: "部分真实", icon: Info, tone: "bg-amber-50 text-amber-700 border-amber-200", desc: "部分数据可用，部分字段缺失或来自缓存，仅供研究观察" },
+  insufficient: { label: "数据不足", icon: HelpCircle, tone: "bg-slate-100 text-slate-600 border-slate-200", desc: "当前数据不足以形成正式研究结论，待数据补齐" },
+  demo: { label: "演示数据", icon: AlertTriangle, tone: "bg-red-50 text-red-700 border-red-200", desc: "当前评分来自演示样本，不代表真实投研结论，不构成投资建议" },
+};
+
+function DataStatusBanner({ tier, data }: { tier: DataTier; data: StockDetailResponse | null }) {
+  const config = dataTierConfig[tier];
+  const Icon = config.icon;
+
+  const missingFields: string[] = [];
+  if (data) {
+    if (!data.valuation?.pe && !data.valuation?.pb) missingFields.push("PE/PB");
+    if (!data.financial?.roe && !data.financial?.eps) missingFields.push("ROE/EPS");
+    if (data.klines.length < 5) missingFields.push("K线数据");
+    if (data.score === null) missingFields.push("评分");
+  }
+
+  const warnings: string[] = [];
+  if (data?.scoreWarnings?.length) warnings.push(...data.scoreWarnings);
+  if (data?.aggregateLineage?.reasons?.length) {
+    for (const r of data.aggregateLineage.reasons) {
+      if (r && !warnings.includes(r)) warnings.push(r);
+    }
+  }
+
+  return (
+    <div className={`rounded-xl border px-4 py-3 ${config.tone}`}>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="flex items-center gap-2">
+          <Icon className="h-5 w-5 flex-shrink-0" />
+          <span className="text-sm font-bold">{config.label}</span>
+        </div>
+        <span className="text-sm opacity-80">{config.desc}</span>
+      </div>
+      {missingFields.length > 0 && (
+        <p className="mt-1.5 text-xs opacity-75">
+          缺失字段：{missingFields.join("、")}
+        </p>
+      )}
+      {data?.quote?.updatedAt && (
+        <p className="mt-0.5 text-xs opacity-65">
+          最新行情日期：{data.quote.updatedAt}{" "}
+          {data.klines.length > 0 && data.klines[data.klines.length - 1]?.date
+            ? `/ K线截至：${data.klines[data.klines.length - 1].date}`
+            : ""}
+        </p>
+      )}
+      {warnings.length > 0 && (
+        <div className="mt-1.5 space-y-0.5">
+          {warnings.slice(0, 3).map((w, i) => (
+            <p key={i} className="text-xs opacity-70">• {w}</p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SourceBadge({ status }: { status: string }) {
+  const text = mapSourceLabel(status);
+  const tone =
+    status === "stale_cache" || status === "legacy_stale_cache"
+      ? "bg-amber-50 text-amber-700"
+      : status === "public_live" || status === "tushare_live"
+      ? "bg-emerald-50 text-emerald-700"
+      : "bg-slate-100 text-slate-600";
+
+  return <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${tone}`}>{text}</span>;
+}
+
+function RatingBadge({ rating, scoreSource }: { rating: string; scoreSource?: string }) {
+  // 演示评分不显示评级
+  if (scoreSource === "quick_seed_demo" || scoreSource === "simplified_tushare_model") {
+    return <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-slate-100 text-slate-500">研究观察</span>;
+  }
+  const label = rating === "推荐" ? "重点观察" : mapSignalLabel(rating);
+  const tone =
+    label === "高关注观察" || label === "重点观察"
+      ? "bg-emerald-50 text-emerald-700"
+      : label === "风险升高" || label === "风险回避观察"
+      ? "bg-amber-50 text-amber-700"
+      : "bg-blue-50 text-blue-700";
+
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tone}`}>{label}</span>;
+}
+
+function ScoreDisplay({ data }: { data: StockDetailResponse }) {
+  const scoreSource = data.scoreSource || "";
+  const isDemo = scoreSource === "quick_seed_demo";
+  const isSimplified = scoreSource === "simplified_tushare_model";
+
+  if (isDemo) {
+    return (
+      <span className="flex items-center gap-1.5">
+        <span className="text-sm font-medium text-slate-400 line-through">观察分 {data.score}</span>
+        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-600">演示数据</span>
+      </span>
+    );
+  }
+
+  if (data.score === null || data.score === undefined) {
+    return (
+      <span className="text-sm text-slate-400">评分待生成</span>
+    );
+  }
+
+  const confidence = data.scoreConfidence;
+  const confidenceBadge = confidence === "low"
+    ? { label: "低置信度", tone: "bg-amber-50 text-amber-600" }
+    : confidence === "medium"
+    ? { label: "中等置信度", tone: "bg-blue-50 text-blue-600" }
+    : null;
+
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="text-sm font-semibold text-[var(--text-primary)]">
+        简化观察分 {data.score}
+        {isSimplified ? <span className="ml-1 text-[10px] font-normal text-slate-400">（简化模型）</span> : null}
+      </span>
+      {confidenceBadge ? (
+        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${confidenceBadge.tone}`}>
+          {confidenceBadge.label}
+        </span>
+      ) : null}
+      <RatingBadge rating={data.rating} scoreSource={scoreSource} />
+    </span>
+  );
+}
+
+// ── Main ──
 export default function StockDetailPage() {
   const params = useParams();
   const router = useRouter();
   const symbol = String(params.symbol || "");
-  const [data, setData] = useState<StockDetail | null>(null);
+  const [data, setData] = useState<StockDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<TabKey>("overview");
-  const [chartMode, setChartMode] = useState<"kline" | "line">("kline");
-
-  const canRenderKline = data?.price_data_quality?.can_render_kline === true;
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
   useEffect(() => {
-    if (!data) return;
-    setChartMode(data.price_data_quality?.can_render_kline ? "kline" : "line");
-  }, [data]);
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const nextData = await getStockDetail(symbol);
-        setData(nextData);
-      } catch (err) {
+    setLoading(true);
+    setError("");
+    getFreeStockDetail(symbol)
+      .then(setData)
+      .catch((err) => {
         setData(null);
-        setError(err instanceof Error ? err.message : "个股详情加载失败");
-      } finally {
-        setLoading(false);
-      }
-    };
-    void load();
+        setError(err instanceof Error ? err.message : "数据加载失败");
+      })
+      .finally(() => setLoading(false));
   }, [symbol]);
 
-  const hasNoData = Boolean(
-    data &&
-      !data.latest_price &&
-      (!data.price_history || data.price_history.length === 0) &&
-      !data.score
-  );
+  const rawKlines = useMemo(() => {
+    if (data?.klines?.length) return data.klines;
+    if (data?.price_history?.length) return data.price_history;
+    return [];
+  }, [data?.klines, data?.price_history]);
 
-  const isNotFound = /未找到|not found|404/i.test(error);
-  const isTimeout = /超时|timeout|network|服务/i.test(error);
-  const latestClose = data?.latest_price?.close;
-  const previousClose = data?.price_history?.length && data.price_history.length > 1 ? data.price_history[data.price_history.length - 2]?.close : null;
-  const changePct = useMemo(() => {
-    if (typeof latestClose === "number" && typeof previousClose === "number" && previousClose !== 0) {
-      return ((latestClose - previousClose) / previousClose) * 100;
-    }
-    return null;
-  }, [latestClose, previousClose]);
-
-  const tabs = [
-    { key: "overview", label: "概览" },
-    { key: "financial", label: "财务" },
-    { key: "score", label: "评分" },
-    { key: "signal", label: "信号" },
-    { key: "reports", label: "报告" },
-  ] as const;
+  const chartKlines = useMemo(() => normalizeKlines(rawKlines), [rawKlines]);
+  const canRenderKline = chartKlines.length >= 5;
+  const dataTier = deriveDataTier(data);
 
   if (loading) {
     return (
@@ -107,264 +209,156 @@ export default function StockDetailPage() {
     );
   }
 
-  if (!data) {
+  if (error || !data?.quote) {
     return (
       <div className="mx-auto max-w-[900px] p-6" style={{ background: "var(--bg-page)" }}>
         <TopSearch />
         <div className="card mt-6 py-12 text-center">
-          <p className="mb-2 text-h3">{isNotFound ? "未找到该股票" : isTimeout ? "请求超时，请检查后端服务状态。" : "该股票详情暂时不可用"}</p>
-          <p className="text-caption">{error || "请检查股票代码、登录状态或后端服务状态。"}</p>
-          <div className="mt-4 flex justify-center gap-3">
-            <button onClick={() => router.push("/stocks")} className="btn-secondary px-4 py-2 text-sm">返回股票库</button>
-            <button onClick={() => router.push("/stocks/002415")} className="btn-secondary px-4 py-2 text-sm">查看海康威视</button>
-            <button onClick={() => router.push("/stocks/600519")} className="btn-secondary px-4 py-2 text-sm">查看贵州茅台</button>
-          </div>
+          <p className="mb-2 text-h3">未找到该股票数据</p>
+          <p className="text-caption">{error || `股票 ${symbol} 暂无可用行情`}</p>
+          <button onClick={() => router.push("/stocks")} className="btn-primary mt-4 px-5 py-2 text-sm">
+            返回股票库
+          </button>
         </div>
       </div>
     );
   }
 
-  if (hasNoData) {
-    return (
-      <div className="mx-auto max-w-[980px] p-6" style={{ background: "var(--bg-page)" }}>
-        <TopSearch />
-        <div className="card mt-6 space-y-6 py-10">
-          <div className="text-center">
-            <p className="mb-2 text-h3">该股票暂无可展示的行情与评分数据</p>
-            <p className="text-caption mt-2">
-              {sanitizeDisplayText(data.stock.name)}（{data.stock.symbol}）已在股票基础库中，但当前暂无行情、财务、技术指标或真实评分数据。
-              这不代表系统错误，而是该股票尚未进入当前真实数据覆盖范围。
-            </p>
-            {data.reports?.length ? <p className="mt-3 text-sm text-[var(--text-secondary)]">该股票已有数据状态报告，但个股详情链路尚未补齐。</p> : null}
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-            {statusRows(data).map((item) => (
-              <div key={item.label} className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 text-center text-sm">
-                {item.label}：{item.value}
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={() => router.push("/stocks")} className="btn-secondary px-4 py-2 text-sm">返回股票库</button>
-            <button onClick={() => router.push("/stocks/002415")} className="btn-secondary px-4 py-2 text-sm">查看海康威视</button>
-            <button onClick={() => router.push("/stocks/600519")} className="btn-secondary px-4 py-2 text-sm">查看贵州茅台</button>
-            <button onClick={() => router.push("/reports")} className="btn-secondary px-4 py-2 text-sm">查看已有报告</button>
-            <button onClick={() => router.push("/stocks?include_demo=true")} className="btn-primary px-4 py-2 text-sm">查看演示数据</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const quote = data.quote;
+  const latestPrice = quote?.latestPrice ?? null;
+  const changePct = quote?.changePct ?? null;
+  const stockName = quote?.name || data?.displayName || symbol;
+  const stockSector = data?.profile?.industry || quote?.sector || "";
+  const klineSourceLabel = data?.klines?.length ? "行情缓存" : data?.price_history?.length ? "本地历史行情" : "样本不足";
 
   return (
     <div className="mx-auto max-w-[1320px] space-y-6 p-6" style={{ background: "var(--bg-page)" }}>
       <TopSearch />
 
+      {/* ── 数据状态横幅 ── */}
+      <DataStatusBanner tier={dataTier} data={data} />
+
       <GlassCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-[var(--text-heading)]">{sanitizeDisplayText(data.stock.name)}</h1>
-              <span className="font-mono text-sm font-semibold text-[var(--text-secondary)]">{data.stock.symbol}</span>
-              <DataStatusBadge label={marketLabel(data.stock.market)} tone="database" />
-              <DataStatusBadge label={readinessLabel(data.data_readiness?.readiness_level)} tone={displayTierTone(data.data_readiness?.readiness_level)} />
-              {data.score?.score_source ? <DataStatusBadge label={sanitizeDisplayText(data.score.score_label, "待核验")} tone={data.score.score_source === "real_calculated" ? "live" : "simulated"} /> : null}
+              <h1 className="text-2xl font-bold text-[var(--text-heading)]">{sanitizeDisplayText(stockName)}</h1>
+              <span className="font-mono text-sm font-semibold text-[var(--text-secondary)]">{symbol}</span>
+              {quote?.sourceStatus ? <SourceBadge status={quote.sourceStatus} /> : null}
+              <ScoreDisplay data={data} />
             </div>
             <p className="text-sm text-[var(--text-secondary)]">
-              {sanitizeDisplayText(data.stock.industry || "暂无行业标签")}
-              {data.stock.exchange ? ` · ${data.stock.exchange}` : ""}
+              {stockSector || <span className="text-slate-400">行业待接入</span>}
+              {data?.profile?.exchange ? ` / ${data.profile.exchange}` : ""}
+              {data?.profile?.area ? ` / ${data.profile.area}` : ""}
             </p>
+            {/* 仅在非演示且数据真实时显示投资逻辑 */}
+            {data?.entryLogic && dataTier !== "demo" ? (
+              <p className="text-xs text-[var(--text-secondary)]">观察逻辑：{data.entryLogic}</p>
+            ) : null}
+            {/* 演示数据警告 */}
+            {dataTier === "demo" ? (
+              <p className="text-xs text-red-600 font-medium">
+                ⚠️ 此评分来自演示样本，不代表正式投研结论，不构成投资建议。
+              </p>
+            ) : null}
+            {/* 数据不足警告 */}
+            {dataTier === "insufficient" ? (
+              <p className="text-xs text-amber-600 font-medium">
+                当前数据不足以形成正式评分结论，建议关注数据完善后再进行评估。
+              </p>
+            ) : null}
           </div>
 
           <div className="text-right">
-            <p className="font-mono text-4xl font-bold text-primary-500">{latestClose != null ? latestClose.toFixed(2) : "暂无"}</p>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{changePct != null ? formatPercent(changePct) : "暂无涨跌幅"}</p>
+            <p className="font-mono text-4xl font-bold text-primary-500">{formatPrice(latestPrice)}</p>
+            <p className={`mt-1 text-sm font-medium ${changePct != null && changePct > 0 ? "text-red-600" : changePct != null && changePct < 0 ? "text-green-600" : "text-slate-500"}`}>
+              {changePct != null ? formatChangePct(changePct) : "暂无涨跌幅"}
+            </p>
+            {quote?.updatedAt ? <p className="text-[10px] text-slate-400">更新 {quote.updatedAt}</p> : null}
           </div>
         </div>
 
-        <div className="mt-4">
-          <SimulatedDataNotice
-            title="数据状态说明"
-            badges={[
-              { label: `行情更新 ${data.latest_updates?.price || "暂无"}`, tone: "database" },
-              { label: `财务更新 ${data.latest_updates?.financial || "暂无"}`, tone: "database" },
-              { label: "研究辅助系统 / 非投资建议", tone: "simulated" },
-            ]}
-            lines={[
-              data.diagnostics?.blocking_reasons?.length ? `当前仍需补齐：${data.diagnostics.blocking_reasons.join("、")}。` : "当前详情以数据库真实链路结果为准。",
-              "无评分或无价格时会直接显示数据不足，不再误报成请求超时。",
-              data.reports?.length ? "该股票已有可查看报告摘要。" : "当前暂无关联报告摘要。",
-            ]}
-          />
+        <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-400">
+          {quote?.sourceStatus ? <span>行情来源：{mapSourceLabel(quote.sourceStatus)}</span> : null}
+          <span>评分口径：研究观察展示</span>
+          <span>不构成投资建议</span>
         </div>
       </GlassCard>
 
-      <TabSwitch tabs={tabs as unknown as Array<{ key: string; label: string }>} active={activeTab} onChange={(key) => setActiveTab(key as TabKey)} />
+      <StockQuoteMetricsCard
+        quote={data.quote ?? null}
+        profile={data.profile ?? null}
+        valuation={data.valuation ?? null}
+        concepts={data.concepts ?? []}
+        chartKlines={chartKlines}
+        weekChangePct={data.weekChangePct ?? null}
+      />
 
-      {activeTab === "overview" ? (
-        <>
-          <GlassCard
-            title="行情走势"
-            action={
-              canRenderKline ? (
-                <div className="flex rounded-lg border border-[var(--border-default)] overflow-hidden text-xs">
-                  <button
-                    onClick={() => setChartMode("kline")}
-                    className={`px-3 py-1.5 font-medium transition-colors ${
-                      chartMode === "kline"
-                        ? "bg-primary-500 text-white"
-                        : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    K线
-                  </button>
-                  <button
-                    onClick={() => setChartMode("line")}
-                    className={`px-3 py-1.5 font-medium transition-colors ${
-                      chartMode === "line"
-                        ? "bg-primary-500 text-white"
-                        : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    收盘价
-                  </button>
-                </div>
-              ) : undefined
-            }
-          >
-            {data.price_history?.length ? (
-              canRenderKline && chartMode === "kline" ? (
-                <CandlestickChart data={data.price_history} />
-              ) : (
-                <div className="h-[340px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={data.price_history}>
-                      <CartesianGrid stroke="#E2E8F0" />
-                      <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#64748B" }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fill: "#64748B" }} />
-                      <Tooltip content={<ChartTooltip />} />
-                      <Line type="monotone" dataKey="close" stroke="#0F766E" strokeWidth={2} dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              )
-            ) : (
-              <div className="py-12 text-center text-[var(--text-secondary)]">当前没有可展示的价格走势数据。</div>
-            )}
-          </GlassCard>
+      <GlassCard
+        title="K 线走势"
+        action={
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-slate-400">数据来源：{klineSourceLabel}</span>
+          </div>
+        }
+      >
+        {canRenderKline ? (
+          <TradingViewKlineChart data={chartKlines} height={580} onFullscreen={() => setFullscreenOpen(true)} />
+        ) : (
+          <div className="py-12 text-center text-[var(--text-secondary)]">
+            <p className="mb-1 text-base font-medium">暂无 K 线数据</p>
+            <p className="text-xs">当前股票缺少可用 OHLCV 历史行情，待数据补齐后展示。</p>
+          </div>
+        )}
+      </GlassCard>
 
-          <GlassCard title="关键状态">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-              {statusRows(data).map((item) => (
-                <div key={item.label} className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 text-center text-sm">
-                  <p className="text-xs text-[var(--text-secondary)]">{item.label}</p>
-                  <p className="mt-2 font-semibold text-[var(--text-primary)]">{item.value}</p>
-                </div>
-              ))}
-            </div>
-          </GlassCard>
-        </>
-      ) : null}
-
-      {activeTab === "financial" ? (
-        <GlassCard title="财务概览">
-          {data.financial_metrics?.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-default)]">
-                    {["期间", "营收", "营收同比", "净利润", "净利润同比", "毛利率", "ROE", "负债率"].map((header) => (
-                      <th key={header} className="px-3 py-3 text-left text-xs text-[var(--text-secondary)]">{header}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.financial_metrics.map((item) => (
-                    <tr key={item.period} className="border-b border-[var(--border-light)]">
-                      <td className="px-3 py-3">{item.period}</td>
-                      <td className="px-3 py-3">{item.revenue ?? "暂无"}</td>
-                      <td className="px-3 py-3">{item.revenue_yoy != null ? formatPercent(item.revenue_yoy) : "暂无"}</td>
-                      <td className="px-3 py-3">{item.net_profit ?? "暂无"}</td>
-                      <td className="px-3 py-3">{item.net_profit_yoy != null ? formatPercent(item.net_profit_yoy) : "暂无"}</td>
-                      <td className="px-3 py-3">{item.gross_margin != null ? formatPercent(item.gross_margin) : "暂无"}</td>
-                      <td className="px-3 py-3">{item.roe != null ? formatPercent(item.roe) : "暂无"}</td>
-                      <td className="px-3 py-3">{item.debt_ratio != null ? formatPercent(item.debt_ratio) : "暂无"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="py-10 text-center text-[var(--text-secondary)]">当前暂无财务数据。</div>
-          )}
-        </GlassCard>
-      ) : null}
-
-      {activeTab === "score" ? (
-        <GlassCard title="评分拆解">
-          {data.score ? (
-            <ScoreBreakdown
-              score={{
-                total: data.score.total,
-                quality: data.score.quality,
-                valuation: data.score.valuation,
-                growth: data.score.growth,
-                trend: data.score.trend,
-                risk: data.score.risk,
-                rating: data.score.rating,
-                reason: data.score.reason,
-                date: data.score.date || "",
-              }}
-            />
-          ) : (
-            <div className="space-y-3 py-8 text-center">
-              <p className="text-lg font-semibold text-[var(--text-primary)]">当前暂无真实评分</p>
-              <p className="text-sm text-[var(--text-secondary)]">
-                当前缺少可用于评分的完整数据链路，系统不会用演示评分伪装成正式研究结论。
-              </p>
-            </div>
-          )}
-        </GlassCard>
-      ) : null}
-
-      {activeTab === "signal" ? (
-        <GlassCard title="研究信号">
-          {data.signal ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <span className={signalTypeClass(data.signal.type)}>{sanitizeDisplayText(data.signal.type_label || signalTypeLabel(data.signal.type))}</span>
-                {data.data_readiness?.readiness_level ? (
-                  <DataStatusBadge label={displayTierLabel(data.data_readiness.readiness_level)} tone={displayTierTone(data.data_readiness.readiness_level)} />
-                ) : null}
-              </div>
-              <p className="text-sm text-[var(--text-secondary)]">
-                {sanitizeDisplayText(data.signal.logic?.display_label || data.signal.logic?.reason, "当前暂无结构化信号说明。")}
-              </p>
-            </div>
-          ) : (
-            <div className="py-10 text-center text-[var(--text-secondary)]">当前暂无研究信号。</div>
-          )}
-        </GlassCard>
-      ) : null}
-
-      {activeTab === "reports" ? (
-        <GlassCard title="关联报告">
-          {data.reports?.length ? (
+      {/* ── AI 分析状态提示 ── */}
+      {data?.aiExplanationStatus && (
+        <GlassCard title="AI 研究观察">
+          {data.aiExplanation ? (
             <div className="space-y-3">
-              {data.reports.map((report) => (
-                <div key={`${report.info_code}-${report.publish_date}`} className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
-                  <p className="font-semibold text-[var(--text-primary)]">{sanitizeDisplayText(report.title, "未命名报告")}</p>
-                  <p className="mt-1 text-sm text-[var(--text-secondary)]">{report.publish_date || "暂无日期"} · {sanitizeDisplayText(report.org_name, "研究机构")}</p>
-                </div>
-              ))}
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>来源：{data.aiExplanation.source === "ifind_skill" ? "iFinD 智能解读" : "本地模板说明"}</span>
+                {data.aiExplanation.generatedAt ? <span>生成时间：{data.aiExplanation.generatedAt}</span> : null}
+                {data.aiExplanation.cached ? <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-600">缓存</span> : null}
+              </div>
+              <div className="prose prose-sm max-w-none text-sm leading-relaxed text-[var(--text-secondary)]">
+                {data.aiExplanation.type === "template" ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
+                    <p className="font-medium text-amber-800">本地模板说明</p>
+                    <p className="mt-1 text-amber-700">
+                      iFinD 智能解读服务暂不可用，当前为基础数据说明。如需 AI 深度分析，请在管理后台配置 iFinD 鉴权密钥。
+                    </p>
+                    {data.aiExplanation.content ? (
+                      <p className="mt-2 text-amber-700 whitespace-pre-wrap">{data.aiExplanation.content}</p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{data.aiExplanation.content || "暂无分析内容"}</p>
+                )}
+              </div>
             </div>
           ) : (
-            <div className="py-10 text-center text-[var(--text-secondary)]">当前暂无关联报告。</div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center">
+              <HelpCircle className="mx-auto mb-1 h-5 w-5 text-slate-400" />
+              <p className="text-sm text-slate-500">AI 智能解读暂未生成</p>
+              <p className="mt-1 text-xs text-slate-400">
+                {data.aiExplanationStatus === "not_generated"
+                  ? "iFinD 智能解读服务未配置或暂不可用。如需使用 AI 深度分析，请前往管理后台配置 iFinD 鉴权密钥。"
+                  : "AI 分析生成中，请稍后刷新页面。"}
+              </p>
+            </div>
           )}
         </GlassCard>
-      ) : null}
+      )}
+
+      <KlineFullscreenModal
+        open={fullscreenOpen}
+        onClose={() => setFullscreenOpen(false)}
+        data={chartKlines}
+        title={`${stockName} ${symbol} K线走势`}
+      />
     </div>
   );
 }

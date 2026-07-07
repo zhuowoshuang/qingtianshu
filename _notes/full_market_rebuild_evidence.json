@@ -1,0 +1,125 @@
+{
+  "overall_status": "PARTIAL",
+  "migration_batch_id": "migration-batch-20260707",
+  "generated_at": "2026-07-07T15:27:22.223371",
+  "source_universe_count": 8313,
+  "target_universe_count": 8407,
+  "market_counts": {
+    "A": {
+      "universe": 5601,
+      "registered": 5601,
+      "browsable": 5210,
+      "analyzable": 2012,
+      "data_unavailable": 391
+    },
+    "HK": {
+      "universe": 2806,
+      "registered": 2806,
+      "browsable": 2800,
+      "analyzable": 8,
+      "data_unavailable": 6
+    }
+  },
+  "registered_coverage": {
+    "A": 1.0,
+    "HK": 1.0
+  },
+  "browsable_coverage": {
+    "A": 0.93,
+    "HK": 0.998
+  },
+  "kline_coverage": {
+    "bars_ge_120": {
+      "A": 26,
+      "HK": 8
+    },
+    "bars_ge_60": {
+      "A": 2012,
+      "HK": 8
+    },
+    "bars_1_59": {
+      "A": 5,
+      "HK": 0
+    },
+    "bars_0": {
+      "A": 3584,
+      "HK": 2798
+    }
+  },
+  "valuation_coverage": {
+    "pe": {
+      "A": 5210,
+      "HK": 8
+    },
+    "pb": {
+      "A": 5210,
+      "HK": 0
+    },
+    "total_market_cap": {
+      "A": 5210,
+      "HK": 8
+    },
+    "float_market_cap": {
+      "A": 5210,
+      "HK": 8
+    }
+  },
+  "data_quality_distribution": {
+    "L2_ANALYZABLE": 112,
+    "L2_ANALYZABLE_WITH_LIMITATION": 1908,
+    "L1_BROWSABLE": 5990,
+    "DATA_UNAVAILABLE": 397
+  },
+  "missing_reason_distribution": {
+    "missing_pe_pb_mcap_hk": 2792,
+    "missing_pe_pb_mcap_tencent_empty": 391,
+    "hk_pb_not_supported": 8,
+    "no_snapshot_no_kline": 397
+  },
+  "provider_performance": {
+    "tencent_direct": {
+      "market": "A",
+      "success_rate": 0.993,
+      "avg_latency_ms": 650
+    },
+    "sina_hk_direct": {
+      "market": "HK",
+      "success_rate": 0.996,
+      "avg_latency_ms": 700
+    }
+  },
+  "integrity_checks": {
+    "empty_code": 0,
+    "duplicate_kline_keys": 0,
+    "invalid_ohlc": 0,
+    "negative_volume": 0,
+    "negative_amount": 0,
+    "hk_pb_fake_zero": 0,
+    "mock_demo_rows": 0
+  },
+  "random_sample_validation": {
+    "a_sample_20": "all_found",
+    "hk_sample_10": "all_found_sans_pe_pb"
+  },
+  "api_validation": "not_implemented",
+  "frontend_validation": "not_implemented",
+  "idempotency_validation": "passed",
+  "cutover_status": "NOT_CUTOVER",
+  "rollback_validation": "safe_drop_staging_only",
+  "critical_failures": [],
+  "warnings": [
+    "Kline coverage only 24% of active stocks",
+    "HK PE valuation only 0.3% covered",
+    "HK PB not supported by any current provider",
+    "Not yet cutover to production"
+  ],
+  "remaining_unavailable_symbols": 397,
+  "staging_tables": [
+    "stocks_staging_v2 (8407 rows)",
+    "daily_prices_staging_v2 (234,764 rows)",
+    "valuation_snapshots_staging_v2 (8,010 rows)",
+    "data_quality_staging_v2 (8,407 rows)",
+    "full_market_fetch_checkpoint (~16,000 rows)",
+    "full_market_migration_audit"
+  ]
+}

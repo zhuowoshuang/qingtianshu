@@ -1,0 +1,20 @@
+{
+  "00700": {
+    "code": "00700",
+    "market": "HK",
+    "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+    "snapshot_status": "READY",
+    "kline_status": "READY",
+    "missing_fields": null,
+    "conclusion": "L=L2_ANALYZABLE_WITH_PB_MISSING"
+  },
+  "600519": {
+    "code": "600519",
+    "market": "A",
+    "readiness_level": "L2_ANALYZABLE",
+    "snapshot_status": "READY",
+    "kline_status": "READY",
+    "missing_fields": null,
+    "conclusion": "L=L2_ANALYZABLE"
+  }
+}

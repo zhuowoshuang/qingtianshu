@@ -4,7 +4,7 @@ const zh: Record<string, string> = {
   "app.subtitle": "智能投研工作台",
   "app.description": "A股港股研究辅助系统",
   "app.disclaimer": "本系统仅用于研究和辅助分析，不构成任何投资建议。",
-  "app.disclaimer.broker": "券商研报数据来自东方财富。",
+  "app.disclaimer.broker": "券商研报数据来自公开数据源。",
 
   // Auth
   "auth.login": "登录",
@@ -46,7 +46,7 @@ const zh: Record<string, string> = {
   "common.save": "保存",
   "common.cancel": "取消",
   "common.search": "搜索",
-  "common.searchPlaceholder": "搜索股票（A股+港股）...",
+  "common.searchPlaceholder": "搜索股票、板块、代码（A股+港股）",
   "common.detail": "详情",
   "common.viewReport": "查看报告",
   "common.all": "全部",
@@ -108,7 +108,7 @@ const zh: Record<string, string> = {
 
   // Strategy summary
   "strategy.marketStatus": "市场状态",
-  "strategy.suggestedPosition": "研究仓位区间",
+  "strategy.suggestedPosition": "研究观察强度区间",
   "strategy.coreStrategy": "核心策略",
   "strategy.riskWarning": "风险提示",
 
@@ -160,7 +160,7 @@ const zh: Record<string, string> = {
   "stocks.score": "评分",
   "stocks.latestPrice": "最新价",
   "stocks.change": "涨跌",
-  "stocks.position": "建议仓位",
+  "stocks.position": "研究仓位",
   "stocks.action": "操作",
 
   // Stock detail
@@ -182,7 +182,7 @@ const zh: Record<string, string> = {
   "stock.stopLoss": "风险警戒价",
   "stock.signalLogic": "信号逻辑",
   "stock.riskWarning": "风险提示",
-  "stock.brokerReports": "券商研报（来源：东方财富）",
+  "stock.brokerReports": "券商研报（来源：公开数据源）",
 
   // Financial table
   "financial.period": "报告期",
@@ -191,7 +191,7 @@ const zh: Record<string, string> = {
   "financial.netProfit": "净利润(亿)",
   "financial.profitGrowth": "利润增长",
   "financial.grossMargin": "毛利率",
-  "financial.roe": "ROE",
+  "financial.roe": "净资产收益率(ROE)",
   "financial.debtRatio": "负债率",
 
   // Score
@@ -263,7 +263,7 @@ const zh: Record<string, string> = {
   "reports.searchReport": "搜索研报",
   "reports.loading": "加载中...",
   "reports.clearFilter": "清除筛选",
-  "reports.dataSource": "数据来源：东方财富研报中心，共 {total} 份研报",
+  "reports.dataSource": "数据来源：公开数据源，共 {total} 份研报",
   "reports.researcher": "研究员:",
   "reports.earningsForecast": "盈利预测",
   "reports.thisYear": "今年",
@@ -273,7 +273,7 @@ const zh: Record<string, string> = {
   // Settings page
   "settings.title": "系统设置",
   "settings.stockData": "股票数据管理",
-  "settings.stockDataDesc": "从东方财富同步全部A股和港股代码到数据库，搜索功能依赖此数据。",
+  "settings.stockDataDesc": "从公开数据源同步全部A股和港股代码到数据库，搜索功能依赖此数据。",
   "settings.syncAll": "同步全部",
   "settings.syncing": "同步中...",
   "settings.syncAShare": "仅同步A股",
@@ -440,7 +440,7 @@ const zh: Record<string, string> = {
   "admin.notConfigured": "未配置",
   "admin.test": "测试",
   "admin.addApiConfig": "添加 API 配置",
-  "admin.eastmoney": "东方财富",
+  "admin.eastmoney": "公开数据源",
   "admin.leaveEmpty": "留空则不更新",
   "admin.saveFailed": "保存失败",
   "admin.deleted": "已删除",
@@ -487,14 +487,14 @@ const zh: Record<string, string> = {
   "backtest.running": "回测中...",
   "backtest.fundamental": "基本面中长期",
   "backtest.tabBacktest": "📊 策略回测",
-  "backtest.tabSimulate": "🎯 模拟买入",
-  "backtest.simulateTitle": "模拟买入回测",
+  "backtest.tabSimulate": "🎯 模拟建仓",
+  "backtest.simulateTitle": "模拟建仓回测",
   "backtest.stockCode": "股票代码",
   "backtest.stockName": "股票名称",
   "backtest.stockSearch": "搜索股票...",
-  "backtest.buyDate": "买入日期",
-  "backtest.buyPrice": "买入价格",
-  "backtest.buyShares": "买入股数",
+  "backtest.buyDate": "建仓日期",
+  "backtest.buyPrice": "建仓价格",
+  "backtest.buyShares": "建仓股数",
   "backtest.currentPrice": "当前价格",
   "backtest.add": "添加",
   "backtest.startSimulate": "开始模拟",

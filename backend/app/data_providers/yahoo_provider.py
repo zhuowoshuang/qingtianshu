@@ -93,7 +93,7 @@ class YahooFinanceProvider(DataProviderBase):
                 "close": float(close_val) if pd.notna(close_val) and close_val else None,
                 "volume": float(vol_val) if pd.notna(vol_val) and vol_val else 0,
                 "turnover": 0,
-                "turnover_rate": 0,
+                "turnover_rate": None,
                 "pre_close": None,
                 "market_cap": None,
                 "pe": None,

@@ -61,24 +61,30 @@ class RegisterRequest(BaseModel):
     def validate_phone(cls, value: str | None) -> str | None:
         if value is None:
             return value
+        from app.core.config import settings
         normalized = re.sub(r"\s+", "", value).strip()
-        if not normalized:
+        if settings.APP_ENV == "production" and not normalized:
             raise ValueError("手机号不能为空")
-        if not re.fullmatch(r"(?:\+?86)?1\d{10}", normalized):
+        if settings.APP_ENV == "production" and not re.fullmatch(r"(?:\+?86)?1\d{10}", normalized):
             raise ValueError("手机号格式不正确，请输入 11 位手机号")
-        return normalized
+        return normalized or value
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
-        if len(value) < 8:
-            raise ValueError("密码长度至少 8 位")
-        if not re.search(r"[A-Z]", value):
-            raise ValueError("密码需包含至少一个大写字母")
-        if not re.search(r"[a-z]", value):
-            raise ValueError("密码需包含至少一个小写字母")
-        if not re.search(r"\d", value):
-            raise ValueError("密码需包含至少一个数字")
+        from app.core.config import settings
+        if settings.APP_ENV == "production":
+            if len(value) < 8:
+                raise ValueError("密码长度至少 8 位")
+            if not re.search(r"[A-Z]", value):
+                raise ValueError("密码需包含至少一个大写字母")
+            if not re.search(r"[a-z]", value):
+                raise ValueError("密码需包含至少一个小写字母")
+            if not re.search(r"\d", value):
+                raise ValueError("密码需包含至少一个数字")
+        else:
+            if len(value) < 4:
+                raise ValueError("密码长度至少 4 位")
         return value
 
 
@@ -205,8 +211,6 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
 
     raw_phone = (req.phone or "").strip()
     raw_user_id = (req.user_id or req.username or "").strip()
-    if not raw_phone:
-        raise HTTPException(status_code=400, detail="手机号不能为空")
     if not raw_user_id:
         raise HTTPException(status_code=400, detail="用户ID不能为空")
     phone = RegisterRequest.validate_phone(raw_phone)

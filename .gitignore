@@ -37,7 +37,9 @@ yarn-error.log*
 
 # Database
 *.db
+*.db.*
 *.sqlite
+backend/backups/
 
 # Logs
 *.log
@@ -47,3 +49,23 @@ yarn-error.log*
 
 # Docker
 pgdata/
+
+# iFinD Skill (contains auth tokens)
+ifind-finance-data/
+ifind-finance-data-1.3.0/
+**/mcp_config.json
+
+# Local data cache
+backend/data_cache/
+backend/app/data_cache/
+
+# Temp files
+*.out.log
+*.err.log
+tmp-*.png
+
+# Test cache
+.pytest_cache/
+
+# Office docs
+*.docx

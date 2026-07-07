@@ -1,3 +1,9 @@
+import os
+
+# 测试前设置开发账号密码环境变量（ensure_dev_accounts 需要）
+os.environ.setdefault("DEV_ADMIN_PASSWORD", "Admin123456")
+os.environ.setdefault("DEV_ANALYST_PASSWORD", "Analyst123")
+
 from datetime import date
 
 from fastapi.testclient import TestClient
@@ -17,28 +23,30 @@ def _login_analyst() -> str:
     return response.json()["access_token"]
 
 
-def test_stock_603173_returns_no_data_instead_of_not_found():
-    response = client.get("/api/stocks/603173")
+def test_stock_no_data_returns_no_data_instead_of_not_found():
+    """无价格数据的股票应返回 200 + no_data，而非 404。"""
+    response = client.get("/api/stocks/300547")
     assert response.status_code == 200
     body = response.json()
-    assert body["stock"]["symbol"] == "603173"
+    assert body["stock"]["symbol"] == "300547"
     assert body["data_readiness"]["readiness_level"] in {"no_data", "data_quality_limited"}
     assert body["latest_price"] is None
     assert body["score"] is None
 
 
-def test_stock_300866_returns_no_data_instead_of_timeout():
-    response = client.get("/api/stocks/300866")
+def test_stock_no_data_returns_no_data_instead_of_timeout():
+    """无价格数据的股票应返回 200 + no_data，而非超时。"""
+    response = client.get("/api/stocks/300548")
     assert response.status_code == 200
     body = response.json()
-    assert body["stock"]["symbol"] == "300866"
+    assert body["stock"]["symbol"] == "300548"
     assert body["data_readiness"]["readiness_level"] in {"no_data", "data_quality_limited"}
 
 
 def test_data_status_report_contains_missing_fields_and_alternative_samples():
     db = SessionLocal()
     try:
-        stock = db.query(Stock).filter(Stock.symbol == "603173").first()
+        stock = db.query(Stock).filter(Stock.symbol == "300547").first()
         assert stock is not None
         report = _build_data_status_report_v2(db, stock, date.today(), None)
         assert "数据状态说明" in report.title

@@ -1,0 +1,215 @@
+[
+  {
+    "provider": "akshare_a_spot_em",
+    "market": "A",
+    "success": true,
+    "shape": [
+      5526,
+      14
+    ],
+    "columns": [
+      "代码",
+      "名称",
+      "最新价",
+      "涨跌额",
+      "涨跌幅",
+      "买入",
+      "卖出",
+      "昨收",
+      "今开",
+      "最高",
+      "最低",
+      "成交量",
+      "成交额",
+      "时间戳"
+    ],
+    "elapsed_s": 24.46,
+    "error": null,
+    "usable_fields": [
+      "代码",
+      "名称",
+      "最新价",
+      "涨跌额",
+      "涨跌幅",
+      "买入",
+      "卖出",
+      "昨收",
+      "今开",
+      "最高",
+      "最低",
+      "成交量",
+      "成交额",
+      "时间戳"
+    ],
+    "missing_fields": [],
+    "p0_ready": false,
+    "production_ready": false,
+    "risk": "间歇可用"
+  },
+  {
+    "provider": "akshare_hk_spot_em",
+    "market": "HK",
+    "success": false,
+    "shape": null,
+    "columns": [],
+    "elapsed_s": 21.26,
+    "error": "东财: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')); 新浪: Expecting value: line 1 column 1 (char 0)",
+    "usable_fields": [],
+    "missing_fields": [
+      "PE/PB/Cap"
+    ],
+    "p0_ready": false,
+    "production_ready": false,
+    "risk": "东财 push2 反爬, 100% 失败于当前网络"
+  },
+  {
+    "provider": "tencent_direct_a",
+    "market": "A",
+    "success": true,
+    "shape": [
+      2,
+      18
+    ],
+    "columns": [
+      "code",
+      "name",
+      "price",
+      "open_price",
+      "pre_close",
+      "high",
+      "low",
+      "volume",
+      "amount",
+      "change_pct",
+      "turnover_rate",
+      "pe_ratio",
+      "pb_ratio",
+      "total_market_cap",
+      "float_market_cap",
+      "amplitude",
+      "volume_ratio",
+      "provider_timestamp"
+    ],
+    "elapsed_s": 0.21,
+    "error": "",
+    "usable_fields": [
+      "price",
+      "change_pct",
+      "pe_ratio",
+      "pb_ratio",
+      "total_market_cap",
+      "float_market_cap",
+      "volume",
+      "turnover_rate",
+      "volume_ratio"
+    ],
+    "missing_fields": [],
+    "p0_ready": true,
+    "production_ready": true,
+    "risk": "单股票查询, 13只需13次HTTP, 每次~0.1s"
+  },
+  {
+    "provider": "sina_direct_a",
+    "market": "A",
+    "success": true,
+    "shape": [
+      2,
+      11
+    ],
+    "columns": [
+      "code",
+      "name",
+      "price",
+      "open_price",
+      "pre_close",
+      "high",
+      "low",
+      "volume",
+      "amount",
+      "change_pct",
+      "provider_timestamp"
+    ],
+    "elapsed_s": 0.19,
+    "error": "",
+    "usable_fields": [
+      "price",
+      "change_pct",
+      "volume",
+      "amount",
+      "high",
+      "low",
+      "open"
+    ],
+    "missing_fields": [
+      "pe_ratio",
+      "pb_ratio",
+      "total_market_cap",
+      "float_market_cap",
+      "turnover_rate"
+    ],
+    "p0_ready": false,
+    "production_ready": false,
+    "risk": "无PE/PB/市值, 仅基本行情"
+  },
+  {
+    "provider": "sina_direct_hk",
+    "market": "HK",
+    "success": true,
+    "shape": [
+      2,
+      11
+    ],
+    "columns": [
+      "code",
+      "name",
+      "price",
+      "open_price",
+      "pre_close",
+      "high",
+      "low",
+      "volume",
+      "amount",
+      "change_pct",
+      "provider_timestamp"
+    ],
+    "elapsed_s": 0.13,
+    "error": "",
+    "usable_fields": [
+      "price",
+      "change_pct",
+      "volume",
+      "amount",
+      "high",
+      "low",
+      "open"
+    ],
+    "missing_fields": [
+      "pe_ratio",
+      "pb_ratio",
+      "total_market_cap",
+      "float_market_cap"
+    ],
+    "p0_ready": true,
+    "production_ready": false,
+    "risk": "港股无PE/PB/市值, 仅基本行情"
+  },
+  {
+    "provider": "efinance_a",
+    "market": "A",
+    "success": false,
+    "error": "HTTPConnectionPool(host='push2.eastmoney.com', port=80): Max retries exceeded with url: /api/qt/clist/get?pn=1&pz=200&po=1&np=1&fltt=2&invt=2&fid=f12&fs=m%3A0+t%3A6%2Cm%3A0+t%3A80%2Cm%3A1+t%3A2%2Cm%3A"
+  },
+  {
+    "provider": "pytdx",
+    "market": "—",
+    "success": false,
+    "error": "pytdx 未安装",
+    "skipped": true
+  },
+  {
+    "provider": "yfinance_hk",
+    "market": "HK",
+    "success": false,
+    "error": "Too Many Requests. Rate limited. Try after a while."
+  }
+]

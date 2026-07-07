@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
-from app.data_providers import get_provider
+from app.data_providers import get_provider, fetch_daily_prices_via_router, fetch_financial_metrics_via_router
 from app.models.daily_price import DailyPrice
 from app.models.financial_metric import FinancialMetric
 from app.models.refresh_job_run import RefreshJobRun
@@ -449,7 +449,7 @@ def sync_core_stock_prices(
 
         attempted += 1
         try:
-            df = provider.fetch_daily_prices(code, start, today)
+            df = fetch_daily_prices_via_router(code, start, today)
             if df is None or getattr(df, "empty", True):
                 failed += 1
                 reason = "empty_price_response"
@@ -475,7 +475,7 @@ def sync_core_stock_prices(
                     "pre_close": round(float(row["pre_close"]), 2) if row.get("pre_close") not in (None, "") else None,
                     "volume": round(float(row["volume"]), 0) if row.get("volume") not in (None, "") else 0,
                     "turnover": round(float(row["turnover"]), 0) if row.get("turnover") not in (None, "") else 0,
-                    "turnover_rate": round(float(row["turnover_rate"]), 2) if row.get("turnover_rate") not in (None, "") else 0,
+                    "turnover_rate": round(float(row["turnover_rate"]), 2) if row.get("turnover_rate") not in (None, "") else None,
                     "market_cap": round(float(row["market_cap"]), 0) if row.get("market_cap") not in (None, "") else None,
                     "pe": round(float(row["pe"]), 2) if row.get("pe") not in (None, "") else None,
                     "pb": round(float(row["pb"]), 2) if row.get("pb") not in (None, "") else None,
@@ -538,7 +538,7 @@ def snapshot_real_pipeline_state(db: Session) -> dict[str, Any]:
 
 def _fetch_financial_worker(provider, symbol: str) -> tuple[str, list[dict[str, Any]] | None, str | None]:
     try:
-        df = provider.fetch_financial_metrics(symbol)
+        df = fetch_financial_metrics_via_router(symbol)
     except Exception as exc:
         return symbol, None, str(exc)
     if df is None or getattr(df, "empty", True):

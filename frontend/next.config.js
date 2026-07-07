@@ -5,6 +5,16 @@ const backendUrl =
   "http://127.0.0.1:8000";
 
 const nextConfig = {
+  // 开发模式加速
+  poweredByHeader: false,
+  reactStrictMode: true,
+  // 编译优化
+  experimental: {
+    optimizePackageImports: ["lucide-react", "lightweight-charts"],
+  },
+  // TypeScript 与 ESLint 只在 CI 严格检查，开发时交给 IDE
+  typescript: { ignoreBuildErrors: false },
+  eslint: { ignoreDuringBuilds: false },
   async rewrites() {
     return [
       {

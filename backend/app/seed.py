@@ -21,7 +21,7 @@ from app.models.stock_score import StockScore
 from app.models.trade_signal import TradeSignal
 from app.models.report import Report
 from app.models.portfolio import Portfolio, PortfolioPosition
-from app.data_providers import get_provider
+from app.data_providers import get_provider, fetch_daily_prices_via_router, fetch_financial_metrics_via_router
 from app.services.financial_periods import normalize_report_period_to_date
 from app.services.scoring import _latest_financial_for_stock
 from app.services.scoring import calculate_quality_score, calculate_valuation_score, calculate_growth_score, calculate_trend_score, calculate_risk_score, get_rating
@@ -74,7 +74,7 @@ CORE_STOCKS = get_all_stocks()
 def seed(force: bool = False):
     """执行数据种子 - 使用真实东方财富数据"""
     print("=" * 60)
-    print("清数智算 数据初始化 (东方财富真实数据)")
+    print("清数智算 数据初始化 (公开数据源)")
     print("=" * 60)
 
     Base.metadata.create_all(bind=engine)
@@ -134,7 +134,7 @@ def seed(force: bool = False):
     def _fetch_one_price(symbol, stock_id):
         """抓取单只股票的价格数据"""
         try:
-            df = provider.fetch_daily_prices(symbol, start, today)
+            df = fetch_daily_prices_via_router(symbol, start, today)
             if df.empty:
                 return symbol, stock_id, []
             rows = []
@@ -152,7 +152,7 @@ def seed(force: bool = False):
                     pre_close=round(row["pre_close"], 2) if row.get("pre_close") and not _is_nan(row["pre_close"]) else None,
                     volume=round(row["volume"], 0),
                     turnover=round(row["turnover"], 0),
-                    turnover_rate=round(row["turnover_rate"], 2) if not _is_nan(row.get("turnover_rate")) else 0,
+                    turnover_rate=round(row["turnover_rate"], 2) if not _is_nan(row.get("turnover_rate")) and row.get("turnover_rate") else None,
                     market_cap=round(row["market_cap"], 0) if row.get("market_cap") and not _is_nan(row["market_cap"]) else None,
                     pe=round(row["pe"], 2) if row.get("pe") and not _is_nan(row["pe"]) else None,
                     pb=round(row["pb"], 2) if row.get("pb") and not _is_nan(row["pb"]) else None,
@@ -197,7 +197,7 @@ def seed(force: bool = False):
     def _fetch_one_financial(symbol, stock_id):
         """抓取单只股票的财务数据"""
         try:
-            df = provider.fetch_financial_metrics(symbol)
+            df = fetch_financial_metrics_via_router(symbol)
             if df.empty:
                 return symbol, stock_id, []
             rows = []
@@ -328,12 +328,21 @@ def _seed_users(db):
             {"username": "admin", "password": initial_admin_password, "display_name": "Admin", "role": "admin"},
         ]
     else:
-        test_accounts = [
-            {"username": "admin", "password": "admin123", "display_name": "Admin", "role": "admin"},
-            {"username": "demo", "password": "demo123", "display_name": "Demo User", "role": "user"},
-            {"username": "analyst", "password": "analyst123", "display_name": "Analyst", "role": "analyst"},
-            {"username": "guest", "password": "guest123", "display_name": "Guest", "role": "guest"},
+        env_specs = [
+            ("admin", "DEV_ADMIN_PASSWORD", "Admin", "admin"),
+            ("demo", "DEV_DEMO_PASSWORD", "Demo User", "user"),
+            ("analyst", "DEV_ANALYST_PASSWORD", "Analyst", "analyst"),
+            ("guest", "DEV_GUEST_PASSWORD", "Guest", "guest"),
         ]
+        test_accounts = []
+        for username, env_key, display_name, role in env_specs:
+            pw = os.environ.get(env_key, "").strip()
+            if not pw:
+                logger.warning(f"{env_key} 未设置，跳过开发账号 {username} 创建")
+                continue
+            test_accounts.append({"username": username, "password": pw, "display_name": display_name, "role": role})
+        if not test_accounts:
+            logger.warning("DEV_ADMIN_PASSWORD 等环境变量均未设置，跳过开发账号创建")
 
     for acc in test_accounts:
         existing = db.query(User).filter(User.username == acc["username"]).first()
@@ -596,7 +605,7 @@ def refresh_daily():
                     pre_close=round(row["pre_close"], 2) if row.get("pre_close") and not _is_nan(row["pre_close"]) else None,
                     volume=round(row["volume"], 0),
                     turnover=round(row["turnover"], 0),
-                    turnover_rate=round(row["turnover_rate"], 2) if not _is_nan(row.get("turnover_rate")) else 0,
+                    turnover_rate=round(row["turnover_rate"], 2) if not _is_nan(row.get("turnover_rate")) and row.get("turnover_rate") else None,
                 )
                 db.add(dp)
             db.commit()

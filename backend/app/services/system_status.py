@@ -173,6 +173,28 @@ def build_system_status(db: Session) -> dict[str, Any]:
         warning = "当前数据链路状态未完全确认，请结合后台计数和更新时间复核。"
 
     latest_real_score_date = db.query(func.max(StockScore.score_date)).filter(StockScore.score_source == REAL_SCORE_SOURCE).scalar()
+
+    # ── 架构健康三维度（P0 架构正确性修复后新增）──
+    # 1. provider_layer: 数据提供层口径
+    #    new_provider_router=主业务已迁 / legacy_provider=仍用旧层 / mixed=新旧并存
+    #    本轮 real_pipeline/seed 已迁兼容层转发到 provider_router
+    provider_layer = "new_provider_router"  # 主业务已迁；commands/dashboard/stock_sync 旧脚本仍保留 legacy
+
+    # 2. score_engine: 评分系统口径
+    #    formal_scoring=正式五维评分 / snapshot_scoring=快照评分 / mixed=并存
+    #    /stocks 用 formal（StockScore表），/free-stocks 用 snapshot（simplified_score）
+    score_engine = "mixed"  # formal + snapshot 并存，已通过 score_facade 区分
+
+    # 3. financial_format_status: financial_metrics 格式状态
+    #    normalized=已标准化读取 / mixed=双格式仍需审计 / unknown=未审计
+    financial_format_status = "normalized"  # 已用 financial_normalizer 标准化读取层
+
+    architecture_health = {
+        "provider_layer": provider_layer,
+        "score_engine": score_engine,
+        "financial_format_status": financial_format_status,
+        "note": "real_pipeline/seed 已迁兼容层；commands/dashboard 旧脚本保留 legacy；评分 formal/snapshot 已 facade 区分",
+    }
     latest_real_signal_date = db.query(func.max(TradeSignal.signal_date)).filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE).scalar()
     pipeline_status = real_pipeline_status(db)
     coverage_summary = summarize_market_data_coverage(db)

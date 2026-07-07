@@ -7,7 +7,7 @@ import os
 import secrets
 from typing import Optional
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 logger = logging.getLogger(__name__)
@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "清数智算"
     APP_VERSION: str = "1.0.0"
     APP_ENV: str = "development"
+    # DEBUG 兼容字符串值（如 "release"/"production" 视为 False，避免 pydantic bool 解析崩溃）
     DEBUG: bool = False
     DATABASE_URL: str = "sqlite:///./stock_agent.db"
     JWT_SECRET_KEY: str = ""
@@ -79,7 +80,11 @@ class Settings(BaseSettings):
     REAL_PIPELINE_FINANCIAL_WORKERS: int = 3
 
     TUSHARE_TOKEN: Optional[str] = None
+    TUSHARE_HTTP_URL: Optional[str] = None
+    TUSHARE_RATE_LIMIT_SECONDS: float = 0.65
     FUTU_ACCESS_TOKEN: Optional[str] = None
+    IFIND_AUTH_TOKEN: Optional[str] = None
+    IFIND_MCP_BASE_URL: Optional[str] = None
 
     CORS_ORIGINS: list[str] = [
         "http://127.0.0.1:4101",
@@ -91,6 +96,17 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def _parse_debug(cls, v):
+        """兼容字符串 DEBUG 值（如 'release'/'production' 视为 False），避免 pydantic bool 解析崩溃。"""
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            truthy = {"true", "1", "yes", "on", "debug"}
+            return v.strip().lower() in truthy
+        return bool(v)
 
     @model_validator(mode="after")
     def _normalize_runtime_settings(self) -> "Settings":

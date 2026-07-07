@@ -1,10 +1,7 @@
 """
-组合数据源 - 路由各方法到最优数据源
-行情: 腾讯 (快速, 无限流, 通过 EastMoneyProvider)
-财务: 雪球 (A股+港股) -> Yahoo Finance -> 东方财富 fallback
-研报: 东方财富
-指数: 腾讯 (通过 EastMoneyProvider)
-股票列表: 东方财富批量API (全量覆盖)
+[DEPRECATED] 组合数据源 - 路由各方法到最优数据源
+旧数据层，仅历史兼容，不作为清数智算新数据中心默认数据源。
+新数据层请使用 backend/app/services/data_provider/ (Tushare + BaoStock + iFinD Skill)
 """
 from datetime import date
 import logging

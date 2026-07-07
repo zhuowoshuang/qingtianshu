@@ -1,0 +1,82 @@
+{
+  "prefix": "dashboard-final",
+  "frontend": "http://127.0.0.1:4101",
+  "backend": "http://127.0.0.1:8000",
+  "captured_paths": [
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1536-viewport.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1536-full.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1440-viewport.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1440-full.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1280-viewport.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1280-full.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1024-viewport.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-1024-full.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-390-viewport.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-signals-regression.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-stocks-regression.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-pools-regression.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-reports-regression.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-backtest-regression.png",
+    "F:\\tools\\融资衔 - 副本\\docs\\screenshots\\dashboard-final-free-stocks-regression.png"
+  ],
+  "metrics": [
+    {
+      "viewport": "1536",
+      "title": "清数智算 - 智能投研工作台",
+      "width": 1536,
+      "height": 960,
+      "scrollWidth": 1536,
+      "searchCount": 1,
+      "bodyText": "清数智算\n\n智能投研工作台\n\n投研驾驶舱\n研究信号\n个股评分库\n策略股票池\n报告中心\n回测中心\n个人中心\n切换到英文\nA\n\nAnalyst\n\n分析师\n\n当前会员：普通版\n到期：未开通\n退出登录\n\n本系统仅用于研究和辅助分析，不构成任何投资建议。\n\n今日投研驾驶舱\n\n数据截至 2026-07-06 · 报告生成 2026-07-07T15:36 · 市场温度 中性偏冷 · 正式信号 0 · 风险观察 67\n\n今日策略总结\n\n市场观察\n\n偏防守\n\n模型观察强度\n\n偏低\n\n核心观察摘要\n\n宏观不确定性仍在，当前先以风险侧跟踪和低波动样本观察为主，等待更清晰的结构确认。\n\n当前模型口径偏防守，控制风险暴露\n\n风险提示\n\n宏观扰动、流动性变化、业绩不及预期与政策节奏变化，都可能影响样本观察结果。\n\n市场概览\n市场温度\n\n中性偏冷\n\n正式信号\n\n0\n\n风险观察\n\n67\n\n样本池规模\n\n2017\n\n市场指数快照待接入，当前优先展示样本池、行业情绪与短线排行。\n\n今日重点信号观察\n查看全部信号\n\n603173\n\n福斯达\n\n回避观察\n\n30\n\n观察分\n\n观察理由：福斯达 真实五维评分\n\n风险：当前样本未",
+      "cardCount": 7
+    },
+    {
+      "viewport": "1440",
+      "title": "清数智算 - 智能投研工作台",
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "searchCount": 1,
+      "bodyText": "清数智算\n\n智能投研工作台\n\n投研驾驶舱\n研究信号\n个股评分库\n策略股票池\n报告中心\n回测中心\n个人中心\n切换到英文\nA\n\nAnalyst\n\n分析师\n\n当前会员：普通版\n到期：未开通\n退出登录\n\n本系统仅用于研究和辅助分析，不构成任何投资建议。\n\n今日投研驾驶舱\n\n数据截至 2026-07-06 · 报告生成 2026-07-07T15:36 · 市场温度 中性偏冷 · 正式信号 0 · 风险观察 67\n\n今日策略总结\n\n市场观察\n\n偏防守\n\n模型观察强度\n\n偏低\n\n核心观察摘要\n\n宏观不确定性仍在，当前先以风险侧跟踪和低波动样本观察为主，等待更清晰的结构确认。\n\n当前模型口径偏防守，控制风险暴露\n\n风险提示\n\n宏观扰动、流动性变化、业绩不及预期与政策节奏变化，都可能影响样本观察结果。\n\n市场概览\n市场温度\n\n中性偏冷\n\n正式信号\n\n0\n\n风险观察\n\n67\n\n样本池规模\n\n2017\n\n市场指数快照待接入，当前优先展示样本池、行业情绪与短线排行。\n\n今日重点信号观察\n查看全部信号\n\n603173\n\n福斯达\n\n回避观察\n\n30\n\n观察分\n\n观察理由：福斯达 真实五维评分\n\n风险：当前样本未",
+      "cardCount": 7
+    },
+    {
+      "viewport": "1280",
+      "title": "清数智算 - 智能投研工作台",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "searchCount": 1,
+      "bodyText": "清数智算\n\n智能投研工作台\n\n投研驾驶舱\n研究信号\n个股评分库\n策略股票池\n报告中心\n回测中心\n个人中心\n切换到英文\nA\n\nAnalyst\n\n分析师\n\n当前会员：普通版\n到期：未开通\n退出登录\n\n本系统仅用于研究和辅助分析，不构成任何投资建议。\n\n今日投研驾驶舱\n\n数据截至 2026-07-06 · 报告生成 2026-07-07T15:36 · 市场温度 中性偏冷 · 正式信号 0 · 风险观察 67\n\n今日策略总结\n\n市场观察\n\n偏防守\n\n模型观察强度\n\n偏低\n\n核心观察摘要\n\n宏观不确定性仍在，当前先以风险侧跟踪和低波动样本观察为主，等待更清晰的结构确认。\n\n当前模型口径偏防守，控制风险暴露\n\n风险提示\n\n宏观扰动、流动性变化、业绩不及预期与政策节奏变化，都可能影响样本观察结果。\n\n市场概览\n市场温度\n\n中性偏冷\n\n正式信号\n\n0\n\n风险观察\n\n67\n\n样本池规模\n\n2017\n\n市场指数快照待接入，当前优先展示样本池、行业情绪与短线排行。\n\n今日重点信号观察\n查看全部信号\n\n603173\n\n福斯达\n\n回避观察\n\n30\n\n观察分\n\n观察理由：福斯达 真实五维评分\n\n风险：当前样本未",
+      "cardCount": 7
+    },
+    {
+      "viewport": "1024",
+      "title": "清数智算 - 智能投研工作台",
+      "width": 1024,
+      "height": 768,
+      "scrollWidth": 1024,
+      "searchCount": 1,
+      "bodyText": "清数智算\n\n智能投研工作台\n\n投研驾驶舱\n研究信号\n个股评分库\n策略股票池\n报告中心\n回测中心\n个人中心\n切换到英文\nA\n\nAnalyst\n\n分析师\n\n当前会员：普通版\n到期：未开通\n退出登录\n\n本系统仅用于研究和辅助分析，不构成任何投资建议。\n\n今日投研驾驶舱\n\n数据截至 2026-07-06 · 报告生成 2026-07-07T15:36 · 市场温度 中性偏冷 · 正式信号 0 · 风险观察 67\n\n今日策略总结\n\n市场观察\n\n偏防守\n\n模型观察强度\n\n偏低\n\n核心观察摘要\n\n宏观不确定性仍在，当前先以风险侧跟踪和低波动样本观察为主，等待更清晰的结构确认。\n\n当前模型口径偏防守，控制风险暴露\n\n风险提示\n\n宏观扰动、流动性变化、业绩不及预期与政策节奏变化，都可能影响样本观察结果。\n\n市场概览\n市场温度\n\n中性偏冷\n\n正式信号\n\n0\n\n风险观察\n\n67\n\n样本池规模\n\n2017\n\n市场指数快照待接入，当前优先展示样本池、行业情绪与短线排行。\n\n今日重点信号观察\n查看全部信号\n\n603173\n\n福斯达\n\n回避观察\n\n30\n\n观察分\n\n观察理由：福斯达 真实五维评分\n\n风险：当前样本未",
+      "cardCount": 7
+    },
+    {
+      "viewport": "390",
+      "title": "清数智算 - 智能投研工作台",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "searchCount": 1,
+      "bodyText": "清数智算\n\n智能投研工作台\n\n投研驾驶舱\n研究信号\n个股评分库\n策略股票池\n报告中心\n回测中心\n个人中心\n切换到英文\nA\n\nAnalyst\n\n分析师\n\n当前会员：普通版\n到期：未开通\n退出登录\n\n本系统仅用于研究和辅助分析，不构成任何投资建议。\n\n今日投研驾驶舱\n\n数据截至 2026-07-06 · 报告生成 2026-07-07T15:36 · 市场温度 中性偏冷 · 正式信号 0 · 风险观察 67\n\n今日策略总结\n\n市场观察\n\n偏防守\n\n模型观察强度\n\n偏低\n\n核心观察摘要\n\n宏观不确定性仍在，当前先以风险侧跟踪和低波动样本观察为主，等待更清晰的结构确认。\n\n当前模型口径偏防守，控制风险暴露\n\n风险提示\n\n宏观扰动、流动性变化、业绩不及预期与政策节奏变化，都可能影响样本观察结果。\n\n市场概览\n市场温度\n\n中性偏冷\n\n正式信号\n\n0\n\n风险观察\n\n67\n\n样本池规模\n\n2017\n\n市场指数快照待接入，当前优先展示样本池、行业情绪与短线排行。\n\n今日重点信号观察\n查看全部信号\n\n603173\n\n福斯达\n\n回避观察\n\n30\n\n观察分\n\n观察理由：福斯达 真实五维评分\n\n风险：当前样本未",
+      "cardCount": 7
+    }
+  ],
+  "console_messages": [
+    "info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
+    "info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
+    "info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
+    "info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold",
+    "info: %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold"
+  ],
+  "failed_requests": []
+}

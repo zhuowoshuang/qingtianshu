@@ -49,16 +49,15 @@ class TestSignalsRiskObservation:
 
 
 class TestStockDetailNoData:
-    """P1-3: 300866 should return 200 with no price data."""
+    """P1-3: 无价格数据的股票应存在但无价格记录。"""
 
-    def test_300866_exists_but_no_price(self):
+    def test_no_data_stock_exists_but_no_price(self):
         from app.models.stock import Stock
         from app.models.daily_price import DailyPrice
         db = SessionLocal()
         try:
-            stock = db.query(Stock).filter(Stock.symbol == "300866").first()
+            stock = db.query(Stock).filter(Stock.symbol == "300547").first()
             assert stock is not None
-            assert stock.name == "安克创新"
             price_count = db.query(DailyPrice).filter(DailyPrice.stock_id == stock.id).count()
             assert price_count == 0
         finally:

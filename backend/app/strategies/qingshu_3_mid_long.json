@@ -1,8 +1,11 @@
 {
-  "name": "清数3号·中长期",
-  "horizon": "中长期",
-  "description": "质量成长观察策略，侧重 ROE、盈利成长、现金流质量和趋势稳定性，适合观察 3-12 个月的基本面改善。",
-  "signal_rules": ["ROE 稳定", "盈利成长改善", "现金流质量较好"],
-  "risk_rules": ["过滤高杠杆异常", "过滤盈利大幅波动"],
-  "default_params": { "lookback_days": 180, "rebalance": "monthly" }
+  "name": "清算3号-中长线",
+  "horizon": "mid_long",
+  "description": "中长线质量策略，重基本面质量与成长",
+  "default_params": {
+    "lookback_days": 90,
+    "rebalance": "monthly"
+  },
+  "weights": {"quality": 0.28, "valuation": 0.14, "growth": 0.24, "trend": 0.18, "risk": 0.16},
+  "thresholds": {"enter": 20, "reduce": 12}
 }

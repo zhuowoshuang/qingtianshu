@@ -296,6 +296,7 @@ def get_research_reports(
     page_size: int = Query(20, ge=1, le=100),
     refresh: bool = Query(False, description="refresh from provider"),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     if refresh:
         from app.services.stock_sync import sync_research_reports

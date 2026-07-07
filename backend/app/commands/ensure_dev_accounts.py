@@ -6,19 +6,19 @@ from app.api.auth import hash_password
 from app.db.session import SessionLocal
 from app.models.user import User
 
-DEV_ACCOUNTS = [
+DEV_ACCOUNT_SPECS = [
     {
-        "username": "analyst",
-        "password": "Analyst123",
-        "display_name": "Analyst",
-        "role": "analyst",
+        "username": "admin",
+        "env_key": "DEV_ADMIN_PASSWORD",
+        "display_name": "Admin",
+        "role": "admin",
         "status": "active",
     },
     {
-        "username": "admin",
-        "password": "Admin123456",
-        "display_name": "Admin",
-        "role": "admin",
+        "username": "analyst",
+        "env_key": "DEV_ANALYST_PASSWORD",
+        "display_name": "Analyst",
+        "role": "analyst",
         "status": "active",
     },
 ]
@@ -41,10 +41,21 @@ def ensure_dev_accounts() -> list[str]:
     if not allowed:
         raise SystemExit("ensure_dev_accounts is disabled in production unless DEBUG=true")
 
+    # Build accounts from environment variables — never hardcode passwords
+    accounts = []
+    for spec in DEV_ACCOUNT_SPECS:
+        password = os.environ.get(spec["env_key"], "").strip()
+        if not password:
+            continue
+        accounts.append({**spec, "password": password})
+
+    if not accounts:
+        return [guard_status, "开发账号密码未配置，请设置 DEV_ADMIN_PASSWORD 等环境变量"]
+
     db = SessionLocal()
     results: list[str] = [guard_status]
     try:
-        for account in DEV_ACCOUNTS:
+        for account in accounts:
             user = db.query(User).filter(User.username == account["username"]).first()
             password_hash = hash_password(account["password"])
             if user:

@@ -1,0 +1,24 @@
+{
+  "600519": {
+    "code": "600519",
+    "market": "A",
+    "pe_ratio": 18.08,
+    "pb_ratio": 6.42,
+    "total_market_cap": 1495110000000.0,
+    "float_market_cap": 1495110000000.0,
+    "provider_used": "tencent_direct",
+    "field_confidence": "HIGH",
+    "total_market_cap_yi": 14951.1
+  },
+  "00700": {
+    "code": "00700",
+    "market": "HK",
+    "pe_ratio": 17.03,
+    "pb_ratio": null,
+    "total_market_cap": 4238863229999.9995,
+    "float_market_cap": 4238863229999.9995,
+    "provider_used": "tencent_hk_spot",
+    "field_confidence": "HIGH",
+    "total_market_cap_yi": 42388.63
+  }
+}

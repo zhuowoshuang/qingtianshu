@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>qszs-akshare-lab 全局数据驾驶舱</title>
+<style>
+:root {
+  --bg: #0d1117; --card: #161b22; --border: #30363d;
+  --text: #c9d1d9; --muted: #8b949e; --accent: #58a6ff;
+  --green: #3fb950; --yellow: #d2991d; --red: #f85149;
+  --purple: #a371f7; --orange: #f0883e;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 20px; }
+.header { text-align: center; padding: 24px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+.header h1 { font-size: 22px; color: var(--accent); }
+.header p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.grid { display: grid; gap: 16px; }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+.grid-1 { grid-template-columns: 1fr; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.card h2 { font-size: 14px; color: var(--accent); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.stat { text-align: center; }
+.stat .num { font-size: 28px; font-weight: 700; }
+.stat .label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.green { color: var(--green); } .yellow { color: var(--yellow); } .red { color: var(--red); } .purple { color: var(--purple); } .orange { color: var(--orange); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+tr:hover { background: rgba(255,255,255,0.03); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.badge-l2 { background: rgba(63,185,80,0.15); color: var(--green); }
+.badge-l2pb { background: rgba(210,153,29,0.15); color: var(--yellow); }
+.badge-not { background: rgba(139,148,158,0.15); color: var(--muted); }
+.badge-high { background: rgba(63,185,80,0.15); color: var(--green); }
+.badge-medium { background: rgba(210,153,29,0.15); color: var(--yellow); }
+.badge-ready { background: rgba(63,185,80,0.12); color: var(--green); }
+.badge-partial { background: rgba(210,153,29,0.12); color: var(--yellow); }
+.null { color: var(--red); font-style: italic; }
+.warn-box { background: rgba(210,153,29,0.08); border: 1px solid rgba(210,153,29,0.3); border-radius: 6px; padding: 12px; margin-top: 12px; font-size: 12px; }
+.warn-box strong { color: var(--yellow); }
+.footer { text-align: center; color: var(--muted); font-size: 11px; padding: 20px; border-top: 1px solid var(--border); margin-top: 24px; }
+@media (max-width: 1000px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 qszs-akshare-lab 全局数据驾驶舱</h1>
+  <p>核心池 21 只 | A股 13 + 港股 8 | 验证仓状态 | 非投资建议</p>
+</div>
+
+<!-- Stats row -->
+<div class="grid grid-4" id="stats-row"></div>
+
+<!-- Core pool table -->
+<div class="grid grid-1" style="margin-top:16px">
+  <div class="card">
+    <h2>🏦 核心池 21 只 — 快照行情 + 估值 + 质量</h2>
+    <div style="overflow-x:auto">
+      <table id="core-table">
+        <thead><tr>
+          <th>代码</th><th>名称</th><th>市场</th><th>最新价</th><th>涨跌%</th>
+          <th>PE</th><th>PB</th><th>总市值(亿)</th><th>换手%</th>
+          <th>Provider</th><th>置信度</th><th>Readiness</th><th>缺失字段</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Kline + Coverage row -->
+<div class="grid grid-2" style="margin-top:16px">
+  <div class="card">
+    <h2>📈 K线覆盖 — 21 只分组</h2>
+    <table id="kline-table">
+      <thead><tr><th>代码</th><th>市场</th><th>K线条数</th><th>最早日期</th><th>最新日期</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>📋 覆盖率审计 (双口径)</h2>
+    <table id="coverage-table">
+      <thead><tr><th>市场</th><th>字段</th><th>全市场覆盖</th><th>已检查覆盖</th><th>已检查</th><th>未检查</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="warn-box">
+      <strong>⚠ 注意:</strong> "全市场覆盖"仅 0.2-0.3% (21/8313已检查)。不可宣称"全市场已覆盖"。<br>
+      "已检查覆盖"=100% 仅针对已检查的 21 只核心池。
+    </div>
+  </div>
+</div>
+
+<!-- Provider + Readiness row -->
+<div class="grid grid-2" style="margin-top:16px">
+  <div class="card">
+    <h2>🔌 Provider 稳定性</h2>
+    <table id="provider-table">
+      <thead><tr><th>Provider</th><th>市场</th><th>类型</th><th>成功</th><th>失败</th><th>平均延迟</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>🏷 Readiness 分布</h2>
+    <div style="display:flex; gap:16px; justify-content:center; padding:16px 0" id="readiness-dist"></div>
+    <div style="font-size:12px; color:var(--muted); text-align:center">
+      L2_ANALYZABLE: 满足 K线≥60 + 估值≥2字段<br>
+      L2_PB_MISSING: 港股PB缺失特化等级<br>
+      L3_REPORTABLE: <span class="red">当前关闭 (0)</span><br>
+      NOT_READY: <span class="muted">8292 只未检查</span>
+    </div>
+  </div>
+</div>
+
+<!-- Warnings -->
+<div class="grid grid-1" style="margin-top:16px">
+  <div class="card" style="border-color: rgba(248,81,73,0.3)">
+    <h2 style="color:var(--red)">🚫 当前不可用的能力</h2>
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; font-size:12px">
+      <div>❌ AI 研究观察</div><div>❌ 财务分析(ROE/EPS)</div><div>❌ 新闻/公告/研报</div><div>❌ 交易信号</div>
+      <div>❌ 回测</div><div>❌ 港股 PB</div><div>❌ 全市场覆盖</div><div>❌ 投资建议</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  qszs-akshare-lab P0 数据验证驾驶舱 | 数据来源: 腾讯财经/新浪财经(公开接口) | 字段单位: INFERRED | <strong>不构成投资建议</strong>
+</div>
+
+<script>
+// Data embedded from dashboard_data.json
+const D = {"snapshots": [{"code": "000333", "market": "A", "name": "美的集团", "price": 78.91, "change_pct": -1.36, "pe_ratio": 13.59, "pb_ratio": 2.95, "total_market_cap": 600776000000.0, "turnover_rate": 0.41, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 6007.76}, {"code": "000858", "market": "A", "name": "五 粮 液", "price": 71.77, "change_pct": -2.7, "pe_ratio": 22.11, "pb_ratio": 2.18, "total_market_cap": 278583000000.0, "turnover_rate": 0.81, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 2785.83}, {"code": "002415", "market": "A", "name": "海康威视", "price": 33.65, "change_pct": -0.53, "pe_ratio": 20.65, "pb_ratio": 3.89, "total_market_cap": 308398000000.0, "turnover_rate": 0.89, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 3083.98}, {"code": "002594", "market": "A", "name": "比亚迪", "price": 86.29, "change_pct": -1.43, "pe_ratio": 28.56, "pb_ratio": 3.39, "total_market_cap": 786723000000.0, "turnover_rate": 0.99, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 7867.23}, {"code": "300059", "market": "A", "name": "东方财富", "price": 20.19, "change_pct": -4.67, "pe_ratio": 24.37, "pb_ratio": 3.33, "total_market_cap": 319450000000.0, "turnover_rate": 2.62, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 3194.5}, {"code": "300750", "market": "A", "name": "宁德时代", "price": 371.71, "change_pct": -0.75, "pe_ratio": 21.78, "pb_ratio": 5.26, "total_market_cap": 1719772000000.0, "turnover_rate": 0.42, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 17197.72}, {"code": "600036", "market": "A", "name": "招商银行", "price": 37.5, "change_pct": -0.61, "pe_ratio": 6.27, "pb_ratio": 0.84, "total_market_cap": 945744000000.0, "turnover_rate": 0.27, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 9457.44}, {"code": "600276", "market": "A", "name": "恒瑞医药", "price": 54.96, "change_pct": -3.19, "pe_ratio": 44.93, "pb_ratio": 5.85, "total_market_cap": 364781000000.0, "turnover_rate": 1.49, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 3647.81}, {"code": "600519", "market": "A", "name": "贵州茅台", "price": 1189.42, "change_pct": -1.45, "pe_ratio": 17.98, "pb_ratio": 6.39, "total_market_cap": 1486872000000.0, "turnover_rate": 0.18, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 14868.72}, {"code": "600900", "market": "A", "name": "长江电力", "price": 27.36, "change_pct": 0.63, "pe_ratio": 18.55, "pb_ratio": 2.94, "total_market_cap": 669450000000.0, "turnover_rate": 0.39, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 6694.5}, {"code": "601012", "market": "A", "name": "隆基绿能", "price": 12.26, "change_pct": -0.73, "pe_ratio": -13.45, "pb_ratio": 1.84, "total_market_cap": 92907000000.0, "turnover_rate": 0.91, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 929.07}, {"code": "601318", "market": "A", "name": "中国平安", "price": 49.24, "change_pct": -1.72, "pe_ratio": 6.71, "pb_ratio": 0.9, "total_market_cap": 891620000000.0001, "turnover_rate": 0.57, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 8916.2}, {"code": "601899", "market": "A", "name": "紫金矿业", "price": 27.5, "change_pct": -2.76, "pe_ratio": 11.85, "pb_ratio": 3.86, "total_market_cap": 731245000000.0, "turnover_rate": 0.94, "provider_used": "tencent_direct", "field_confidence": "HIGH", "missing_fields": "[\"amount\"]", "tmv_yi": 7312.45}, {"code": "00700", "market": "HK", "name": "腾讯控股", "price": 460.6, "change_pct": 1.9, "pe_ratio": 16.82, "pb_ratio": "N/A", "total_market_cap": 4187945949999.9995, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 41879.46}, {"code": "00883", "market": "HK", "name": "中国海洋石油", "price": 21.0, "change_pct": -0.19, "pe_ratio": 7.38, "pb_ratio": "N/A", "total_market_cap": 998129030000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 9981.29}, {"code": "00941", "market": "HK", "name": "中国移动", "price": 77.3, "change_pct": 0.19, "pe_ratio": 11.04, "pb_ratio": "N/A", "total_market_cap": 1676149730000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 16761.5}, {"code": "01299", "market": "HK", "name": "友邦保险", "price": 72.15, "change_pct": -2.5, "pe_ratio": 15.39, "pb_ratio": "N/A", "total_market_cap": 746510430000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 7465.1}, {"code": "01810", "market": "HK", "name": "小米集团-W", "price": 23.32, "change_pct": 0.17, "pe_ratio": 13.04, "pb_ratio": "N/A", "total_market_cap": 601314810000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 6013.15}, {"code": "02318", "market": "HK", "name": "中国平安", "price": 52.2, "change_pct": -1.23, "pe_ratio": 6.33, "pb_ratio": "N/A", "total_market_cap": 945218910000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 9452.19}, {"code": "03690", "market": "HK", "name": "美团-W", "price": 77.7, "change_pct": 3.67, "pe_ratio": -18.55, "pb_ratio": "N/A", "total_market_cap": 479779320000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 4797.79}, {"code": "09988", "market": "HK", "name": "阿里巴巴-W", "price": 96.0, "change_pct": 0.05, "pe_ratio": 15.72, "pb_ratio": "N/A", "total_market_cap": 1843805920000.0, "turnover_rate": "N/A", "provider_used": "tencent_hk_spot", "field_confidence": "HIGH", "missing_fields": "[\"pb_ratio\"]", "tmv_yi": 18438.06}], "kline_summary": [{"code": "000333", "market": "A", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "000858", "market": "A", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "002415", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "002594", "market": "A", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "300059", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "300750", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "600036", "market": "A", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "600276", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "600519", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "600900", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "601012", "market": "A", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "601318", "market": "A", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "601899", "market": "A", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "00700", "market": "HK", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "00883", "market": "HK", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "00941", "market": "HK", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "01299", "market": "HK", "bars": 161, "latest": "2026-07-07", "first": "2025-11-06"}, {"code": "01810", "market": "HK", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "02318", "market": "HK", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "03690", "market": "HK", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}, {"code": "09988", "market": "HK", "bars": 159, "latest": "2026-07-07", "first": "2025-11-10"}], "readiness": [{"readiness_level": "NOT_READY", "cnt": 8292}, {"readiness_level": "L2_ANALYZABLE", "cnt": 13}, {"readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "cnt": 8}], "core_readiness": [{"code": "000333", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "000858", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "002415", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "002594", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "300059", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "300750", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "600036", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "600276", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "600519", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "600900", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "601012", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "601318", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "601899", "market": "A", "readiness_level": "L2_ANALYZABLE", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "00700", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "00883", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "00941", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "01299", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "01810", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "02318", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "03690", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}, {"code": "09988", "market": "HK", "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING", "snapshot_status": "READY", "kline_status": "READY"}], "provider_stats": [{"provider_name": "tencent_a_kline", "market": "A", "data_type": "kline_daily", "success_count": 7, "failure_count": 0, "avg_ms": 5959.0}, {"provider_name": "akshare_zh_a_hist", "market": "A", "data_type": "kline_daily", "success_count": 6, "failure_count": 0, "avg_ms": 2510.0}, {"provider_name": "akshare_hk_hist", "market": "HK", "data_type": "kline_daily", "success_count": 5, "failure_count": 0, "avg_ms": 3811.0}, {"provider_name": "tencent_hk_kline", "market": "HK", "data_type": "kline_daily", "success_count": 3, "failure_count": 0, "avg_ms": 6808.0}], "coverage": [{"market": "A", "field_name": "has_kline", "ucp": 0.2, "ccp": 100.0, "checked_count": 13, "not_checked_count": 5513}, {"market": "A", "field_name": "pb_ratio", "ucp": 0.2, "ccp": 100.0, "checked_count": 13, "not_checked_count": 5513}, {"market": "A", "field_name": "pe_ratio", "ucp": 0.2, "ccp": 100.0, "checked_count": 13, "not_checked_count": 5513}, {"market": "A", "field_name": "price", "ucp": 0.2, "ccp": 100.0, "checked_count": 13, "not_checked_count": 5513}, {"market": "HK", "field_name": "has_kline", "ucp": 0.3, "ccp": 100.0, "checked_count": 8, "not_checked_count": 2779}, {"market": "HK", "field_name": "pb_ratio", "ucp": 0.0, "ccp": 0.0, "checked_count": 2787, "not_checked_count": 0}, {"market": "HK", "field_name": "pe_ratio", "ucp": 0.3, "ccp": 100.0, "checked_count": 8, "not_checked_count": 2779}, {"market": "HK", "field_name": "price", "ucp": 0.3, "ccp": 100.0, "checked_count": 8, "not_checked_count": 2779}], "universe": [{"market": "A", "cnt": 5526}, {"market": "HK", "cnt": 2787}], "kline_empty": 0};
+
+function renderStats() {
+  const ready = D.core_readiness.filter(r=>r.readiness_level==='L2_ANALYZABLE').length;
+  const pbMiss = D.core_readiness.filter(r=>r.readiness_level==='L2_ANALYZABLE_WITH_PB_MISSING').length;
+  const snapCount = D.snapshots.length;
+  const klineStocks = D.kline_summary.length;
+  const klineBars = D.kline_summary.reduce((s,r)=>s+(r.bars||0),0);
+  const emptyCodes = D.kline_empty || 0;
+  const aUni = D.universe.find(u=>u.market==='A')?.cnt || 0;
+  const hkUni = D.universe.find(u=>u.market==='HK')?.cnt || 0;
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="card stat"><div class="num green">${snapCount}</div><div class="label">快照已采集</div></div>
+    <div class="card stat"><div class="num purple">${klineStocks}</div><div class="label">K线股票数</div></div>
+    <div class="card stat"><div class="num">${klineBars}</div><div class="label">K线总条数</div></div>
+    <div class="card stat"><div class="num orange">${ready}</div><div class="label">L2_ANALYZABLE</div></div>
+    <div class="card stat"><div class="num yellow">${pbMiss}</div><div class="label">L2_PB_MISSING</div></div>
+    <div class="card stat"><div class="num red">0</div><div class="label">L3_REPORTABLE</div></div>
+    <div class="card stat"><div class="num">${aUni+hkUni}</div><div class="label">全市场登记</div></div>
+    <div class="card stat"><div class="num ${emptyCodes===0?'green':'red'}">${emptyCodes}</div><div class="label">K线code空值</div></div>
+  `;
+}
+
+function renderCoreTable() {
+  const tbody = document.querySelector('#core-table tbody');
+  tbody.innerHTML = D.snapshots.map(s => {
+    const rd = D.core_readiness.find(r=>r.code===s.code&&r.market===s.market);
+    const rl = rd ? rd.readiness_level : '?';
+    const badgeClass = rl === 'L2_ANALYZABLE' ? 'badge-l2' : (rl.includes('PB') ? 'badge-l2pb' : 'badge-not');
+    const confClass = s.field_confidence === 'HIGH' ? 'badge-high' : 'badge-medium';
+    const pb = s.pb_ratio !== null ? s.pb_ratio.toFixed(2) : '<span class="null">NULL</span>';
+    const mv = s.total_market_cap_yi ? s.total_market_cap_yi.toFixed(0) : '—';
+    const mf = s.missing_fields ? JSON.parse(s.missing_fields||'[]').slice(0,3).join(', ') : '—';
+    return `<tr>
+      <td><strong>${s.code}</strong></td><td>${s.name||''}</td>
+      <td>${s.market==='A'?'🇨🇳 A':'🇭🇰 HK'}</td>
+      <td>${s.price||'—'}</td><td class="${(s.change_pct||0)>=0?'green':'red'}">${s.change_pct!=null?s.change_pct+'%':'—'}</td>
+      <td>${s.pe_ratio||'—'}</td><td>${pb}</td><td>${mv}</td><td>${s.turnover_rate||'—'}</td>
+      <td><small>${s.provider_used||'—'}</small></td><td><span class="${confClass}">${s.field_confidence||'—'}</span></td>
+      <td><span class="badge ${badgeClass}">${rl}</span></td><td><small>${mf}</small></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderKline() {
+  const tbody = document.querySelector('#kline-table tbody');
+  tbody.innerHTML = D.kline_summary.map(k => `<tr>
+    <td><strong>${k.code}</strong></td><td>${k.market==='A'?'A':'HK'}</td>
+    <td>${k.bars}</td><td>${k.first}</td><td>${k.latest}</td>
+  </tr>`).join('');
+}
+
+function renderCoverage() {
+  const tbody = document.querySelector('#coverage-table tbody');
+  tbody.innerHTML = D.coverage.map(c => `<tr>
+    <td>${c.market}</td><td>${c.field_name}</td>
+    <td>${c.ucp}%</td><td><strong>${c.ccp}%</strong></td>
+    <td>${c.checked_count}</td><td>${c.not_checked_count}</td>
+  </tr>`).join('');
+}
+
+function renderProvider() {
+  const tbody = document.querySelector('#provider-table tbody');
+  tbody.innerHTML = D.provider_stats.map(p => `<tr>
+    <td>${p.provider_name}</td><td>${p.market}</td><td>${p.data_type}</td>
+    <td class="green">${p.success_count}</td><td class="${p.failure_count>0?'red':'green'}">${p.failure_count}</td>
+    <td>${p.avg_ms||'—'}ms</td>
+  </tr>`).join('');
+}
+
+function renderReadinessDist() {
+  const dist = {};
+  D.readiness.forEach(r => { dist[r.readiness_level] = r.cnt; });
+  document.getElementById('readiness-dist').innerHTML = `
+    <div class="stat"><div class="num green">${dist['L2_ANALYZABLE']||0}</div><div class="label">L2_ANALYZABLE</div></div>
+    <div class="stat"><div class="num yellow">${dist['L2_ANALYZABLE_WITH_PB_MISSING']||0}</div><div class="label">L2_PB_MISSING</div></div>
+    <div class="stat"><div class="num red">0</div><div class="label">L3_REPORTABLE</div></div>
+    <div class="stat"><div class="num" style="color:var(--muted)">${dist['NOT_READY']||0}</div><div class="label">NOT_CHECKED</div></div>
+  `;
+}
+
+renderStats(); renderCoreTable(); renderKline(); renderCoverage(); renderProvider(); renderReadinessDist();
+</script>
+</body>
+</html>

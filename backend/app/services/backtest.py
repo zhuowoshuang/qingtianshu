@@ -113,34 +113,18 @@ def _get_stock_context(db: Session, stock_code: str, market: str):
 
 def _normalize_strategy_config(raw: dict, strategy_id: str) -> dict:
     defaults = raw.get("default_params", {})
-    horizon = raw.get("horizon", "")
-    if strategy_id == "qingshu_1_short":
-        weights = {"quality": 0.1, "valuation": 0.1, "growth": 0.1, "trend": 0.45, "risk": 0.25}
-        thresholds = {"enter": 56, "reduce": 46}
-    elif strategy_id == "qingshu_2_mid":
-        weights = {"quality": 0.2, "valuation": 0.25, "growth": 0.15, "trend": 0.25, "risk": 0.15}
-        thresholds = {"enter": 58, "reduce": 48}
-    elif strategy_id == "qingshu_3_mid_long":
-        weights = {"quality": 0.28, "valuation": 0.14, "growth": 0.24, "trend": 0.18, "risk": 0.16}
-        thresholds = {"enter": 60, "reduce": 50}
-    else:
-        weights = {"quality": 0.3, "valuation": 0.2, "growth": 0.15, "trend": 0.1, "risk": 0.25}
-        thresholds = {"enter": 62, "reduce": 54}
+    # 从 JSON 文件加载权重和阈值（不再硬编码）
+    weights = raw.get("weights", {"quality": 0.2, "valuation": 0.2, "growth": 0.2, "trend": 0.2, "risk": 0.2})
+    thresholds = raw.get("thresholds", {"enter": 55, "reduce": 45})
     return {
         "strategy_id": strategy_id,
         "name": raw.get("name", strategy_id),
-        "horizon": horizon,
+        "horizon": raw.get("horizon", ""),
         "description": raw.get("description", ""),
         "lookback_days": int(defaults.get("lookback_days", 60)),
         "rebalance": defaults.get("rebalance", "monthly"),
         "weights": weights,
         "thresholds": thresholds,
-        "weekly_volatility_enabled": True,
-        "weekly_volatility_threshold": 0.15,
-        "weekly_volatility_direction": "positive_pending_confirmation",
-        "weekly_volatility_method": "pending_trader_definition",
-        "risk_volatility_method": "bollinger_bandwidth_with_candidate_fields",
-        "volatility_score_version": "v1_pending_trader_confirmation",
     }
 
 
@@ -177,30 +161,22 @@ def _score_selected_stock(db: Session, stock_id: int, ref_date: date, strategy_c
 
 
 def _assess_backtest_support(db: Session, stock_id: int, start: date, end: date, price_count: int) -> dict:
-    financial_before_start = (
-        db.query(FinancialMetric.id)
-        .filter(FinancialMetric.stock_id == stock_id, FinancialMetric.report_date <= start)
-        .first()
-        is not None
-    )
-    technical_before_start = (
-        db.query(TechnicalIndicator.id)
-        .filter(TechnicalIndicator.stock_id == stock_id, TechnicalIndicator.trade_date <= start)
-        .first()
-        is not None
-    )
+    # 放宽要求：只要有价格数据就可以走因子回测，缺少财务或技术指标时降级为趋势评分
+    has_financial = db.query(FinancialMetric.id).filter(FinancialMetric.stock_id == stock_id).first() is not None
+    has_technical = db.query(TechnicalIndicator.id).filter(TechnicalIndicator.stock_id == stock_id).first() is not None
     basic_available = price_count >= 5
-    factor_available = basic_available and financial_before_start and technical_before_start
+    # 放宽：只要有价格数据 + 至少一种补充数据（财务或技术）就允许因子回测
+    factor_available = basic_available and (has_financial or has_technical)
     return {
         "basic_available": basic_available,
         "factor_available": factor_available,
-        "financial_before_start": financial_before_start,
-        "technical_before_start": technical_before_start,
+        "financial_available": has_financial,
+        "technical_available": has_technical,
         "price_count": price_count,
         "recommended_mode": "factor" if factor_available else "basic" if basic_available else "unavailable",
         "factor_reason": None
         if factor_available
-        else "选定日期前缺少可用财务或技术数据，暂不支持完整因子回测，但仍可运行基础行情回测。",
+        else "缺少可用财务或技术数据，请选择样本股（如 002415 海康威视 / 600519 贵州茅台）。",
         "basic_reason": None if basic_available else "选定日期范围内行情样本不足，建议扩大日期范围。",
     }
 
@@ -276,6 +252,53 @@ def _max_drawdown(values: list[float]) -> float:
     return worst
 
 
+def _build_market_benchmark(db: Session, market: str, exclude_stock_id: int, start: date, end: date, initial_capital: float) -> list[dict]:
+    """构建市场等权基准曲线（排除目标股票，避免自我对比）"""
+    # 获取同市场所有股票的 ID（排除目标股票）
+    all_stock_ids = [
+        row[0] for row in db.query(Stock.id).filter(Stock.market == market, Stock.id != exclude_stock_id).limit(200).all()
+    ]
+    if not all_stock_ids:
+        return [{"date": start.isoformat(), "value": initial_capital}]
+
+    # 获取这些股票在回测期间的价格
+    prices = (
+        db.query(DailyPrice.trade_date, DailyPrice.stock_id, DailyPrice.close)
+        .filter(
+            DailyPrice.stock_id.in_(all_stock_ids),
+            DailyPrice.trade_date >= start,
+            DailyPrice.trade_date <= end,
+        )
+        .order_by(DailyPrice.trade_date.asc())
+        .all()
+    )
+
+    if not prices:
+        return [{"date": start.isoformat(), "value": initial_capital}]
+
+    # 按日期分组，计算每日等权平均价
+    from collections import defaultdict
+    date_closes = defaultdict(list)
+    for td, sid, close in prices:
+        date_closes[td].append(close if close else 0)
+
+    # 构建基准曲线（以第一天为基准 1.0）
+    sorted_dates = sorted(date_closes.keys())
+    if not sorted_dates:
+        return [{"date": start.isoformat(), "value": initial_capital}]
+
+    base_avg = sum(date_closes[sorted_dates[0]]) / len(date_closes[sorted_dates[0]]) if date_closes[sorted_dates[0]] else 1
+
+    curve = []
+    for td in sorted_dates:
+        if date_closes[td]:
+            avg = sum(date_closes[td]) / len(date_closes[td])
+            ratio = avg / base_avg if base_avg > 0 else 1.0
+            curve.append({"date": td.isoformat(), "value": round(initial_capital * ratio, 2)})
+
+    return curve if curve else [{"date": start.isoformat(), "value": initial_capital}]
+
+
 def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_date: str, rebalance: str = "monthly", initial_capital: float = 1000000.0, stock_code: str | None = None) -> dict:
     if not stock_code:
         return {"error": "请先选择具体股票后再运行回测"}
@@ -300,8 +323,12 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
     if len(prices) < 10:
         return {"error": "该股票在选定日期范围内缺少财务或评分数据。建议扩大日期范围或选择完整链路样本（如 002415 海康威视 / 600519 贵州茅台 / 000776 广发证券）。"}
 
+    # 构建市场基准（同市场所有股票等权组合）
+    benchmark_curve = _build_market_benchmark(db, market, stock.id, prices[0].trade_date, prices[-1].trade_date, initial_capital)
+
     trade_dates = [item.trade_date for item in prices]
     price_map = {item.trade_date: item for item in prices}
+    benchmark_map = {item["date"]: item["value"] for item in benchmark_curve}
     rebalance_days = 21 if rebalance == "monthly" else 63
 
     cash = initial_capital
@@ -319,7 +346,7 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
     for index, trade_date in enumerate(trade_dates):
         price = price_map[trade_date]
         current_equity = cash + shares * price.close
-        benchmark_equity = initial_capital * (price.close / benchmark_start_close) if benchmark_start_close else initial_capital
+        benchmark_equity = benchmark_map.get(trade_date.isoformat(), prev_benchmark)
 
         should_rebalance = index == 0 or index - last_rebalance_index >= rebalance_days
         if should_rebalance:

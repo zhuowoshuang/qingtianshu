@@ -2,6 +2,12 @@
 A股 + 港股中长期基本面选股与交易信号报告系统
 FastAPI 主入口
 """
+# 必须在所有其他导入之前加载 .env，确保环境变量可用
+from pathlib import Path
+from dotenv import load_dotenv
+_env_path = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(_env_path, override=False)
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -24,12 +30,14 @@ from app.api.dashboard import router as dashboard_router
 from app.api.stocks import router as stocks_router
 from app.api.signals import router as signals_router
 from app.api.pools import router as pools_router
+from app.api.strategy_pool import router as strategy_pool_router
 from app.api.reports import router as reports_router
 from app.api.backtest import router as backtest_router
 from app.api.auth import router as auth_router
 from app.api.adata import router as adata_router
 from app.api.settings import router as settings_router
 from app.api.admin import router as admin_router
+from app.api.free_stocks import router as free_stocks_router
 from app.api.profile import router as profile_router
 from app.services.data_credibility import mark_existing_scores_as_demo
 from app.services.financial_periods import normalize_report_period_to_date
@@ -130,7 +138,7 @@ async def lifespan(app: FastAPI):
             credibility_db.close()
 
     # 检查是否使用 Mock 数据
-    use_mock = os.environ.get("MOCK_DATA", "true").lower() in ("true", "1", "yes")
+    use_mock = os.environ.get("MOCK_DATA", "false").lower() in ("true", "1", "yes")
 
     # 生产环境禁止启用 fixture 冒充 live
     app_env = os.environ.get("APP_ENV", "development").lower()
@@ -143,7 +151,7 @@ async def lifespan(app: FastAPI):
         from app.db.session import SessionLocal, get_db
         from app.models.stock import Stock
         from app.models.research_report import ResearchReport
-        override_get_db = request.app.dependency_overrides.get(get_db)
+        override_get_db = app.dependency_overrides.get(get_db)
         db_gen = override_get_db() if override_get_db else None
         db = next(db_gen) if db_gen else SessionLocal()
         try:
@@ -283,7 +291,7 @@ async def audit_admin_and_errors(request, call_next):
         from app.services.audit import log_operation
 
         action, target_type = audit
-        override_get_db = request.app.dependency_overrides.get(get_db)
+        override_get_db = app.dependency_overrides.get(get_db)
         db_gen = override_get_db() if override_get_db else None
         db = next(db_gen) if db_gen else SessionLocal()
         try:
@@ -316,11 +324,13 @@ app.include_router(dashboard_router)
 app.include_router(stocks_router)
 app.include_router(signals_router)
 app.include_router(pools_router)
+app.include_router(strategy_pool_router)
 app.include_router(reports_router)
 app.include_router(backtest_router)
 app.include_router(settings_router)
 app.include_router(admin_router)
 app.include_router(profile_router)
+app.include_router(free_stocks_router)
 
 
 @app.get("/")

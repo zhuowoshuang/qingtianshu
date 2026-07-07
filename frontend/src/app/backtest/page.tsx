@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, Play, Search } from "lucide-react";
 
 import PageShell from "@/components/layout/PageShell";
@@ -13,6 +14,7 @@ import {
   getBacktestMeta,
   getBacktestStrategies,
   getRuntimeInfo,
+  isAuthExpiredError,
   runBacktest,
   searchStocks,
 } from "@/lib/api";
@@ -71,6 +73,7 @@ function StatCard({ label, value }: { label: string; value: string }) {
 }
 
 export default function BacktestPage() {
+  const router = useRouter();
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
   const [meta, setMeta] = useState<BacktestMeta | null>(null);
   const [strategies, setStrategies] = useState<Array<{ key: string; name?: string }>>([]);
@@ -97,30 +100,61 @@ export default function BacktestPage() {
     const load = async () => {
       setLoading(true);
       setError(null);
+      // 401 时 fetchAPI 已触发 clearClientSession("expired") + auth:logout 事件，
+      // 但若被下面 catch 吞掉，AuthProvider 来不及 setUser(null)，会停在空回测页。
+      // 这里显式识别 AUTH_EXPIRED → 跳登录，带 redirect 回当前页。
+      const redirectTo = encodeURIComponent("/backtest");
+      const handleAuthError = (err: unknown) => {
+        if (isAuthExpiredError(err)) {
+          router.replace(`/login?redirect=${redirectTo}`);
+          return true;
+        }
+        return false;
+      };
       try {
-        const [runtimeValue, metaValue, availableValue, strategyValue] = await Promise.all([
-          getRuntimeInfo().catch(() => null),
+        // 把可能 401 的接口一起跑，任何一个 AUTH_EXPIRED 都走登录跳转，
+        // 其他错误（网络/超时/5xx）才当作加载失败展示给用户。
+        const settled = await Promise.allSettled([
+          getRuntimeInfo(),
           getBacktestMeta(params.market),
           getAvailableBacktestStocks(params.market, 24),
-          getBacktestStrategies().catch(() => ({ items: [] })),
+          getBacktestStrategies(),
         ]);
+        for (const item of settled) {
+          if (item.status === "rejected" && handleAuthError(item.reason)) {
+            return;
+          }
+        }
+        const runtimeValue = settled[0].status === "fulfilled" ? settled[0].value : null;
+        const metaValue = settled[1].status === "fulfilled" ? (settled[1].value as BacktestMeta) : null;
+        const availableValue = settled[2].status === "fulfilled" ? (settled[2].value as AvailableBacktestStockResponse) : null;
+        const strategyValue = settled[3].status === "fulfilled" ? (settled[3].value as { items: Array<{ key: string; name?: string }> }) : { items: [] };
         setRuntime(runtimeValue);
         setMeta(metaValue);
         setAvailableData(availableValue);
         setStrategies(strategyValue.items || []);
-        setParams((current) => ({
-          ...current,
-          start_date: current.start_date || metaValue.earliest_date || "",
-          end_date: current.end_date || metaValue.latest_date || "",
-        }));
+        if (metaValue) {
+          setParams((current) => ({
+            ...current,
+            start_date: current.start_date || metaValue.earliest_date || "",
+            end_date: current.end_date || metaValue.latest_date || "",
+          }));
+        }
+        // 把非 401 的失败错误也露给用户（5xx / 网络 / 超时）
+        const firstFailure = settled.find((item) => item.status === "rejected");
+        if (firstFailure && firstFailure.status === "rejected") {
+          const reason = firstFailure.reason;
+          setError(reason instanceof Error ? reason.message : "回测数据加载失败，请稍后重试。");
+        }
       } catch (err) {
+        if (handleAuthError(err)) return;
         setError(err instanceof Error ? err.message : "回测数据加载失败，请稍后重试。");
       } finally {
         setLoading(false);
       }
     };
     void load();
-  }, [params.market]);
+  }, [params.market, router]);
 
   useEffect(() => {
     if (!keyword.trim()) {
@@ -135,12 +169,17 @@ export default function BacktestPage() {
           setSearchNotice((items || []).length ? null : "未找到匹配股票");
         })
         .catch((err) => {
+          // 搜索接口本身不要求登录，但若返回 401（后端策略调整），仍兜底跳登录
+          if (isAuthExpiredError(err)) {
+            router.replace(`/login?redirect=${encodeURIComponent("/backtest")}`);
+            return;
+          }
           setSearchResults([]);
           setSearchNotice(err instanceof Error ? err.message : "股票搜索暂时不可用。");
         });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [keyword, params.market]);
+  }, [keyword, params.market, router]);
 
   const stockSupportMap = useMemo(() => {
     const map = new Map<string, AvailableBacktestStock>();
@@ -197,6 +236,10 @@ export default function BacktestPage() {
       setResult(data);
       showToast("success", data.mode === "basic" ? "已完成基础行情回测" : "已完成完整因子回测");
     } catch (err) {
+      if (isAuthExpiredError(err)) {
+        router.replace(`/login?redirect=${encodeURIComponent("/backtest")}`);
+        return;
+      }
       const message = err instanceof Error ? err.message : "回测执行失败，请稍后重试。";
       setError(message);
       showToast("error", message);
@@ -343,7 +386,7 @@ export default function BacktestPage() {
             ) : null}
 
             <div className="mt-4">
-              <p className="text-xs font-medium text-[var(--text-secondary)]">推荐可回测样本</p>
+              <p className="text-xs font-medium text-[var(--text-secondary)]">重点观察回测样本</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {recommendedItems.map((item) => (
                   <button
@@ -422,7 +465,7 @@ export default function BacktestPage() {
             <div className="mt-4">
               <EmptyState
                 message="请先选择股票"
-                description="优先从推荐样本或搜索结果中选择股票，再查看当前支持的回测模式。"
+                description="优先从重点观察样本或搜索结果中选择股票，再查看当前支持的回测模式。"
               />
             </div>
           )}
@@ -499,7 +542,7 @@ export default function BacktestPage() {
                   <div key={`${item.date || index}-${item.action || index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-white px-4 py-3 text-sm">
                     <span>{item.date || "--"}</span>
                     <span>{item.name || item.symbol || "--"}</span>
-                    <span>{item.action === "BUY_AND_HOLD" ? "买入并持有测算" : item.action || "--"}</span>
+                    <span>{item.action === "BUY_AND_HOLD" ? "建仓并持有测算" : item.action || "--"}</span>
                     <span>{typeof item.price === "number" ? formatNumber(item.price, 2) : "--"}</span>
                   </div>
                 ))}

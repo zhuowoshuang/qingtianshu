@@ -1,0 +1,41 @@
+{
+  "market": "HK",
+  "pass": true,
+  "results": [
+    {
+      "label": "PILOT_HK_bars0_200",
+      "attempted": 200,
+      "ok": 200,
+      "fail": 0,
+      "provider": {
+        "tencent_hk_kline": 200
+      }
+    },
+    {
+      "label": "PILOT_HK_bars1_59_100",
+      "attempted": 1,
+      "ok": 1,
+      "fail": 0,
+      "provider": {
+        "tencent_hk_kline": 1
+      }
+    },
+    {
+      "label": "PILOT_HK_new_listing_20",
+      "attempted": 20,
+      "ok": 20,
+      "fail": 0,
+      "provider": {
+        "tencent_hk_kline": 20
+      }
+    },
+    {
+      "label": "PILOT_HK_suspended_delisted_20",
+      "attempted": 0,
+      "ok": 0,
+      "fail": 0,
+      "provider": {}
+    }
+  ],
+  "generated_at": "2026-07-07T11:05:28.289548+00:00"
+}

@@ -39,6 +39,8 @@ def test_ensure_dev_accounts_creates_or_fixes_accounts(monkeypatch):
     db.close()
 
     monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("DEV_ADMIN_PASSWORD", "Admin123456")
+    monkeypatch.setenv("DEV_ANALYST_PASSWORD", "Analyst123")
     monkeypatch.delenv("DEBUG", raising=False)
     monkeypatch.setattr(ensure_module, "SessionLocal", testing_session)
 

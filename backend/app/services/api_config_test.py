@@ -38,7 +38,7 @@ def test_provider_config(provider: str, base_url: str | None, model_name: str | 
         return ApiConfigTestResult("format_valid", "配置格式有效；未填写 API Key，已跳过真实模型连通性验证。")
 
     if key == "eastmoney":
-        return ApiConfigTestResult("unsupported", "东方财富数据源使用系统内置公开接口，该供应商暂未实现自动测试，仅保存配置状态。")
+        return ApiConfigTestResult("unsupported", "数据源使用系统内置公开接口，该供应商暂未实现自动测试，仅保存配置状态。")
     if key == "akshare":
         return ApiConfigTestResult("unsupported", "AkShare 当前通过本地 Python 包调用，暂未实现自动测试，仅保存配置状态。")
     if key == "yahoo":

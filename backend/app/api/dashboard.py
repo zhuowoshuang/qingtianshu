@@ -13,6 +13,7 @@ from app.db.session import get_db
 from app.models.trade_signal import TradeSignal
 from app.services.dashboard import _empty_dashboard, get_dashboard_data
 from app.services.data_credibility import REAL_SIGNAL_SOURCE, include_demo_enabled
+from app.services.dashboard_four_boards import get_dashboard_four_boards
 from app.services.score_diagnostics import diagnose_real_scores
 from app.services.system_status import build_system_status
 
@@ -205,3 +206,79 @@ def dashboard(
         stale=False,
         fallback_used=False,
     )
+
+
+_cockpit_cache: dict[str, dict] = {}
+_COCKPIT_CACHE_TTL = 300
+_four_boards_cache: dict[str, dict] = {}
+_FOUR_BOARDS_CACHE_TTL = 300
+
+
+@router.get("/cockpit")
+def dashboard_cockpit(
+    include_demo: bool = Query(False),
+    refresh: bool = Query(False, description="Skip cache and force refresh"),
+    db: Session = Depends(get_db),
+):
+    """投研驾驶舱：聚合本地 DB 计算行业情绪、涨跌排行、优先关注、样本观察"""
+    from app.services.dashboard_cockpit import build_cockpit_data
+    include_demo = include_demo_enabled(include_demo)
+    cache_key = f"cockpit:include_demo={str(include_demo).lower()}"
+
+    # 尝试读缓存
+    if not refresh:
+        entry = _cockpit_cache.get(cache_key)
+        if entry and datetime.now() < entry["expires_at"]:
+            result = copy.deepcopy(entry["payload"])
+            result.setdefault("meta", {})
+            result["meta"]["cacheHit"] = True
+            result["meta"]["cacheTtlSeconds"] = _COCKPIT_CACHE_TTL
+            result["meta"]["generatedAt"] = entry["generated_at"]
+            return result
+
+    # 构建数据
+    data = build_cockpit_data(db, include_demo=include_demo)
+    generated_at = datetime.now().isoformat(timespec="seconds")
+    data.setdefault("meta", {})
+    data["meta"]["cacheHit"] = False
+    data["meta"]["cacheTtlSeconds"] = _COCKPIT_CACHE_TTL
+    data["meta"]["generatedAt"] = generated_at
+
+    # 写缓存（不缓存 500 错误）
+    _cockpit_cache[cache_key] = {
+        "payload": copy.deepcopy(data),
+        "generated_at": generated_at,
+        "expires_at": datetime.now() + timedelta(seconds=_COCKPIT_CACHE_TTL),
+    }
+    return data
+
+
+@router.get("/four-boards")
+def dashboard_four_boards(
+    refresh: bool = Query(False, description="Skip cache and force refresh"),
+    db: Session = Depends(get_db),
+):
+    cache_key = "four-boards"
+    if not refresh:
+        entry = _four_boards_cache.get(cache_key)
+        if entry and datetime.now() < entry["expires_at"]:
+            result = copy.deepcopy(entry["payload"])
+            result.setdefault("meta", {})
+            result["meta"]["cacheHit"] = True
+            result["meta"]["cacheTtlSeconds"] = _FOUR_BOARDS_CACHE_TTL
+            result["meta"]["generatedAt"] = entry["generated_at"]
+            return result
+
+    data = get_dashboard_four_boards(db)
+    generated_at = data.get("meta", {}).get("generatedAt") or datetime.now().isoformat(timespec="seconds")
+    data.setdefault("meta", {})
+    data["meta"]["cacheHit"] = False
+    data["meta"]["cacheTtlSeconds"] = _FOUR_BOARDS_CACHE_TTL
+    data["meta"]["generatedAt"] = generated_at
+
+    _four_boards_cache[cache_key] = {
+        "payload": copy.deepcopy(data),
+        "generated_at": generated_at,
+        "expires_at": datetime.now() + timedelta(seconds=_FOUR_BOARDS_CACHE_TTL),
+    }
+    return data

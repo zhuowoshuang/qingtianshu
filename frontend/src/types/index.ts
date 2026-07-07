@@ -740,6 +740,66 @@ export interface PoolResponse {
   };
 }
 
+// ==================== 策略股票池（真实接口驱动）====================
+
+export interface StrategyPoolSourceStatus {
+  source: string;
+  provider: string;
+  scope: string;
+  updatedAt: string | null;
+  message: string;
+  missingFields: string[];
+}
+
+export interface StrategyPoolItem {
+  symbol: string;
+  name: string;
+  score: number | null;
+  rating: string | null;
+  poolLogic: string | null;
+  riskReminder: string | null;
+  reasonSource: string;
+  industry: string | null;
+  industryNormalized: string | null;
+  industrySource: string;
+  sector: string | null;
+  concepts: string[];
+  conceptSource: string;
+  status: string;
+  detailUrl: string;
+  sourceStatus: StrategyPoolSourceStatus;
+  missingFields: string[];
+  schemeId?: string;
+  schemeName?: string;
+}
+
+export interface StrategyScheme {
+  schemeId: string;
+  schemeName: string;
+  schemeDescription: string;
+  status: "READY" | "PARTIAL" | "NOT_READY";
+  notReadyReason: string[];
+  sourceStatus: StrategyPoolSourceStatus;
+  items: StrategyPoolItem[];
+  missingFields: string[];
+}
+
+export interface StrategyPoolMeta {
+  dataMode: "real_calculated" | "partial" | "unavailable";
+  batchDate: string | null;
+  updatedAt: string | null;
+  message: string;
+  realScoreCount?: number;
+}
+
+export interface StrategyPoolResponse {
+  meta: StrategyPoolMeta;
+  schemes: StrategyScheme[];
+  allItems: StrategyPoolItem[];
+  riskItems: StrategyPoolItem[];
+  sourceStatus: StrategyPoolSourceStatus;
+}
+
 // ==================== 报告列表 ====================
 
 export interface ReportListResponse {
@@ -1128,4 +1188,229 @@ export interface AdminTableDataResponse {
   page: number;
   page_size: number;
   data: Array<Record<string, unknown>>;
+}
+
+/** item 级数据来源状态契约（dashboard 重点信号 / 策略观察池统一使用） */
+export interface ItemSourceStatus {
+  source: string;
+  provider: string;
+  scope?: string;
+  isRealtime?: boolean;
+  isCached?: boolean;
+  isStale?: boolean;
+  updatedAt?: string | null;
+  message?: string;
+  missingFields?: string[];
+}
+
+export interface DashboardCockpitResponse {
+  meta: {
+    generated_at: string;
+    signal_date: string;
+    data_mode: string;
+    data_mode_label: string;
+    source_label: string;
+    warning: string;
+  };
+  summary: {
+    real_score_count: number;
+    demo_score_count: number;
+    formal_signal_count: number;
+    risk_observation_count: number;
+    data_quality_limited_count: number;
+    core_ready_count: number;
+    backtest_sample_count: number;
+    price_symbol_count: number;
+    industry_covered_count: number;
+  };
+  sectorSentiment: {
+    mainline_sectors: Array<{
+      industry: string; stock_count: number; sample_count: number;
+      avg_5d_return: number; up_count: number; down_count: number;
+      up_ratio: number; sentiment_label: string; source: string;
+      sampleQuality?: string;
+      warning?: string | null;
+    }>;
+    industry_distribution: Array<{ label: string; count: number }>;
+    market_temperature: { label: string; up_ratio: number };
+    industry_count: number;
+    total_sample_stocks: number;
+    source: string;
+  };
+  shortRankings: {
+    gainers3d: RankingItem[];
+    losers3d: RankingItem[];
+    gainers5d: RankingItem[];
+    losers5d: RankingItem[];
+    meta?: {
+      windowMode: "trading_days";
+      filteredAbnormalCount: number;
+      abnormalThresholdPct: number;
+      minStartClose: number;
+      maxGapDays: number;
+      asOfDate: string | null;
+    };
+    abnormal?: RankingItem[];
+  };
+  priorityFocus: Array<{
+    symbol: string; name: string; market: string; score: number;
+    rating: string; signal_label: string; readiness_label: string;
+    primary_reason: string; detail_url: string; source: string;
+    /** 数据契约补齐：item 级来源状态 / 行业 / 概念（后端真实或 null，不编造） */
+    industry?: string | null;
+    sector?: string | null;
+    concepts?: string[];
+    sourceStatus?: ItemSourceStatus;
+    /** 本轮契约修复：后端结构化观察理由 / 风险提醒 / 来源标记 */
+    observationReason?: string | null;
+    riskReminder?: string | null;
+    reasonSource?: string;
+  }>;
+  sampleObservation: {
+    core_ready_count: number; risk_observation_count: number;
+    data_quality_limited_count: number; demo_count: number;
+    core_ready_samples: Array<{ symbol: string; name: string; score: number }>;
+    risk_observation_samples: Array<{
+      symbol: string; name: string; score: number | null; signal_label: string;
+      /** 数据契约补齐 */
+      industry?: string | null;
+      sector?: string | null;
+      concepts?: string[];
+      sourceStatus?: ItemSourceStatus;
+      /** 本轮契约修复 */
+      observationReason?: string | null;
+      riskReminder?: string | null;
+      reasonSource?: string;
+    }>;
+  };
+  researchMeta: {
+    research_date: string; data_updated_at: string; description: string;
+  };
+  demo_entry: { enabled: boolean; active?: boolean; url: string; label: string; demoDataMode?: string };
+}
+
+interface RankingItem {
+  rank: number; symbol: string; name: string; changePct: number;
+  industry: string; scope: string; price_count: number;
+  window?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  abnormalReason?: string;
+  startClose?: number | null;
+  endClose?: number | null;
+  maxGapDays?: number | null;
+}
+
+export interface FourBoardPriorityItem {
+  symbol: string;
+  name: string;
+  score: number | null;
+  observationLabel: string;
+  industry: string | null;
+  reasonSummary: string | null;
+  riskSummary: string | null;
+  priceAsOf: string;
+  scoreDateLabel: string | null;
+  boardKey: "sh_main" | "sz_main" | "star" | "chinext";
+}
+
+export interface FourBoardCard {
+  boardKey: "sh_main" | "sz_main" | "star" | "chinext";
+  boardName: string;
+  color: string;
+  stockCount: number;
+  validPriceCount: number;
+  upCount: number;
+  downCount: number;
+  flatCount: number;
+  noDataCount: number;
+  upRatio: number;
+  equalWeightChangePct: number | null;
+  medianChangePct: number | null;
+  turnoverRateMedian: number | null;
+  peMedian: number | null;
+  pbMedian: number | null;
+  heatScore: number;
+  moneyEffectScore: number;
+  activityScore: number;
+  valuationPressureScore: number;
+  sentimentLabel: string;
+  miniSeries: Array<{ date: string; value: number }>;
+  topPriority: FourBoardPriorityItem[];
+}
+
+export interface DashboardFourBoardsResponse {
+  meta: {
+    priceAsOf: string;
+    valuationAsOf: string | null;
+    generatedAt: string;
+    scoringAsOf: string | null;
+    dataStatus: "ready" | "partial";
+    notes: string[];
+    cacheHit?: boolean;
+    cacheTtlSeconds?: number;
+  };
+  boards: FourBoardCard[];
+  comparison: {
+    dimensions: Array<{ key: "heatScore" | "moneyEffectScore" | "activityScore" | "valuationPressureScore"; label: string }>;
+    boards: FourBoardCard[];
+    marketTemperature: {
+      marketTemperatureScore: number;
+      marketTemperatureLabel: string;
+      calculationNote: string;
+    };
+  };
+  strategySummary: {
+    marketView: string;
+    coreSummary: string;
+    riskHint: string;
+    strongestBoard: string;
+    weakestBoard: string;
+    neutralBoardsCount: number;
+    marketTemperatureScore: number;
+    marketTemperatureLabel: string;
+    breadth: {
+      upCount: number;
+      downCount: number;
+      flatCount: number;
+      noDataCount: number;
+      totalCount: number;
+    };
+  };
+  industrySentiment: Array<{
+    industryName: string;
+    sampleCount: number;
+    medianChangePct: number | null;
+    equalWeightChangePct: number | null;
+    upRatio: number;
+    heatScore: number;
+  }>;
+  marketBreadth: {
+    upCount: number;
+    downCount: number;
+    flatCount: number;
+    noDataCount: number;
+    totalCount: number;
+    chartSegments: Array<{ key: string; label: string; value: number; color: string }>;
+  };
+  valuationAndActivity: {
+    highestPEBoard: string;
+    lowestPEBoard: string;
+    highestTurnoverBoard: string;
+    lowestTurnoverBoard: string;
+    mostRisingBoard: string;
+    mostFallingPressureBoard: string;
+    marketTemperatureScore: number;
+    marketTemperatureLabel: string;
+    shortNote: string;
+  };
+  priorityByBoard: Record<"sh_main" | "sz_main" | "star" | "chinext", FourBoardPriorityItem[]>;
+  dataQuality: {
+    priceCoverage: number;
+    valuationCoverage: number;
+    scoreCoverage: number;
+    industryCoverage: number;
+    note: string;
+    warnings: string[];
+  };
 }

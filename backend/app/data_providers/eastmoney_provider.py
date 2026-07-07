@@ -1,7 +1,7 @@
 """
-混合数据源 - 东方财富 + 腾讯 API
-东方财富: 股票列表、财务数据
-腾讯: 日线行情、实时行情、市场指数
+[DEPRECATED] 混合数据源 - 东方财富 + 腾讯 API
+旧数据层，仅历史兼容，不作为清数智算新数据中心默认数据源。
+新数据层请使用 backend/app/services/data_provider/ (Tushare + BaoStock + iFinD Skill)
 """
 import re
 import json
@@ -233,7 +233,7 @@ class EastMoneyProvider(DataProviderBase):
                     "close": float(row["close"]),
                     "volume": int(float(row["volume"])) if row.get("volume") else 0,
                     "turnover": 0,
-                    "turnover_rate": 0,
+                    "turnover_rate": None,
                     "market_cap": None,
                     "pe": None,
                     "pb": None,
@@ -257,7 +257,7 @@ class EastMoneyProvider(DataProviderBase):
                 "low": float(line[4]),
                 "volume": float(line[5]),
                 "turnover": 0,
-                "turnover_rate": 0,
+                "turnover_rate": None,
                 "pre_close": None,
                 "market_cap": None,
                 "pe": None,

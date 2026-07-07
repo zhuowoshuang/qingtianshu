@@ -1,0 +1,156 @@
+{
+  "total": 21,
+  "distribution": {
+    "L2_ANALYZABLE": 13,
+    "L2_ANALYZABLE_WITH_PB_MISSING": 8
+  },
+  "stocks": [
+    {
+      "code": "000333",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "000858",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "002415",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "002594",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "300059",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "300750",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "600036",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "600276",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "600519",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "600900",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "601012",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "601318",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "601899",
+      "market": "A",
+      "readiness_level": "L2_ANALYZABLE",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "00700",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "00883",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "00941",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "01299",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "01810",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "02318",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "03690",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    },
+    {
+      "code": "09988",
+      "market": "HK",
+      "readiness_level": "L2_ANALYZABLE_WITH_PB_MISSING",
+      "snapshot_status": "READY",
+      "kline_status": "READY"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+[
+  {
+    "provider_name": "tencent_a_kline",
+    "market": "A",
+    "data_type": "kline_daily",
+    "success_count": 13,
+    "failure_count": 0,
+    "avg_latency_ms": 7034.384615384615,
+    "last_success_at": "2026-07-07T03:47:58.655251+00:00",
+    "last_failure_at": null,
+    "last_error": null,
+    "consecutive_failures": 0,
+    "updated_at": "2026-07-07T03:47:58.655251+00:00"
+  },
+  {
+    "provider_name": "tencent_hk_kline",
+    "market": "HK",
+    "data_type": "kline_daily",
+    "success_count": 8,
+    "failure_count": 0,
+    "avg_latency_ms": 7340.5,
+    "last_success_at": "2026-07-07T03:48:58.040284+00:00",
+    "last_failure_at": null,
+    "last_error": null,
+    "consecutive_failures": 0,
+    "updated_at": "2026-07-07T03:48:58.040284+00:00"
+  }
+]

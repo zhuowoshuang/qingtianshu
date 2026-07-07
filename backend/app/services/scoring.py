@@ -891,29 +891,28 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
     price_map = {p.stock_id: p for p in price_rows}
 
     # 2. 批量获取每只股票的最新财务数据
-    latest_fin_subq = (
-        db.query(FinancialMetric.stock_id, func.max(FinancialMetric.report_period).label("max_period"))
+    #    不用 func.max(FinancialMetric.report_period) 字符串排序（中文/Q 双格式会乱）
+    #    先读全部，再用 normalize_report_period + report_period_sort_key 选最新一期
+    from app.services.financial_normalizer import select_latest_financial_metric
+    all_fin_rows = (
+        db.query(FinancialMetric)
         .filter(FinancialMetric.stock_id.in_(stock_ids), FinancialMetric.report_period <= score_date)
-        .group_by(FinancialMetric.stock_id)
-        .subquery()
+        .all()
     )
-    fin_rows = db.query(FinancialMetric).join(
-        latest_fin_subq,
-        (FinancialMetric.stock_id == latest_fin_subq.c.stock_id) &
-        (FinancialMetric.report_period == latest_fin_subq.c.max_period),
-    ).all()
+    fin_rows = []
+    for sid in stock_ids:
+        stock_metrics = [f for f in all_fin_rows if f.stock_id == sid]
+        latest = select_latest_financial_metric(stock_metrics)
+        if latest is not None:
+            fin_rows.append(latest)
     fin_map = {f.stock_id: f for f in fin_rows}
 
     # 3. 批量获取每只股票的前一期财务数据
     prev_fin_map = {}
     for f in fin_rows:
-        prev = (
-            db.query(FinancialMetric)
-            .filter(FinancialMetric.stock_id == f.stock_id, FinancialMetric.report_period < f.report_period)
-            .order_by(FinancialMetric.report_period.desc())
-            .first()
-        )
-        if prev:
+        stock_metrics = [r for r in all_fin_rows if r.stock_id == f.stock_id]
+        prev = select_previous_financial_metric(stock_metrics, f)
+        if prev is not None:
             prev_fin_map[f.stock_id] = prev
 
     # 4. 批量获取每只股票的最新技术指标

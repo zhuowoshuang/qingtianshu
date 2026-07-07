@@ -14,6 +14,7 @@ import type {
   SimulateHolding,
   SimulateResult,
   PoolResponse,
+  StrategyPoolResponse,
   ReportListResponse,
   ReportItem,
   AdminStats,
@@ -36,6 +37,8 @@ import type {
   OperationLogItem,
   AvailableBacktestStockResponse,
   ScoreDiagnosticsResponse,
+  DashboardCockpitResponse,
+  DashboardFourBoardsResponse,
 } from "@/types";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "@/lib/safeStorage";
 
@@ -217,6 +220,14 @@ export const getDashboard = (date?: string, includeDemo?: boolean, refresh?: boo
 export const getDashboardAvailableDates = (includeDemo?: boolean) =>
   fetchAPI<DashboardAvailableDates>(`/dashboard/available-dates${includeDemo ? "?include_demo=true" : ""}`);
 
+export const getDashboardCockpit = () =>
+  fetchAPI<DashboardCockpitResponse>("/dashboard/cockpit", { timeoutMs: 30000 });
+
+export const getDashboardFourBoards = (refresh?: boolean) =>
+  fetchAPI<DashboardFourBoardsResponse>(`/dashboard/four-boards${refresh ? "?refresh=true" : ""}`, {
+    timeoutMs: 30000,
+  });
+
 // ==================== 股票 ====================
 
 export const searchStocks = async (keyword: string, market?: string) => {
@@ -289,6 +300,13 @@ export const getSignals = (params: {
 
 export const getStockPool = (type: string, includeDemo?: boolean) =>
   fetchAPI<PoolResponse>(`/pools?type=${encodeURIComponent(type)}${includeDemo ? "&include_demo=true" : ""}`);
+
+// ==================== 策略股票池（真实接口驱动）====================
+
+export const getStrategyPools = (schemeLimit?: number) =>
+  fetchAPI<StrategyPoolResponse>(
+    `/strategy-pools${schemeLimit ? `?scheme_limit=${schemeLimit}` : ""}`,
+  );
 
 // ==================== 报告 ====================
 

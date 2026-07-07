@@ -430,7 +430,7 @@ def test_api_config(config_id: int, admin: User = Depends(get_current_admin), db
                                 params={"pn": 1, "pz": 1, "fs": "m:1+t:2", "fields": "f12,f14"})
             if resp.status_code == 200:
                 log_api_call(db, admin.id, admin.username, "system", f"/api/admin/api-configs/{config_id}/test", "POST", 200, int((time.time() - start_time) * 1000), None)
-                return {"status": "ok", "message": "东方财富API连接正常"}
+                return {"status": "ok", "message": "数据源连接正常"}
             message = f"连接失败: HTTP {resp.status_code}"
             log_api_call(db, admin.id, admin.username, "system", f"/api/admin/api-configs/{config_id}/test", "POST", resp.status_code, int((time.time() - start_time) * 1000), message)
             return {"status": "error", "message": message}
@@ -792,7 +792,7 @@ def admin_sync_stocks(
     admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    """从东方财富同步股票列表"""
+    """从公开数据源同步股票列表"""
     from app.services.stock_sync import sync_stock_list
     result = sync_stock_list(db, market=market)
     return {"status": "ok", "message": f"同步完成: 新增{result['added']}，更新{result['updated']}，共{result['total']}", **result}

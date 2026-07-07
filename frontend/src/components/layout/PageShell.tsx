@@ -1,8 +1,9 @@
 "use client";
 
 import { ReactNode } from "react";
-import TopSearch from "@/components/TopSearch";
 import { RefreshCw } from "lucide-react";
+
+import TopSearch from "@/components/TopSearch";
 
 interface PageShellProps {
   title: string;
@@ -14,13 +15,6 @@ interface PageShellProps {
   children: ReactNode;
 }
 
-/**
- * 统一页面容器
- * - 固定 max-width 1500px
- * - 统一 padding py-5 px-6
- * - 顶部：标题 + 搜索 + 操作按钮
- * - 下方：页面内容
- */
 export default function PageShell({
   title,
   subtitle,
@@ -31,33 +25,41 @@ export default function PageShell({
   children,
 }: PageShellProps) {
   return (
-    <div className="py-5 px-6 max-w-[1500px] mx-auto space-y-5" style={{ background: "var(--bg-page)" }}>
-      {/* 顶部栏：标题 + 搜索 + 操作 */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-1 h-6 bg-primary-500 rounded-full flex-shrink-0" />
+    <div
+      className="mx-auto max-w-[1480px] space-y-4 px-4 py-4 sm:px-5 lg:px-6"
+      style={{ background: "var(--bg-page)" }}
+    >
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex min-w-0 items-start gap-4">
+          <div className="mt-1 h-8 w-1.5 rounded-full bg-primary-500" />
           <div className="min-w-0">
-            <h1 className="text-h1 leading-tight">{title}</h1>
-            {subtitle && <p className="text-caption mt-0.5">{subtitle}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-h1 leading-tight max-sm:text-[18px]">{title}</h1>
+              {badges ? <div className="shrink-0">{badges}</div> : null}
+            </div>
+            {subtitle ? <p className="mt-1 text-caption">{subtitle}</p> : null}
           </div>
-          {badges && <div className="flex-shrink-0">{badges}</div>}
         </div>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          <TopSearch />
-          {onRefresh && (
+
+        <div className="flex w-full items-center gap-2 lg:w-auto lg:max-w-[560px] xl:max-w-[720px]">
+          <div className="min-w-0 flex-1 lg:min-w-[280px] xl:min-w-[420px]">
+            <TopSearch />
+          </div>
+          {onRefresh ? (
             <button
+              type="button"
               onClick={onRefresh}
-              className="btn-secondary !p-2.5"
-              title="刷新"
+              aria-label="刷新页面数据"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-primary-200 hover:text-primary-600"
+              title="刷新页面数据"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             </button>
-          )}
+          ) : null}
           {actions}
         </div>
       </div>
 
-      {/* 页面内容 */}
       {children}
     </div>
   );

@@ -27,7 +27,7 @@ function validateUserId(value: string): string | null {
 
 function validatePassword(value: string): string | null {
   if (!value) return "密码不能为空";
-  if (value.length < 8) return "密码长度至少 8 位";
+  if (value.length < 4) return "密码长度至少 4 位";
   return null;
 }
 
@@ -94,15 +94,9 @@ export default function LoginPage() {
         return;
       }
 
-      const phoneError = validatePhone(phone);
-      if (phoneError) {
-        setError(phoneError);
-        return;
-      }
-
-      const userIdError = validateUserId(userId);
-      if (userIdError) {
-        setError(userIdError);
+      const uid = userId.trim() || phone.trim();
+      if (!uid) {
+        setError("请输入用户ID");
         return;
       }
 
@@ -122,7 +116,7 @@ export default function LoginPage() {
         return;
       }
 
-      await register(phone.trim(), userId.trim(), password, redirectTo);
+      await register(phone.trim() || uid, uid, password, redirectTo);
     } catch (err) {
       setError(err instanceof Error ? err.message : "操作失败，请稍后重试");
     } finally {

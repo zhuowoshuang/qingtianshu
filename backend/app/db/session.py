@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
 
@@ -23,6 +23,20 @@ engine = create_engine(
     connect_args=connect_args,
     **engine_kwargs,
 )
+
+# SQLite 性能优化：每次连接时设置 PRAGMA
+if settings.DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        """对每个新连接启用 WAL、增加缓存、开启内存映射。"""
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA cache_size=-200000")     # 200 MB 缓存
+        cursor.execute("PRAGMA mmap_size=268435456")    # 256 MB 内存映射
+        cursor.execute("PRAGMA synchronous=1")          # NORMAL 模式（性能优先）
+        cursor.execute("PRAGMA temp_store=MEMORY")      # 临时表放内存
+        cursor.execute("PRAGMA busy_timeout=5000")      # 5 秒等待超时
+        cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

@@ -32,6 +32,13 @@ from app.services.data_credibility import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _clean_dependency_overrides():
+    """每个测试后清理 app.dependency_overrides，防止 _build_client 的 get_db 覆写泄漏到后续测试模块。"""
+    yield
+    app.dependency_overrides.clear()
+
+
 def _build_client():
     # Ensure newer audit/quota models are registered in metadata before creating the in-memory schema.
     from app.models.api_config import OperationLog as _OperationLog  # noqa: F401

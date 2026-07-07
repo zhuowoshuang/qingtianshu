@@ -9,10 +9,28 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
+from app.services.compliance import sanitize_research_text
+
 # 单线程池，限制并发 AI 调用数
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ai-service")
 
 logger = logging.getLogger(__name__)
+
+# 免责声明，追加到所有 AI 输出末尾
+AI_DISCLAIMER = "\n\n以上内容仅为研究观察，不构成投资建议。"
+
+
+def finalize_ai_output(text: Optional[str]) -> str:
+    """合规过滤 AI 输出并追加免责声明。
+
+    所有从大模型返回、最终展示给用户的文本都必须经过此函数：
+    1. 通过 sanitize_research_text 替换风险词
+    2. 追加合规免责声明
+    """
+    sanitized = sanitize_research_text(text)
+    if not sanitized:
+        return ""
+    return sanitized + AI_DISCLAIMER
 
 
 def _get_deepseek_config(db) -> Optional[dict]:
@@ -104,7 +122,7 @@ def generate_ai_market_insight(db, market_data: dict) -> str:
 4. **关键观察点**：接下来需要关注什么"""
 
     result = _call_deepseek(cfg["api_key"], cfg["base_url"], cfg["model"], prompt, cfg["temperature"], cfg["max_tokens"])
-    return result or ""
+    return finalize_ai_output(result)
 
 
 def generate_ai_stock_analysis(db, stock_data: dict) -> str:
@@ -147,7 +165,7 @@ def generate_ai_stock_analysis(db, stock_data: dict) -> str:
 4. **操作建议**：具体的买入/持有/卖出策略"""
 
     result = _call_deepseek(cfg["api_key"], cfg["base_url"], cfg["model"], prompt, cfg["temperature"], cfg["max_tokens"])
-    return result or ""
+    return finalize_ai_output(result)
 
 
 def generate_ai_style_insight(db, style_data: dict) -> str:
@@ -177,4 +195,4 @@ def generate_ai_style_insight(db, style_data: dict) -> str:
 4. **优化建议**：如何改进策略执行"""
 
     result = _call_deepseek(cfg["api_key"], cfg["base_url"], cfg["model"], prompt, cfg["temperature"], cfg["max_tokens"])
-    return result or ""
+    return finalize_ai_output(result)

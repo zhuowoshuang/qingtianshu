@@ -336,7 +336,7 @@ def search_stocks(
     搜索股票（三级降级）
     1. 本地数据库
     2. 预置股票宇宙（268 只）
-    3. 东方财富实时 API（任意股票）
+    3. 公开数据源实时 API（任意股票）
     """
     query = db.query(Stock).filter(Stock.status == "ACTIVE")
     if market:
@@ -373,13 +373,18 @@ def search_stocks(
             db.commit()
 
     # 仍然无结果时，从东方财富实时 API 搜索
+    # ⚠️ DEPRECATED: 此处使用东方财富 searchapi 是旧口径残留。
+    # 新数据路径已迁移至 tushare_provider / ifind_provider（见 app/services/data_provider/）。
+    # 本段仅作为 DB 无匹配时的兜底搜索保留，token 为东方财富公开搜索 API 的固定凭据（非私密）。
+    # 后续应迁移至 provider_router 统一搜索接口，删除此处硬编码。
     if not stocks:
         try:
             from app.data_providers.http_client import get_json
             import logging
             logger = logging.getLogger(__name__)
-            # 东方财富搜索 API
-            url = f"https://searchapi.eastmoney.com/api/suggest/get?input={keyword}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=10"
+            # 东方财富公开搜索 API（固定 token，非私密凭据）
+            _EM_SEARCH_TOKEN = "D43BF722C8E33BDC906FB84D85E326E8"
+            url = f"https://searchapi.eastmoney.com/api/suggest/get?input={keyword}&type=14&token={_EM_SEARCH_TOKEN}&count=10"
             data = get_json(url, timeout=5)
             items = data.get("QuotationCodeTable", {}).get("Data", []) or []
             for item in items:
@@ -413,10 +418,10 @@ def search_stocks(
                     stocks.append(new_stock)
             if stocks:
                 db.commit()
-                logger.info(f"东方财富搜索 '{keyword}' 找到 {len(stocks)} 只")
+                logger.info(f"公开数据源搜索 '{keyword}' 找到 {len(stocks)} 只")
         except Exception as e:
             import logging
-            logging.getLogger(__name__).warning(f"东方财富搜索 API 失败: {e}")
+            logging.getLogger(__name__).warning(f"公开数据源搜索 API 失败: {e}")
 
     return [
         {
@@ -576,7 +581,7 @@ def sync_stocks(
     db: Session = Depends(get_db),
     user=Depends(get_current_admin),
 ):
-    """从东方财富同步全部股票列表到数据库"""
+    """从公开数据源同步全部股票列表到数据库"""
     from app.services.stock_sync import sync_stock_list
     result = sync_stock_list(db, market=market)
     return {

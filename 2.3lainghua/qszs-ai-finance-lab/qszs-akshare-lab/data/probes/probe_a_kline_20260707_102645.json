@@ -1,0 +1,7 @@
+{
+  "success": false,
+  "data": null,
+  "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+  "error_type": "ConnectionError",
+  "elapsed_ms": 1776
+}

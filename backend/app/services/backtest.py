@@ -299,6 +299,57 @@ def _build_market_benchmark(db: Session, market: str, exclude_stock_id: int, sta
     return curve if curve else [{"date": start.isoformat(), "value": initial_capital}]
 
 
+def _compute_risk_metrics(equity_values: list[float], benchmark_curve: list[dict], daily_returns: list[float], total_return: float, benchmark_return: float, max_drawdown: float, annual_return: float) -> tuple[dict, dict]:
+    """计算完整风险指标体系，返回 (metrics, risk_stats)"""
+    risk = {}
+
+    # Beta & Alpha（策略日收益 vs 基准日收益的回归）
+    if len(benchmark_curve) >= 10 and len(daily_returns) >= 5:
+        bench_values = [item["value"] for item in benchmark_curve]
+        bench_returns = [(bench_values[i] - bench_values[i - 1]) / bench_values[i - 1]
+                        for i in range(1, len(bench_values)) if bench_values[i - 1] > 0]
+        n = min(len(daily_returns), len(bench_returns))
+        if n >= 5:
+            try:
+                cov = np.cov(daily_returns[:n], bench_returns[:n])[0][1]
+                bench_var = np.var(bench_returns[:n])
+                beta = cov / bench_var if bench_var > 0 else 1.0
+                risk["beta"] = round(beta, 2)
+                risk["alpha"] = round(annual_return - beta * benchmark_return, 4)
+            except Exception:
+                pass
+
+    # Sortino ratio（只惩罚下行波动）
+    if daily_returns:
+        downside = [r for r in daily_returns if r < 0]
+        if downside:
+            downside_std = np.std(downside) if len(downside) > 1 else np.std(daily_returns)
+            risk["sortino_ratio"] = round(np.mean(daily_returns) / downside_std * np.sqrt(252), 2) if downside_std > 0 else 0
+
+    # Calmar ratio（年化收益 / 最大回撤）
+    if max_drawdown > 0.001:
+        risk["calmar_ratio"] = round(annual_return / max_drawdown, 2)
+
+    # 盈亏比
+    risk.setdefault("beta", 0)
+    risk.setdefault("alpha", 0)
+    risk.setdefault("sortino_ratio", 0)
+    risk.setdefault("calmar_ratio", 0)
+
+    metrics = {
+        "total_return": round(total_return * 100, 2),
+        "annual_return": round(annual_return * 100, 2),
+        "benchmark_return": round(benchmark_return * 100, 2),
+        "max_drawdown": round(max_drawdown * 100, 2),
+        "beta": float(risk["beta"]) if isinstance(risk["beta"], (float, np.floating)) else risk["beta"],
+        "alpha": float(risk["alpha"]) if isinstance(risk["alpha"], (float, np.floating)) else risk["alpha"],
+        "sortino_ratio": float(risk["sortino_ratio"]) if isinstance(risk["sortino_ratio"], (float, np.floating)) else risk["sortino_ratio"],
+        "calmar_ratio": float(risk["calmar_ratio"]) if isinstance(risk["calmar_ratio"], (float, np.floating)) else risk["calmar_ratio"],
+    }
+
+    return metrics, risk
+
+
 def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_date: str, rebalance: str = "monthly", initial_capital: float = 1000000.0, stock_code: str | None = None) -> dict:
     if not stock_code:
         return {"error": "请先选择具体股票后再运行回测"}
@@ -466,6 +517,9 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
     sell_trades = [item for item in trade_log if item["action"] == "SELL"]
     win_rate = len([item for item in sell_trades if item.get("pnl", 0) > 0]) / len(sell_trades) if sell_trades else 0.0
 
+    max_dd = _max_drawdown(equity_values)
+    _metrics, _risk = _compute_risk_metrics(equity_values, benchmark_curve, daily_returns, total_return, benchmark_return, max_dd, annual_return)
+
     return {
         "user_visible_message": "研究测算 / 非实盘 / 不代表未来收益",
         "stock_code": stock.symbol,
@@ -478,18 +532,12 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
         "annual_return": round(annual_return * 100, 2),
         "benchmark_return": round(benchmark_return * 100, 2),
         "excess_return": round((total_return - benchmark_return) * 100, 2),
-        "max_drawdown": round(_max_drawdown(equity_values) * 100, 2),
+        "max_drawdown": round(max_dd * 100, 2),
         "sharpe_ratio": round(sharpe, 2),
         "win_rate": round(win_rate * 100, 2),
         "total_trades": len(trade_log),
-        "metrics": {
-            "total_return": round(total_return * 100, 2),
-            "annual_return": round(annual_return * 100, 2),
-            "benchmark_return": round(benchmark_return * 100, 2),
-            "max_drawdown": round(_max_drawdown(equity_values) * 100, 2),
-            "sharpe_ratio": round(sharpe, 2),
-            "win_rate": round(win_rate * 100, 2),
-        },
+        "metrics": _metrics,
+        "risk": _risk,
         "equity_curve": equity_curve,
         "benchmark_curve": [{"date": point["date"], "value": point["benchmark"]} for point in equity_curve],
         "monthly_returns": monthly_returns,

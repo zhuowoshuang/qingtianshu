@@ -509,11 +509,20 @@ export default function BacktestPage() {
           <div className="mt-5 grid gap-4 md:grid-cols-3 lg:grid-cols-6">
             <StatCard label="总收益率" value={formatPercent(result.total_return / 100)} />
             <StatCard label="年化收益率" value={formatPercent(result.annual_return / 100)} />
-            <StatCard label="基准收益率" value={formatPercent(result.benchmark_return / 100)} />
             <StatCard label="超额收益" value={formatPercent(result.excess_return / 100)} />
-            <StatCard label="最大回撤" value={formatPercent(result.max_drawdown / 100)} />
+            <StatCard label="最大回撤" value={formatPercent((result.max_drawdown || 0) / 100)} />
+            <StatCard label="夏普比率" value={String(result.sharpe_ratio ?? "--")} />
             <StatCard label="交易次数" value={String(result.total_trades)} />
           </div>
+
+          {result.metrics ? (
+            <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <StatCard label="Beta" value={result.metrics.beta != null ? String(result.metrics.beta) : "--"} />
+              <StatCard label="Alpha" value={result.metrics.alpha != null ? formatPercent(result.metrics.alpha * 100) : "--"} />
+              <StatCard label="Sortino" value={result.metrics.sortino_ratio != null ? String(result.metrics.sortino_ratio) : "--"} />
+              <StatCard label="Calmar" value={result.metrics.calmar_ratio != null ? String(result.metrics.calmar_ratio) : "--"} />
+            </div>
+          ) : null}
 
           {result.support ? (
             <div className="mt-5 grid gap-3 md:grid-cols-2">

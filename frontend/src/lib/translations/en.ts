@@ -136,6 +136,8 @@ const en: Record<string, string> = {
 
   // Signals page
   "signals.title": "Signal Center",
+  "signals.pagePosition": "Page Overview",
+  "signals.positionDesc": "No formal research signals yet. Below are risk observation samples for data quality monitoring, not trading recommendations.",
   "signals.code": "Code",
   "signals.name": "Name",
   "signals.market": "Market",

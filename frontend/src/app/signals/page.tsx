@@ -8,6 +8,7 @@ import GlassCard from "@/components/ui/GlassCard";
 import { SkeletonTable } from "@/components/ui/Skeleton";
 import { showToast } from "@/components/ui/Toast";
 import { getSignals } from "@/lib/api";
+import { useTranslation } from "@/lib/i18n";
 import { mapSignalLabel } from "@/lib/displayMappers";
 import { displayTierLabel, marketLabel, signalTypeClass } from "@/lib/utils";
 import type { SignalListResponse } from "@/types";
@@ -19,6 +20,7 @@ function CountBadge({ label, value, tone }: { label: string; value: number; tone
 }
 
 export default function SignalsPage() {
+  const { t } = useTranslation();
   const [data, setData] = useState<SignalListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,9 +72,9 @@ export default function SignalsPage() {
     >
       <div className="flex flex-wrap gap-2">
         {[
-          { key: "", label: "全部市场" },
-          { key: "A_SHARE", label: "A股" },
-          { key: "HK", label: "港股" },
+          { key: "", label: t("common.all") },
+          { key: "A_SHARE", label: t("market.aShare") },
+          { key: "HK", label: t("market.hk") },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -88,15 +90,12 @@ export default function SignalsPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-dark-text">页面定位</h2>
-              <p className="mt-1 text-sm text-dark-muted">
-                当前暂无正式研究信号。以下为风险观察样本，仅用于风险侧与数据质量观察，不代表正向研究信号。
-              </p>
+              <h2 className="text-lg font-semibold text-dark-text">{t("signals.pagePosition")}</h2>
+              <p className="mt-1 text-sm text-dark-muted">{t("signals.positionDesc")}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <CountBadge label="正式研究信号" value={formalCount} tone="border-emerald-200 bg-emerald-50 text-emerald-700" />
               <CountBadge label="风险观察样本" value={riskCount} tone="border-blue-200 bg-blue-50 text-blue-700" />
-              <CountBadge label="演示信号" value={demoCount} tone="border-slate-200 bg-slate-50 text-slate-700" />
             </div>
           </div>
 

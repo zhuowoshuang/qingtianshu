@@ -136,6 +136,8 @@ const zh: Record<string, string> = {
 
   // Signals page
   "signals.title": "信号中心",
+  "signals.pagePosition": "页面定位",
+  "signals.positionDesc": "当前暂无正式研究信号。以下为风险观察样本，仅用于风险侧与数据质量观察，不代表正向研究信号。",
   "signals.code": "代码",
   "signals.name": "名称",
   "signals.market": "市场",

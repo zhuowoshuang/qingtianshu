@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_member_user
@@ -16,7 +16,7 @@ from app.models.report import BacktestTask
 from app.models.stock import Stock
 from app.schemas.backtest import BacktestRequest, SimulateRequest
 from app.services.audit import log_operation
-from app.services.backtest import get_backtest_metadata, run_backtest, simulate_portfolio
+from app.services.backtest import assess_backtest_readiness, get_backtest_metadata, run_backtest, simulate_portfolio
 from app.services.quota import check_quota
 
 router = APIRouter(prefix="/api/backtest", tags=["回测"])
@@ -37,6 +37,24 @@ def list_strategies(user=Depends(get_member_user)):
 @router.get("/meta")
 def get_backtest_meta(market: str = "A_SHARE", db: Session = Depends(get_db), user=Depends(get_member_user)):
     return get_backtest_metadata(db, market)
+
+
+@router.get("/readiness")
+def get_backtest_readiness(
+    stock_code: str = Query(..., description="样本股票代码"),
+    market: str = Query("A_SHARE", description="市场: A_SHARE / HK"),
+    strategy: str = Query("qingshu_1_short", description="研究策略 ID"),
+    start_date: str = Query(..., description="回测开始日期 YYYY-MM-DD"),
+    end_date: str = Query(..., description="回测结束日期 YYYY-MM-DD"),
+    db: Session = Depends(get_db),
+    user=Depends(get_member_user),
+):
+    """回测准备状态契约接口：返回 READY / PARTIAL / NOT_READY 与原因。
+
+    严格复用 services.backtest.assess_backtest_readiness 的判断语义，
+    不引入新的可用性口径，不绕过数据可用性校验，不伪造可回测状态。
+    """
+    return assess_backtest_readiness(db, stock_code, market, strategy, start_date, end_date)
 
 
 @router.post("/run")

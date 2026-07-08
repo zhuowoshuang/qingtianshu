@@ -34,6 +34,7 @@ import type {
   AdminTableDataResponse,
   RuntimeInfo,
   BacktestMeta,
+  BacktestReadiness,
   OperationLogItem,
   AvailableBacktestStockResponse,
   ScoreDiagnosticsResponse,
@@ -605,6 +606,24 @@ export const refreshMyWatchlistItem = (id: number) => fetchAPI<any>(`/profile/wa
 export const getMyWatchlistSnapshot = (id: number) => fetchAPI<any>(`/profile/watchlist/${id}/snapshot`);
 export const deleteMyWatchlistItem = (id: number) => fetchAPI<{ status: string; message: string }>(`/profile/watchlist/${id}`, { method: "DELETE" });
 export const getBacktestStrategies = () => fetchAPI<{ items: any[] }>("/backtest/strategies");
+
+export const getBacktestReadiness = (params: {
+  stock_code: string;
+  market?: string;
+  strategy?: string;
+  start_date: string;
+  end_date: string;
+}) => {
+  const searchParams = new URLSearchParams();
+  searchParams.set("stock_code", params.stock_code);
+  if (params.market) searchParams.set("market", params.market);
+  if (params.strategy) searchParams.set("strategy", params.strategy);
+  searchParams.set("start_date", params.start_date);
+  searchParams.set("end_date", params.end_date);
+  return fetchAPI<BacktestReadiness>(`/backtest/readiness?${searchParams.toString()}`, {
+    timeoutMs: 10000,
+  });
+};
 export const getAdminWatchlistStats = () => fetchAPI<Record<string, any>>("/admin/watchlist-stats");
 
 // ==================== 管理-股票管理 ====================

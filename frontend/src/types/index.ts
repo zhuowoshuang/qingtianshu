@@ -619,6 +619,8 @@ export interface BacktestResult {
   strategy_name?: string;
   rebalance_frequency?: string;
   user_visible_message?: string;
+  // 后端 run_backtest 在样本/数据不可用时返回 {"error": "..."}，作为真实契约保留
+  error?: string;
   total_return: number;
   annual_return: number;
   benchmark_return: number;
@@ -980,6 +982,23 @@ export interface BacktestMeta {
     handles_suspension: boolean;
     benchmark: string;
   };
+}
+
+export interface BacktestReadiness {
+  status: "READY" | "PARTIAL" | "NOT_READY";
+  symbol: string;
+  name: string;
+  market: string;
+  strategyId: string;
+  requestedRange: { startDate: string | null; endDate: string | null };
+  availableRange: { startDate: string | null; endDate: string | null };
+  availableTradingDays: number;
+  requiredTradingDays: number;
+  priceBarsAvailable: boolean;
+  factorDataAvailable: boolean;
+  missingFields: string[];
+  reasonCodes: string[];
+  message: string;
 }
 
 export interface AvailableBacktestStockResponse {

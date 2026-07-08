@@ -181,6 +181,155 @@ def _assess_backtest_support(db: Session, stock_id: int, start: date, end: date,
     }
 
 
+# ──────────────────────────────────────────────────────────────────
+# 回测准备状态契约（READY / PARTIAL / NOT_READY）
+# 严格复用 _assess_backtest_support 的判断语义，不引入新的可用性口径，
+# 不改变策略阈值，仅产出面向用户的结构化 readiness 描述。
+# ──────────────────────────────────────────────────────────────────
+READY_MIN_PRICE_COUNT = 5  # 与 _assess_backtest_support 的 basic_available 阈值一致
+READY_MIN_TRADING_DAYS = 10  # 与 run_backtest 中 len(prices) < 10 的硬门槛一致
+
+
+def assess_backtest_readiness(
+    db: Session,
+    stock_code: str,
+    market: str,
+    strategy_id: str,
+    start_date: str,
+    end_date: str,
+) -> dict:
+    """评估指定样本+策略+日期区间的回测准备状态。
+
+    返回结构严格遵守前端 readiness 契约：
+      status: READY | PARTIAL | NOT_READY
+      reasonCodes / missingFields / availableRange / requestedRange
+      availableTradingDays / requiredTradingDays
+    任何字段缺失都显式给出空值，绝不伪造可用性。
+    """
+    stock = db.query(Stock).filter(Stock.symbol == stock_code, Stock.market == market).first()
+    if not stock:
+        return {
+            "status": "NOT_READY",
+            "symbol": stock_code,
+            "name": "",
+            "market": market,
+            "strategyId": strategy_id,
+            "requestedRange": {"startDate": start_date, "endDate": end_date},
+            "availableRange": {"startDate": None, "endDate": None},
+            "availableTradingDays": 0,
+            "requiredTradingDays": READY_MIN_TRADING_DAYS,
+            "priceBarsAvailable": False,
+            "factorDataAvailable": False,
+            "missingFields": ["stock"],
+            "reasonCodes": ["sample_not_selected", "market_not_supported"],
+            "message": "未找到该股票样本，请重新选择。",
+        }
+
+    try:
+        start = date.fromisoformat(start_date)
+        end = date.fromisoformat(end_date)
+    except (ValueError, TypeError):
+        return {
+            "status": "NOT_READY",
+            "symbol": stock_code,
+            "name": stock.name or stock_code,
+            "market": market,
+            "strategyId": strategy_id,
+            "requestedRange": {"startDate": start_date, "endDate": end_date},
+            "availableRange": {"startDate": None, "endDate": None},
+            "availableTradingDays": 0,
+            "requiredTradingDays": READY_MIN_TRADING_DAYS,
+            "priceBarsAvailable": False,
+            "factorDataAvailable": False,
+            "missingFields": ["date_range"],
+            "reasonCodes": ["requested_range_out_of_coverage"],
+            "message": "请求日期格式无效，请重新设置开始与结束日期。",
+        }
+
+    prices = (
+        db.query(DailyPrice)
+        .filter(DailyPrice.stock_id == stock.id, DailyPrice.trade_date >= start, DailyPrice.trade_date <= end)
+        .order_by(DailyPrice.trade_date.asc())
+        .all()
+    )
+    price_count = len(prices)
+
+    # 真实可用区间（仅限请求区间内实际有行情的日子）
+    if prices:
+        available_start = prices[0].trade_date
+        available_end = prices[-1].trade_date
+        available_trading_days = price_count
+    else:
+        available_start = None
+        available_end = None
+        available_trading_days = 0
+
+    support = _assess_backtest_support(db, stock.id, start, end, price_count)
+    basic_available = bool(support["basic_available"])
+    factor_available = bool(support["factor_available"])
+
+    missing_fields: list[str] = []
+    reason_codes: list[str] = []
+
+    if price_count <= 0:
+        missing_fields.append("price_history")
+        reason_codes.append("price_history_missing")
+    if available_trading_days < READY_MIN_TRADING_DAYS:
+        reason_codes.append("insufficient_trading_days")
+    if not support.get("financial_available"):
+        missing_fields.append("financial_snapshot")
+        reason_codes.append("factor_data_missing")
+    if not support.get("technical_available"):
+        missing_fields.append("technical_indicator")
+        reason_codes.append("factor_data_missing")
+
+    # 状态聚合：保持与 run_backtest 的真实可运行性一致
+    # - 基础回测真实可运行条件：price_count >= 5 且 >= 10 条才不会被 run_backtest 拒绝
+    # - 完整因子可运行：basic_available 且 (financial 或 technical)
+    basic_runnable = basic_available and available_trading_days >= READY_MIN_TRADING_DAYS
+
+    if basic_runnable and factor_available:
+        status = "READY"
+        message = "数据准备完成，可运行完整因子回测。"
+        reason_codes = [code for code in reason_codes if code != "factor_data_missing"]
+        missing_fields = []
+    elif basic_runnable:
+        status = "PARTIAL"
+        message = "基础行情回测可运行，部分扩展因子暂不可用，本次仅使用基础行情字段。"
+        reason_codes = [code for code in reason_codes if code not in ("insufficient_trading_days", "price_history_missing")]
+    else:
+        status = "NOT_READY"
+        if price_count <= 0:
+            message = "选定日期范围内暂无可用行情数据，请调整区间或更换样本。"
+        elif available_trading_days < READY_MIN_TRADING_DAYS:
+            message = (
+                f"当前选择区间需要至少 {READY_MIN_TRADING_DAYS} 个交易日，"
+                f"该样本仅有 {available_trading_days} 个有效交易日，请缩短回测区间或更换样本。"
+            )
+        else:
+            message = "当前样本暂不满足回测条件，请参考缺失字段与建议下一步处理。"
+
+    return {
+        "status": status,
+        "symbol": stock_code,
+        "name": stock.name or stock_code,
+        "market": market,
+        "strategyId": strategy_id,
+        "requestedRange": {"startDate": start_date, "endDate": end_date},
+        "availableRange": {
+            "startDate": available_start.isoformat() if available_start else None,
+            "endDate": available_end.isoformat() if available_end else None,
+        },
+        "availableTradingDays": available_trading_days,
+        "requiredTradingDays": READY_MIN_TRADING_DAYS,
+        "priceBarsAvailable": price_count > 0,
+        "factorDataAvailable": factor_available,
+        "missingFields": missing_fields,
+        "reasonCodes": reason_codes,
+        "message": message,
+    }
+
+
 def _build_basic_backtest_result(stock: Stock, prices: list[DailyPrice], initial_capital: float, support: dict, strategy_cfg: dict, rebalance: str) -> dict:
     first_close = prices[0].close
     last_close = prices[-1].close

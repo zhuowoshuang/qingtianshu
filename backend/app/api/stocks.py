@@ -341,10 +341,8 @@ def search_stocks(
     query = db.query(Stock).filter(Stock.status == "ACTIVE")
     if market:
         query = query.filter(Stock.market == market)
-    # 转义 LIKE 特殊字符（%、_）防止模式操纵
-    escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     query = query.filter(
-        (Stock.symbol.like(f"%{escaped}%", escape="\\")) | (Stock.name.like(f"%{escaped}%", escape="\\"))
+        (Stock.symbol.contains(keyword)) | (Stock.name.contains(keyword))
     )
     stocks = query.limit(20).all()
 

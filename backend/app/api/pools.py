@@ -17,7 +17,7 @@ from app.services.system_status import build_system_status
 
 router = APIRouter(prefix="/api/pools", tags=["股票池"])
 
-POOL_DISPLAY_LIMIT = 30
+POOL_DISPLAY_LIMIT = 200
 
 POOL_META = {
     "quality": {
@@ -226,7 +226,7 @@ _POOLS_CACHE_TTL = 300
 @router.get("")
 def get_stock_pool(
     type: str = Query("quality", description="pool type"),
-    limit: int = Query(30, ge=1, le=30, description="max items"),
+    limit: int = Query(200, ge=1, le=500, description="max items"),
     include_demo: bool = Query(False, description="是否包含演示评分"),
     refresh: bool = Query(False, description="Skip cache and force refresh"),
     db: Session = Depends(get_db),
@@ -317,11 +317,11 @@ def _build_stock_pool(db: Session, type: str, limit: int, include_demo: bool) ->
     elif type == "risk":
         query = query.filter(StockScore.risk_score < 5).order_by(StockScore.risk_score.asc())
     elif type == "steady":
-        query = query.filter(StockScore.quality_score >= 20, StockScore.risk_score >= 6).order_by(StockScore.total_score.desc())
+        query = query.filter(StockScore.quality_score >= 12, StockScore.risk_score >= 3).order_by(StockScore.total_score.desc())
     elif type == "aggressive":
-        query = query.filter(StockScore.growth_score >= 15, StockScore.trend_score >= 15).order_by(StockScore.total_score.desc())
+        query = query.filter(StockScore.growth_score >= 10, StockScore.trend_score >= 8).order_by(StockScore.total_score.desc())
     elif type == "conservative":
-        query = query.filter(StockScore.valuation_score >= 15, StockScore.quality_score >= 18).order_by(StockScore.total_score.desc())
+        query = query.filter(StockScore.valuation_score >= 12, StockScore.quality_score >= 12).order_by(StockScore.total_score.desc())
     else:
         query = query.order_by(StockScore.total_score.desc())
 

@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>清数智算 — 产品详细白皮书</title>
+<style>
+  :root {
+    --bg:#f8fafc; --surface:#fff; --pri:#2563eb; --pri-dk:#1d4ed8; --pri-lt:#eff6ff;
+    --text:#1e293b; --t2:#475569; --t3:#64748b; --bd:#e2e8f0;
+    --emerald:#059669; --amber:#d97706; --red:#dc2626; --cyan:#0891b2;
+    --max-w:1000px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg)}
+  body{line-height:1.75}
+
+  /* Header */
+  header{background:linear-gradient(155deg,#0f172a 0%,#1e3a5f 30%,#1e40af 70%,#0f172a 100%);color:#fff;padding:72px 28px 60px;text-align:center;position:relative;overflow:hidden}
+  header::before{content:"";position:absolute;top:-40%;right:-20%;width:600px;height:600px;background:radial-gradient(circle,rgba(37,99,235,.15) 0%,transparent 70%);border-radius:50%}
+  header h1{font-size:clamp(38px,5.5vw,58px);font-weight:800;letter-spacing:-1.5px;position:relative}
+  header .tag{font-size:18px;opacity:.82;font-weight:400;margin:10px 0 6px;position:relative}
+  header .sub{font-size:14px;opacity:.6;max-width:680px;margin:0 auto;line-height:1.7;position:relative}
+
+  /* TOC */
+  nav.toc{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);padding:10px 0;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+  nav.toc .in{max-width:var(--max-w);margin:0 auto;display:flex;gap:4px;padding:0 20px}
+  nav.toc a{text-decoration:none;font-size:12px;font-weight:500;color:var(--t2);padding:6px 14px;border-radius:18px;flex-shrink:0;transition:all .2s}
+  nav.toc a:hover,nav.toc a:focus{background:var(--pri-lt);color:var(--pri)}
+
+  /* Main */
+  main{max-width:var(--max-w);margin:0 auto;padding:44px 24px 80px}
+
+  section{margin-bottom:52px}
+  section h2{font-size:clamp(22px,2.5vw,28px);font-weight:700;color:var(--pri-dk);padding-bottom:14px;border-bottom:2px solid var(--pri-lt);margin-bottom:26px;display:flex;align-items:center;gap:12px}
+  section h2 .s-num{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:var(--pri);color:#fff;border-radius:10px;font-size:18px;font-weight:700;flex-shrink:0}
+  section h3{font-size:19px;font-weight:600;color:var(--text);margin:32px 0 14px;padding-left:14px;border-left:3px solid var(--pri)}
+  section h4{font-size:15px;font-weight:600;color:var(--text);margin:18px 0 8px}
+  section p{font-size:14px;color:var(--t2);margin-bottom:12px;line-height:1.85}
+  section ul,section ol{margin:8px 0 18px 22px}
+  section li{font-size:14px;color:var(--t2);margin-bottom:7px;line-height:1.75}
+
+  /* Cards */
+  .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:18px 0}
+  .cg2{grid-template-columns:repeat(2,1fr)}
+  .cg3{grid-template-columns:repeat(3,1fr)}
+  .cg4{grid-template-columns:repeat(4,1fr)}
+  .card{background:var(--surface);border-radius:16px;padding:24px 22px;border:1px solid var(--bd);transition:box-shadow .25s,transform .2s}
+  .card:hover{box-shadow:0 4px 20px rgba(37,99,235,.07);transform:translateY(-1px)}
+  .card .ci{font-size:28px;margin-bottom:10px;display:block}
+  .card h4{margin:0 0 8px;font-size:15px;color:var(--pri-dk)}
+  .card p{font-size:13px;margin:0;color:var(--t2)}
+  .card .tg{display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;margin-bottom:10px}
+  .tg-ok{background:#ecfdf5;color:var(--emerald)}.tg-wip{background:#fffbeb;color:var(--amber)}.tg-plan{background:#f1f5f9;color:var(--t3)}
+
+  /* Tables */
+  .tw{overflow-x:auto;margin:18px 0;border-radius:12px;border:1px solid var(--bd)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--pri-lt);color:var(--pri-dk);padding:12px 16px;text-align:left;font-weight:600;white-space:nowrap;border-bottom:2px solid var(--bd);font-size:12px;text-transform:uppercase;letter-spacing:.3px}
+  td{padding:12px 16px;border-bottom:1px solid var(--bd);color:var(--t2)}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#f8fafc}
+  .tr-hl td{background:var(--pri-lt)!important;font-weight:600;color:var(--pri-dk)}
+
+  /* Callout */
+  .co{background:var(--pri-lt);border-left:4px solid var(--pri);border-radius:0 12px 12px 0;padding:18px 22px;margin:18px 0;font-size:14px;color:var(--pri-dk);line-height:1.75}
+  .co-warn{background:#fffbeb;border-left-color:var(--amber);color:#92400e}
+  .co-info{background:#ecfdf5;border-left-color:var(--emerald);color:#065f46}
+
+  /* Flow */
+  .flow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0;justify-content:center}
+  .fs{background:var(--surface);border:1px solid var(--bd);border-radius:14px;padding:18px 20px;text-align:center;font-size:13px;font-weight:600;min-width:100px;transition:all .2s}
+  .fs:hover{box-shadow:0 2px 12px rgba(37,99,235,.08);border-color:var(--pri)}
+  .fs b{display:block;font-size:24px;color:var(--pri);margin-bottom:4px}
+  .fa{color:var(--pri);font-size:20px;font-weight:700}
+
+  /* Icons (SVG inline) */
+  .ic{display:inline-flex;align-items:center;gap:6px}
+  .ic svg{flex-shrink:0}
+
+  /* Formula box */
+  .fm{background:linear-gradient(135deg,#1e293b,#0f172a);color:#e2e8f0;border-radius:16px;padding:24px 28px;margin:18px 0;font-family:ui-monospace,"JetBrains Mono","Cascadia Code",Consolas,monospace;font-size:14px;line-height:2;overflow-x:auto}
+  .fm .hl{color:#60a5fa}.fm .hl2{color:#34d399}.fm .hl3{color:#fbbf24}.fm .cm{color:#94a3b8;font-size:12px}
+
+  /* KPI row */
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}
+  .kpi-item{background:var(--surface);border-radius:14px;padding:20px;text-align:center;border:1px solid var(--bd)}
+  .kpi-item .v{font-size:28px;font-weight:800;color:var(--pri-dk)}
+  .kpi-item .l{font-size:12px;color:var(--t3);margin-top:4px}
+
+  /* Footer */
+  footer{text-align:center;padding:44px 24px;font-size:12px;color:var(--t3);border-top:1px solid var(--bd);max-width:var(--max-w);margin:0 auto;line-height:1.9}
+
+  @media(max-width:640px){
+    header{padding:44px 16px 36px}main{padding:24px 14px 60px}
+    .cg,.cg2,.cg3,.cg4{grid-template-columns:1fr}.kpi{grid-template-columns:1fr 1fr}
+    .flow{justify-content:center}.fs{min-width:70px;padding:12px 10px;font-size:11px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>清数智算</h1>
+  <p class="tag">面向 A 股与港股的智能投研工作台</p>
+  <p class="sub">帮助券商、私募和资管研究团队，从数千只股票中快速识别研究优先级，并以可解释、可追溯的方式输出结构化研究报告。<br>当前版本已稳定接入真实行情、财务、K线历史数据，支持五维评分、策略匹配与回测。</p>
+</header>
+
+<nav class="toc"><div class="in">
+  <a href="#s1">产品定位</a><a href="#s2">客户场景</a><a href="#s3">功能清单</a><a href="#s4">数据体系</a>
+  <a href="#s5">五维评分</a><a href="#s6">技术指标</a><a href="#s7">策略引擎</a><a href="#s8">回测系统</a>
+  <a href="#s9">四大板块</a><a href="#s10">对标分析</a><a href="#s11">技术架构</a><a href="#s12">未来路线</a>
+</div></nav>
+
+<main>
+
+<!-- ═══════════ S1 ═══════════ -->
+<section id="s1">
+  <h2><span class="s-num">1</span>产品定位</h2>
+  <div class="co">
+    <strong>一句话定位：</strong>清数智算不是替代 Wind 或同花顺，而是在现有行情终端和数据基础设施之上，
+    补齐「研究优先级排序 → 策略匹配 → 可解释报告」这一段投研链路。
+  </div>
+
+  <h3>产品完整研究流程</h3>
+  <div class="flow">
+    <div class="fs"><b>🔍</b>股票发现</div><span class="fa">→</span>
+    <div class="fs"><b>✅</b>数据校验</div><span class="fa">→</span>
+    <div class="fs"><b>📊</b>五维分析</div><span class="fa">→</span>
+    <div class="fs"><b>🎯</b>策略匹配</div><span class="fa">→</span>
+    <div class="fs"><b>📋</b>报告输出</div>
+  </div>
+
+  <div class="cg cg3">
+    <div class="card"><span class="ci">🏷️</span><h4>统一数据</h4><p>整合行情、财务、K线、估值多源数据到统一股票主数据模型。</p></div>
+    <div class="card"><span class="ci">📈</span><h4>建立研究优先级</h4><p>五维观察分 + 策略引擎自动排序，研究员聚焦高价值标的。</p></div>
+    <div class="card"><span class="ci">📝</span><h4>输出可解释报告</h4><p>每个结论附带形成原因、数据来源和风险条件，可被复核和追溯。</p></div>
+  </div>
+
+  <h3>关键数据规模一览</h3>
+  <div class="kpi">
+    <div class="kpi-item"><div class="v">8,398</div><div class="l">A股标的总数</div></div>
+    <div class="kpi-item"><div class="v">685K</div><div class="l">历史日线行情条数</div></div>
+    <div class="kpi-item"><div class="v">4,812</div><div class="l">有效观察评分</div></div>
+    <div class="kpi-item"><div class="v">4 板</div><div class="l">板块覆盖 (上证/深证/科创/创业)</div></div>
+  </div>
+</section>
+
+<!-- ═══════════ S2 ═══════════ -->
+<section id="s2">
+  <h2><span class="s-num">2</span>客户与场景</h2>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">🏦</span><h4>券商研究 & 财富管理</h4><p>日常覆盖大量标的。系统提供盘前筛选、优先级排序和结构化报告，减少重复劳动。</p></div>
+    <div class="card"><span class="ci">📊</span><h4>私募基金 & 资管投研</h4><p>关注策略候选池构建和持续跟踪。提供可定制的策略规则与入池逻辑解释。</p></div>
+    <div class="card"><span class="ci">🔗</span><h4>金融数据服务机构</h4><p>需要统一的股票主数据、可追溯评分工具体系，以及可嵌入现有工作流的报告能力。</p></div>
+    <div class="card"><span class="ci">🏢</span><h4>企业研究部门</h4><p>产业链研究、竞品分析场景下，快速定位可比公司和行业标杆，生成结构化分析底稿。</p></div>
+  </div>
+  <h3>典型使用场景</h3>
+  <div class="cg cg4">
+    <div class="card" style="text-align:center"><span class="ci">🌅</span><h4>盘前筛选</h4><p>每日开盘前查看四大板块涨跌分布、行业情绪和优先观察标的。</p></div>
+    <div class="card" style="text-align:center"><span class="ci">🔬</span><h4>持续跟踪</h4><p>单只股票完整行情、K线技术面、五维评分和风险提醒。</p></div>
+    <div class="card" style="text-align:center"><span class="ci">🎯</span><h4>候选池构建</h4><p>按预设策略规则自动匹配股票进入对应观察池。</p></div>
+    <div class="card" style="text-align:center"><span class="ci">📄</span><h4>报告整理</h4><p>一键生成包含行情、技术面、策略逻辑和风险提醒的结构化报告。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ S3 ═══════════ -->
+<section id="s3">
+  <h2><span class="s-num">3</span>已实现功能清单</h2>
+
+  <h3>3.1 行情总览 Dashboard</h3>
+  <div class="cg cg3">
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>四大板块总览</h4><p>上证/深证/科创/创业板涨跌分布、行业情绪排名、短线异动排行。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>今日研究信号</h4><p>聚合当日生成的全部研究信号，按五级标签（高关注/增强/观察/风险升高/回避）分类。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>重点观察面板</h4><p>关注列表股票实时行情摘要、评分变化和风险提醒。</p></div>
+  </div>
+
+  <h3>3.2 个股详情页</h3>
+  <div class="cg cg3">
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>基础行情指标卡</h4><p>13 项指标：最新价、涨跌额/幅、开/高/低/收、昨收、成交量/额、换手率、近一周涨幅、行业、概念。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>专业 K 线图</h4><p>基于 lightweight-charts 的交互式蜡烛图。日/周/月/年线、MA5/10/60/120、BOLL、MACD/KDJ、高低点标注。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>K 线放大弹窗</h4><p>全屏交互图表，保留完整指标能力和周期切换。ESC/遮罩/按钮三重关闭。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>五维观察分展示</h4><p>估值/质量/成长/趋势/风险五维雷达图 + 权重公式 + 维度说明。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>数据状态横幅</h4><p>真实/部分真实/数据不足/演示 四级数据质量标签。缺失字段透明展示。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>AI 研究解读</h4><p>基于 iFinD 智能解读接口的结构化个股分析说明（需登录）。</p></div>
+  </div>
+
+  <h3>3.3 研究工具</h3>
+  <div class="cg cg3">
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>研究信号中心</h4><p>按日期聚合的全部研究信号流，支持按信号级别和股票筛选。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>策略观察池</h4><p>四套策略方案。每只入选股票展示：入池逻辑、主要优势、风险提醒。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>股票搜索与库</h4><p>按代码/名称/行业/概念搜索，按市场过滤，显示评分和关键指标摘要。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>回测系统</h4><p>多因子选股回测，含完整风险指标体系（夏普、回撤、超额收益等）。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>数据源状态面板</h4><p>实时展示 Tushare/iFinD/BaoStock 等数据源可用性和链路健康度。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>管理员后台</h4><p>用户管理、API 配置、数据源诊断和系统状态监控。</p></div>
+  </div>
+
+  <h3>3.4 数据治理</h3>
+  <div class="cg cg2">
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>全链路 lineage 追踪</h4><p>每条数据记录 provider → sourceMode → sourceStatus → updatedAt → missingFields。前端展示但隐藏内部 Provider 名称。</p></div>
+    <div class="card"><span class="tg tg-ok">已上线</span><h4>数据库主链路 (K线)</h4><p>优先本地 daily_prices (233K+条)。外部 Provider 仅补充。旧缓存不覆盖完整数据库。空数据不写缓存。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ S4 ═══════════ -->
+<section id="s4">
+  <h2><span class="s-num">4</span>数据体系</h2>
+
+  <h3>数据源架构总览</h3>
+  <div class="tw"><table>
+    <thead><tr><th style="width:18%">数据类别</th><th style="width:22%">主数据源</th><th style="width:22%">备用/补充源</th><th style="width:18%">覆盖范围</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><strong>实时行情 Quote</strong></td><td>iFinD MCP 接口</td><td>Tushare Proxy</td><td>A 股 + 港股</td><td>iFinD 提供 price/changePct/PE/PB，本地 DB 补全 OHLCV</td></tr>
+      <tr><td><strong>历史日线 K 线</strong></td><td><span style="color:var(--emerald);font-weight:700">本地 daily_prices 表</span></td><td>Tushare / BaoStock</td><td>8,390 只 A 股</td><td>数据库优先：≥60根直接返回，不足才调外部</td></tr>
+      <tr><td><strong>估值数据</strong></td><td>valuation_snapshots (iFinD)</td><td>daily_prices 表</td><td>8,334 条</td><td>PE/PB/PS/市值/换手率</td></tr>
+      <tr><td><strong>财务指标</strong></td><td>iFinD 结构化接口</td><td>Tushare fina_indicator</td><td>976 条 (重点覆盖)</td><td>ROE/ROA/EPS/毛利率/净利率/资产负债率</td></tr>
+      <tr><td><strong>股票基本信息</strong></td><td>BaoStock stock_basic</td><td>Tushare stock_basic</td><td>A 股全量</td><td>名称/市场/交易所/行业/上市日期</td></tr>
+      <tr><td><strong>行业分类</strong></td><td>BaoStock 行业映射</td><td>本地 concept_mapping.json</td><td>5,532 只</td><td>每只股票一个行业分类</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>K 线数据读取优先级（核心链路）</h3>
+  <div class="flow">
+    <div class="fs"><b>🗄️</b>本地 daily_prices<br><small>233K+ 条记录</small></div><span class="fa">→</span>
+    <div class="fs"><b>📦</b>结构化缓存<br><small>含版本+完整性元数据</small></div><span class="fa">→</span>
+    <div class="fs"><b>🌐</b>Tushare Proxy<br><small>外部补充</small></div><span class="fa">→</span>
+    <div class="fs"><b>📡</b>BaoStock<br><small>公开数据兜底</small></div>
+  </div>
+  <div class="co co-info">
+    <strong>关键规则：</strong>数据库 ≥60 根 → 直接返回，不调外部 API。
+    数据库 <60 根 → 尝试外部补齐 → 与数据库按日期合并（数据库记录优先）→ 截取最新 N 根。
+    <strong>外部失败绝不丢弃本地已有数据。</strong>旧 9 根 JSON 缓存不能覆盖数据库 166 根。
+  </div>
+</section>
+
+<!-- ═══════════ S5 ═══════════ -->
+<section id="s5">
+  <h2><span class="s-num">5</span>五维观察分（核心评分算法）</h2>
+
+  <div class="co">
+    <strong>重要声明：</strong>五维观察分是对股票估值、质量、成长、趋势与风险的结构化评分，目的是帮助研究员快速判断哪些标的值得进一步深入分析。<strong>它不是收益预测，不是投资建议，不构成买卖信号。</strong>
+  </div>
+
+  <h3>五个维度详解</h3>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">💰</span><h4>估值维度 Valuation</h4><p><strong>使用的指标：</strong>PE（市盈率）、PB（市净率）的相对估值位置。<br><strong>逻辑：</strong>PE/PB 越低、处于历史低位区间时得分越高。不追求绝对最低，而是与同行业和自身历史区间比较。<br><strong>权重示意：</strong>Wv ≈ 20%–30%（可调）</p></div>
+    <div class="card"><span class="ci">🏭</span><h4>质量维度 Quality</h4><p><strong>使用的指标：</strong>ROE（净资产收益率）、毛利率、净利率、现金流稳定性。<br><strong>逻辑：</strong>盈利能力越强、利润率越高、财务越稳健，得分越高。持续高 ROE 比单季暴增更有价值。<br><strong>权重示意：</strong>Wq ≈ 25%–35%（可调）</p></div>
+    <div class="card"><span class="ci">📈</span><h4>成长维度 Growth</h4><p><strong>使用的指标：</strong>营收增长率、净利润增长率、EPS 增长趋势。<br><strong>逻辑：</strong>增长趋势向上且具有持续性时得分更高。关注增速的稳定性和可持续性。<br><strong>权重示意：</strong>Wg ≈ 15%–25%（可调）</p></div>
+    <div class="card"><span class="ci">📉</span><h4>趋势维度 Trend</h4><p><strong>使用的指标：</strong>MA5/MA10/MA60/MA120 均线位置关系、短期动量、价格相对均线的偏离度。<br><strong>逻辑：</strong>短中期价格趋势向好（如 MA5>MA10>MA60）时得分更高。仅反映已发生的价格行为。<br><strong>权重示意：</strong>Wt ≈ 10%–20%（可调）</p></div>
+  </div>
+
+  <h3>第五维：风险调整</h3>
+  <div class="card" style="margin-bottom:18px"><span class="ci">⚠️</span><h4>风险维度 Risk Adjustment</h4><p><strong>使用的指标：</strong>股价波动率、财务杠杆（资产负债率）、数据完整度（缺失字段数量和重要性）、估值极端程度。<br><strong>逻辑：</strong>风险维度作为<strong>负向调整项</strong>从综合分中扣除。高波动、高杠杆、数据严重缺失的标的会被降分。<br><strong>数据不足处理：</strong>关键字段缺失时，系统将评分状态标记为 DATA_INSUFFICIENT（数据质量受限），而不是用 0 替代真实数据然后给出误导性高分。</p></div>
+
+  <h3>综合观察分公式</h3>
+  <div class="fm">
+    <span class="hl">综合观察分</span> = <span class="hl">质量 × Wq</span> + <span class="hl">估值 × Wv</span> + <span class="hl">成长 × Wg</span> + <span class="hl">趋势 × Wt</span> − <span class="hl2">风险调整</span><br>
+    <span class="cm">// 每个维度得分范围为 0–100<br>// Wq + Wv + Wg + Wt = 1.0（权重之和为 1）<br>// 风险调整范围为 0–20（从综合分中扣除）<br>// 权重为示意值，可根据机构策略偏好定制</span>
+  </div>
+
+  <h3>评分等级与观察标签</h3>
+  <div class="tw"><table>
+    <thead><tr><th>综合分范围</th><th>观察标签</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>≥ 75</td><td><span style="color:var(--emerald);font-weight:700">高关注观察</span></td><td>估值合理、质量优秀、成长趋势良好，建议优先深入研究</td></tr>
+      <tr><td>60 – 74</td><td><span style="color:var(--cyan);font-weight:700">增强观察</span></td><td>大部分维度表现良好，存在个别维度需要进一步验证</td></tr>
+      <tr><td>40 – 59</td><td><span style="color:var(--t2);font-weight:700">观察</span></td><td>整体表现中等，可以作为研究备选但需更多信息支撑</td></tr>
+      <tr><td>25 – 39</td><td><span style="color:var(--amber);font-weight:700">风险升高</span></td><td>部分维度存在明显风险，建议关注风险因素变化后再评估</td></tr>
+      <tr><td>&lt; 25 或数据不足</td><td><span style="color:var(--red);font-weight:700">风险回避观察</span></td><td>多个维度表现不佳或关键数据严重缺失，暂不建议作为优先研究对象</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ═══════════ S6 ═══════════ -->
+<section id="s6">
+  <h2><span class="s-num">6</span>技术指标详解（K 线图表层）</h2>
+
+  <p>以下所有指标均在个股详情页的交互式 K 线图中实时计算和渲染。计算在前端完成（基于已加载的 K 线数据），不需要后端实时运算。</p>
+
+  <h3>6.1 移动平均线 MA（Moving Average）</h3>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">🔵</span><h4>MA5 — 5 日均线</h4><p><strong>公式：</strong>最近 5 个交易日收盘价的简单算术平均。<br><strong>用途：</strong>反映极短期价格趋势，对价格变化最敏感。<br><strong>信号：</strong>价格站上 MA5 → 短期偏强；跌破 MA5 → 短期偏弱。</p></div>
+    <div class="card"><span class="ci">🟠</span><h4>MA10 — 10 日均线</h4><p><strong>公式：</strong>最近 10 个交易日收盘价的简单算术平均。<br><strong>用途：</strong>反映短期趋势，比 MA5 更平滑。<br><strong>信号：</strong>MA5 上穿 MA10（金叉）→ 短期趋势转好。</p></div>
+    <div class="card"><span class="ci">🟣</span><h4>MA60 — 60 日均线</h4><p><strong>公式：</strong>最近 60 个交易日收盘价的简单算术平均。<br><strong>用途：</strong>反映中期趋势（约一个季度），是机构常用的参考线。<br><strong>信号：</strong>价格长期在 MA60 上方运行 → 中期多头格局。</p></div>
+    <div class="card"><span class="ci">🩵</span><h4>MA120 — 120 日均线</h4><p><strong>公式：</strong>最近 120 个交易日收盘价的简单算术平均。<br><strong>用途：</strong>反映中长期趋势（约半年），判断牛熊分界。<br><strong>信号：</strong>价格站上 MA120 且 MA60>MA120 → 中长期趋势健康。</p></div>
+  </div>
+  <div class="co co-info">
+    <strong>数据要求：</strong>MA(N) 需要至少 N 根有效 K 线。不足时不绘制该均线、不报错、不显示 NaN。<br>
+    当前系统日线数据覆盖 142–166 根（取决于股票），MA5/10/60 均可正常显示，MA120 需要 ≥120 根。
+  </div>
+
+  <h3>6.2 布林带 BOLL（Bollinger Bands）</h3>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">📐</span><h4>三条轨道</h4><p><strong>中轨：</strong>MA(20) — 20 日简单移动平均线<br><strong>上轨：</strong>中轨 + 2 × 标准差(20)<br><strong>下轨：</strong>中轨 − 2 × 标准差(20)<br><strong>参数：</strong>周期 N=20，标准差倍数 K=2</p></div>
+    <div class="card"><span class="ci">📏</span><h4>解读方法</h4><p><strong>收窄：</strong>布林带收窄 → 波动率降低 → 可能酝酿变盘。<br><strong>扩张：</strong>布林带扩张 → 波动率放大 → 趋势行情进行中。<br><strong>触及上轨：</strong>价格短期偏高，但不一定是卖出信号（趋势市中价格可沿上轨运行）。<br><strong>触及下轨：</strong>价格短期偏低，同理不一定等于买入。</p></div>
+  </div>
+  <div class="co co-warn"><strong>数据要求：</strong>至少 20 根有效 K 线。不足 20 根时显示提示 "BOLL 当前周期样本不足 20 根"，不绘线。</div>
+
+  <h3>6.3 MACD（指数平滑异同移动平均线）</h3>
+  <div class="fm">
+    <span class="hl">EMA(12)</span> = 最近 12 日收盘价的指数加权移动平均<br>
+    <span class="hl">EMA(26)</span> = 最近 26 日收盘价的指数加权移动平均<br>
+    <span class="hl">DIF</span> = EMA(12) − EMA(26) &nbsp;&nbsp;<span class="cm">// 快线与慢线的差值</span><br>
+    <span class="hl2">DEA</span> = EMA(DIF, 9) &nbsp;&nbsp;<span class="cm">// DIF 的 9 日指数平滑（信号线）</span><br>
+    <span class="hl3">MACD 柱</span> = (DIF − DEA) × 2 &nbsp;&nbsp;<span class="cm">// 红柱=正值, 绿柱=负值</span>
+  </div>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">🔴</span><h4>金叉信号</h4><p>DIF 从下方上穿 DEA → MACD 柱由绿转红 → 短期动能转强。</p></div>
+    <div class="card"><span class="ci">🟢</span><h4>死叉信号</h4><p>DIF 从上方下穿 DEA → MACD 柱由红转绿 → 短期动能转弱。</p></div>
+  </div>
+  <div class="co co-warn"><strong>数据要求：</strong>至少 26 根有效 K 线（EMA(26) 需要至少 26 个数据点）。不足时显示 "指标样本不足"。</div>
+
+  <h3>6.4 KDJ（随机指标）</h3>
+  <div class="fm">
+    <span class="hl">RSV(n)</span> = (C<sub>n</sub> − L<sub>n</sub>) / (H<sub>n</sub> − L<sub>n</sub>) × 100 &nbsp;&nbsp;<span class="cm">// 未成熟随机值, n=9</span><br>
+    <span class="hl">K 值</span> = 2/3 × K<sub>prev</sub> + 1/3 × RSV &nbsp;&nbsp;<span class="cm">// 快速确认线</span><br>
+    <span class="hl2">D 值</span> = 2/3 × D<sub>prev</sub> + 1/3 × K &nbsp;&nbsp;<span class="cm">// 慢速主线</span><br>
+    <span class="hl3">J 值</span> = 3 × K − 2 × D &nbsp;&nbsp;<span class="cm">// 方向敏感线</span><br>
+    <span class="cm">// C=当日收盘价, H=9日最高价, L=9日最低价, K<sub>0</sub>=D<sub>0</sub>=50</span>
+  </div>
+  <div class="cg cg3">
+    <div class="card"><span class="ci">🔵</span><h4>K 线</h4><p>快速确认线，对价格变化最敏感。K > 80 为超买区，K < 20 为超卖区。</p></div>
+    <div class="card"><span class="ci">🟠</span><h4>D 线</h4><p>慢速主线，比 K 线更平滑。通常以 D 线的方向作为主要判断依据。</p></div>
+    <div class="card"><span class="ci">🟣</span><h4>J 线</h4><p>方向敏感线。J > 100 表示极端超买，J < 0 表示极端超卖。波动最大。</p></div>
+  </div>
+
+  <h3>6.5 可视区最高点 & 最低点标注</h3>
+  <div class="card"><span class="ci">📍</span><h4>动态标注</h4><p>基于当前图表可视范围内的 K 线数据，自动标注最高价和最低价位置。<br><strong>实现方式：</strong>监听图表可视逻辑区间变化（拖拽/缩放/切换周期后触发），在最高点上方显示红色标签 "最高 XX.XX"，最低点下方显示绿色标签 "最低 XX.XX"。<br><strong>数据要求：</strong>可视区至少 2 根 K 线。</p></div>
+</section>
+
+<!-- ═══════════ S7 ═══════════ -->
+<section id="s7">
+  <h2><span class="s-num">7</span>策略引擎</h2>
+
+  <h3>策略引擎工作流程</h3>
+  <div class="flow">
+    <div class="fs"><b>1</b>条件定义<br><small>设定各维度阈值</small></div><span class="fa">→</span>
+    <div class="fs"><b>2</b>策略匹配<br><small>股票归入对应方案</small></div><span class="fa">→</span>
+    <div class="fs"><b>3</b>结果解释<br><small>入池逻辑+优势+风险</small></div>
+  </div>
+
+  <h3>四套核心策略方案</h3>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">👑</span><h4>高盈利龙头观察</h4><p><strong>匹配条件：</strong>ROE 持续高于行业均值、毛利率稳定、市值在板块前列。<br><strong>适合场景：</strong>长期跟踪、估值回归判断、行业龙头研究。<br><strong>研究角度：</strong>盈利持续性、护城河深度、分红能力。</p></div>
+    <div class="card"><span class="ci">💎</span><h4>低估值高分红</h4><p><strong>匹配条件：</strong>PE/PB 处于历史低位区间、股息率可观、财务稳健（低负债率）。<br><strong>适合场景：</strong>价值发现、防御配置、分红策略。<br><strong>研究角度：</strong>估值修复空间、分红可持续性、下行风险。</p></div>
+    <div class="card"><span class="ci">📊</span><h4>券商弹性增强</h4><p><strong>匹配条件：</strong>受益于市场活跃度提升、ROE 改善或业务结构优化的券商及金融股。<br><strong>适合场景：</strong>市场情绪回暖阶段、成交量放大周期。<br><strong>研究角度：</strong>经纪业务弹性、投行储备项目、自营盘质量。</p></div>
+    <div class="card"><span class="ci">🔄</span><h4>政策预期低位修复</h4><p><strong>匹配条件：</strong>受产业政策明确支持、估值已大幅回调、基本面未明显恶化。<br><strong>适合场景：</strong>左侧布局观察、政策催化等待期。<br><strong>研究角度：</strong>政策落地节奏、行业竞争格局、估值底部确认。</p></div>
+  </div>
+
+  <div class="co">
+    <strong>策略引擎的设计原则：</strong>每条入选记录都附带「入池逻辑」「主要优势」「风险提醒」三要素。
+    关键数据缺失时，策略自动标记为「数据待准备」状态（不是隐藏，而是诚实展示缺失了什么）。
+    策略不输出 BUY/SELL/目标价/止损价等违规信号词。
+  </div>
+
+  <h3>研究信号标签体系</h3>
+  <div class="tw"><table>
+    <thead><tr><th>原始值</th><th>面向用户的观察标签</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr class="tr-hl"><td>BUY</td><td>高关注观察</td><td>评分和策略信号强，建议优先研究</td></tr>
+      <tr><td>ADD</td><td>增强观察</td><td>信号偏积极，建议增加研究投入</td></tr>
+      <tr><td>WATCH</td><td>观察</td><td>信号中性，可作为研究备选</td></tr>
+      <tr><td>REDUCE</td><td>风险升高</td><td>部分指标出现风险信号</td></tr>
+      <tr><td>SELL</td><td>风险回避观察</td><td>多项风险指标触发，建议降低优先级</td></tr>
+    </tbody>
+  </table></div>
+  <p style="font-size:13px;color:var(--t3);margin-top:8px">注：后端使用 BUY/ADD/WATCH/REDUCE/SELL 作为内部枚举值。前端通过统一 mapper 转换为合规的中文观察标签，用户不可见原始枚举。</p>
+</section>
+
+<!-- ═══════════ S8 ═══════════ -->
+<section id="s8">
+  <h2><span class="s-num">8</span>回测系统</h2>
+
+  <h3>回测能力</h3>
+  <p>支持基于多因子的选股策略回测。用户可以选择因子组合、设定权重、指定回测区间，系统输出完整的绩效和风险报告。</p>
+
+  <h3>完整风险指标体系</h3>
+  <div class="tw"><table>
+    <thead><tr><th>类别</th><th>指标</th><th>英文</th><th>公式/含义</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3"><strong>收益指标</strong></td><td>累计收益率</td><td>Cumulative Return</td><td>(期末净值 − 期初净值) / 期初净值 × 100%</td></tr>
+      <tr><td>年化收益率</td><td>Annualized Return</td><td>(1 + 累计收益率)^(252/n) − 1, n=交易天数</td></tr>
+      <tr><td>超额收益</td><td>Excess Return / Alpha</td><td>策略收益率 − 基准收益率（可选沪深300等基准）</td></tr>
+      <tr><td rowspan="3"><strong>风险指标</strong></td><td>最大回撤</td><td>Max Drawdown</td><td>max(1 − 当日净值 / 此前最高净值)，历史最大亏损幅度</td></tr>
+      <tr><td>年化波动率</td><td>Annualized Volatility</td><td>日收益率标准差 × √252</td></tr>
+      <tr><td>下行标准差</td><td>Downside Deviation</td><td>仅计算负收益的标准差（用于 Sortino 比率分母）</td></tr>
+      <tr><td rowspan="3"><strong>风险调整</strong></td><td>夏普比率</td><td>Sharpe Ratio</td><td>(年化收益 − 无风险利率) / 年化波动率</td></tr>
+      <tr><td>索提诺比率</td><td>Sortino Ratio</td><td>(年化收益 − 无风险利率) / 下行标准差（只看下行风险）</td></tr>
+      <tr><td>卡尔玛比率</td><td>Calmar Ratio</td><td>年化收益率 / 最大回撤绝对值</td></tr>
+      <tr><td rowspan="3"><strong>交易统计</strong></td><td>胜率</td><td>Win Rate</td><td>盈利交易次数 / 总交易次数</td></tr>
+      <tr><td>盈亏比</td><td>Profit-Loss Ratio</td><td>平均盈利 / 平均亏损</td></tr>
+      <tr><td>平均持仓天数</td><td>Avg Holding Days</td><td>所有交易持仓天数的平均值</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ═══════════ S9 ═══════════ -->
+<section id="s9">
+  <h2><span class="s-num">9</span>A 股四大板块</h2>
+
+  <h3>板块分类规则</h3>
+  <div class="tw"><table>
+    <thead><tr><th>板块</th><th>代码前缀</th><th>股票数</th><th>研究特征</th></tr></thead>
+    <tbody>
+      <tr><td><strong>上证主板</strong></td><td>600 / 601 / 603 / 605</td><td>1,703</td><td>蓝筹集中、重视分红与估值稳定性、大市值标的为主</td></tr>
+      <tr><td><strong>深证主板</strong></td><td>000 / 001 / 002 / 003 / 004</td><td>1,893</td><td>中小盘为主、成长性与行业轮动特征明显</td></tr>
+      <tr><td><strong>科创板</strong></td><td>688</td><td>609</td><td>硬科技、高研发投入、估值体系与传统板块差异大</td></tr>
+      <tr><td><strong>创业板</strong></td><td>300 / 301</td><td>1,399</td><td>成长股集中、高波动、趋势与资金流向信号更重要</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>板块市场温度算法</h3>
+  <p>四个板块各自计算四项子指标，再通过横截面排名转换为百分位分数（0–100）：</p>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">🔥</span><h4>赚钱效应分</h4><p><strong>计算：</strong>板块内上涨股票数 / 有效股票数 × 100 → 四板排名 → 百分位。<br><strong>含义：</strong>反映板块的广度（多少股票在涨），而非个别龙头股的涨幅。</p></div>
+    <div class="card"><span class="ci">📊</span><h4>活跃度分</h4><p><strong>计算：</strong>板块内换手率中位数 → 四板排名 → 百分位。<br><strong>含义：</strong>换手率越高，资金参与越活跃（注意：过高可能是投机信号）。</p></div>
+    <div class="card"><span class="ci">🌡️</span><h4>热度分</h4><p><strong>计算：</strong>板块内中位数涨跌幅 → 四板排名 → 百分位。<br><strong>含义：</strong>反映涨跌的幅度（与赚钱效应的广度互补）。</p></div>
+    <div class="card"><span class="ci">⚖️</span><h4>估值压力分</h4><p><strong>计算：</strong>板块内 PE 中位数 → 四板排名 → 百分位（PE 越高=压力越大=得分越高）。<br><strong>含义：</strong>估值越高代表当前价格蕴含的预期越乐观，一旦基本面不及预期调整空间越大。</p></div>
+  </div>
+
+  <h3>市场温度综合公式</h3>
+  <div class="fm">
+    <span class="hl">市场温度</span> = 0.30 × <span class="hl2">热度分</span> + 0.30 × <span class="hl2">赚钱效应分</span> + 0.20 × <span class="hl3">活跃度分</span> + 0.20 × (100 − <span class="cm">估值压力分</span>)<br>
+    <span class="cm">// 市场温度范围 0–100<br>// 热(≥70) / 温(50–69) / 凉(30–49) / 冷(<30)<br>// 权重为建议值，可根据机构偏好调整</span>
+  </div>
+
+  <div class="co co-info">
+    <strong>四板横截面说明：</strong>四个板块只有 4 个数据点，百分位分值只能是 0 / 33 / 67 / 100。
+    这是"今日四个板块中相对谁更强"的横向比较，不是绝对市场评分。
+    前端标注为「板块横向相对分」。
+  </div>
+
+  <h3>行业情绪排名</h3>
+  <p>基于个股的<strong>单股上一有效交易日收盘价</strong>计算涨跌幅（不使用统一前一日，因为 pre_close 字段为空），按行业聚合（样本数 ≥10），取中位数涨跌幅排序，输出 Top 8 行业。</p>
+  <div class="co co-warn"><strong>行业来源：</strong>当前使用 BaoStock 行业映射（5,532 只股票有行业数据）。不混合多套分类体系。后续版本可支持按申万/证监会等标准体系切换。</div>
+</section>
+
+<!-- ═══════════ S10 ═══════════ -->
+<section id="s10">
+  <h2><span class="s-num">10</span>对标产品与差异化</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th style="width:16%">产品类别</th><th style="width:22%">代表产品</th><th style="width:30%">核心能力</th><th style="width:32%">清数智算的差异化补充</th></tr></thead>
+    <tbody>
+      <tr><td><strong>行情与交易平台</strong></td><td>东方财富 · 同花顺 · 富途</td><td>实时行情、资讯聚合、交易执行、社区讨论</td><td>补充研究排序和结构化报告。不做交易执行，不替代行情终端。</td></tr>
+      <tr><td><strong>专业金融数据终端</strong></td><td>Wind · Choice · iFinD</td><td>数据广度与深度、专业分析工具、Excel 插件、API 接口</td><td>补充可解释的策略匹配和自动报告生成。数据溯源更透明。</td></tr>
+      <tr><td><strong>通用 AI 分析工具</strong></td><td>各类 AI 股票问答、ChatBot</td><td>自然语言交互、内容生成、快速问答</td><td>补充结构化分析（非对话式）。每个结论有数据来源可追溯。</td></tr>
+      <tr class="tr-hl"><td><strong>清数智算</strong></td><td>—</td><td><strong>研究排序 + 策略解释 + 风险提示 + 报告闭环</strong></td><td>填补「从多源数据到可解释研究结论」这一段机构投研链路</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>核心差异化能力</h3>
+  <div class="cg cg2">
+    <div class="card"><span class="ci">🔍</span><h4>可追溯的研究优先级</h4><p>每只股票的评分都有形成原因。研究员可以看到「为什么这只股票得分高/低」，而不是面对一个无法解释的分数。</p></div>
+    <div class="card"><span class="ci">📋</span><h4>诚实的数据完整度</h4><p>数据不足时不会隐藏或用 0 填充。每条记录标记来源、时间和缺失字段。数据质量本身就是研究信号。</p></div>
+    <div class="card"><span class="ci">⚙️</span><h4>机构可定制</h4><p>评分权重、策略规则阈值、报告模板均可按机构需求调整。支持接入机构内部数据源和现有研究系统。</p></div>
+    <div class="card"><span class="ci">🔄</span><h4>完整研究闭环</h4><p>从股票发现到报告输出是一条完整链路。生成的报告包含行情、技术面、策略逻辑和风险提醒，可直接用于内部研究流转。</p></div>
+  </div>
+</section>
+
+<!-- ═══════════ S11 ═══════════ -->
+<section id="s11">
+  <h2><span class="s-num">11</span>技术架构</h2>
+  <div class="tw"><table>
+    <thead><tr><th style="width:22%">层级</th><th style="width:25%">技术选型</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>前端框架</td><td>Next.js 14 (React 18) + TypeScript</td><td>SSR/SSG 混合渲染。响应式覆盖 390px–1536px 视口。全部组件使用 "use client" 模式。</td></tr>
+      <tr><td>K 线图表引擎</td><td>lightweight-charts v5.2</td><td>TradingView 开源图表库。Canvas 渲染，支持交互式技术分析（十字光标/缩放/拖拽）。</td></tr>
+      <tr><td>后端框架</td><td>FastAPI (Python 3.12)</td><td>异步支持，自动 OpenAPI 文档生成。支持 dependency injection 和 middleware。</td></tr>
+      <tr><td>数据库</td><td>SQLite 3 (414 MB)</td><td>当前开发环境。生产可平滑迁移至 PostgreSQL（ORM 已兼容双模式）。</td></tr>
+      <tr><td>ORM</td><td>SQLAlchemy 2.0</td><td>支持 SQLite / PostgreSQL 双模式。session 管理含自动 commit/rollback。</td></tr>
+      <tr><td>数据缓存层</td><td>JSON 文件缓存 + TTL</td><td>分级缓存（fresh/stale/legacy）。versioned key（含 schemaVersion+market+period+adjust+limit）。</td></tr>
+      <tr><td>外部数据源</td><td>Tushare · iFinD MCP · BaoStock</td><td>多 Provider 路由 + circuit breaker。每个 Provider 有独立超时和重试策略。</td></tr>
+      <tr><td>鉴权</td><td>JWT (Bearer Token)</td><td>公开接口可配置鉴权策略。敏感接口（AI 解读等）需要登录。</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="co co-info">
+    <strong>架构特点：</strong>K 线历史数据优先从本地 daily_prices 读取（数据库优先策略），外部 API 仅作补充。
+    多源 fallback 确保单一 Provider 故障不影响页面可用性。
+    空数据不写缓存，短数据不覆盖长缓存。每条数据记录完整的 lineage（Provider → Mode → Status → MissingFields）。
+  </div>
+</section>
+
+<!-- ═══════════ S12 ═══════════ -->
+<section id="s12">
+  <h2><span class="s-num">12</span>未来优化路线</h2>
+
+  <h3>近期（P0–P1，1–2 个月）</h3>
+  <div class="cg cg3">
+    <div class="card"><span class="tg tg-wip">规划中</span><h4>四大板块总览页面</h4><p>Dashboard 新增板块级市场温度、赚钱效应、估值压力等聚合指标。数据对齐审计已完成。</p></div>
+    <div class="card"><span class="tg tg-wip">规划中</span><h4>估值数据覆盖提升</h4><p>PE/PB/换手率中位数从 valuation_snapshots 读取（8,334 条），解决深证主板 coverage 缺口。</p></div>
+    <div class="card"><span class="tg tg-wip">规划中</span><h4>行业体系统一</h4><p>确定每只股票的唯一行业分类来源，API 返回 industryTaxonomy 字段。支持按申万/证监会等标准体系切换。</p></div>
+  </div>
+
+  <h3>中期（P2，3–6 个月）</h3>
+  <div class="cg cg3">
+    <div class="card"><span class="tg tg-plan">计划中</span><h4>港股市场接入</h4><p>完善港股 K 线、财务和估值数据的稳定回填与实时更新链路。统一 A+H 股的研究框架。</p></div>
+    <div class="card"><span class="tg tg-plan">计划中</span><h4>更多技术指标</h4><p>RSI（相对强弱）、ATR（平均真实波幅）、OBV（能量潮）、WR（威廉指标）等接入。</p></div>
+    <div class="card"><span class="tg tg-plan">计划中</span><h4>PostgreSQL 迁移</h4><p>生产环境迁移至 PostgreSQL。支持更高并发连接、更复杂查询（窗口函数/CTE/全文搜索）。</p></div>
+    <div class="card"><span class="tg tg-plan">计划中</span><h4>数据更新自动化</h4><p>每日收盘后自动增量更新 daily_prices、valuation 和 financial_metrics。减少手动维护。</p></div>
+    <div class="card"><span class="tg tg-plan">计划中</span><h4>多因子自定义策略</h4><p>研究员通过 UI 界面自定义因子权重和策略规则，无需修改代码。策略回测结果实时预览。</p></div>
+    <div class="card"><span class="tg tg-plan">计划中</span><h4>报告模板引擎</h4><p>支持 PDF/Word/HTML 多格式输出。机构可自定义报告模板、品牌标识和内容章节。</p></div>
+  </div>
+
+  <h3>远期（P3，6–12 个月）</h3>
+  <ul>
+    <li><strong>机构私有化部署：</strong>支持客户在自有服务器部署完整系统，接入内部数据源和评分模型，内网环境可用。</li>
+    <li><strong>实时行情 WebSocket：</strong>从当前 REST 轮询架构升级为 WebSocket 推送，降低行情延迟至秒级。</li>
+    <li><strong>跨资产扩展：</strong>从 A 股扩展至可转债、ETF、期货等资产类别的研究排序和报告生成。</li>
+    <li><strong>协同研究平台：</strong>支持多人协作的研究工作台，研究结论、批注和评分调整可在团队内共享和讨论。</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <p><strong>清数智算</strong> — 面向 A 股与港股的智能投研工作台</p>
+  <p>用于数据整理、研究排序与分析辅助，不构成证券投资建议。最终判断应由具备相应资质的专业人员完成。</p>
+  <p style="margin-top:6px">版本 snapshot_v1 · 数据截至 2026-07-07 · © 2026 清数智算</p>
+</footer>
+
+</body>
+</html>

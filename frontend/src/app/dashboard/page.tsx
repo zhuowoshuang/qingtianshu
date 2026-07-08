@@ -64,6 +64,22 @@ export default function DashboardPage() {
     loadData(false);
   }, []);
 
+  // 任务 A：移动端标题避让。Sidebar 移动端菜单按钮 fixed left-4 top-4 p-2（宽约 36px，right 约 52px），
+  // Dashboard 标题起始位置在 PageShell px-4（16px）内会被按钮挤压。
+  // 仅在 <640px 给标题 h1 加左侧 padding；>=640px 不生效，零全局副作用。
+  // 不改 PageShell/Sidebar：选择器限定为本页 main 内 h1（dashboard 页 main 内只有 PageShell 这一个 h1）。
+  useEffect(() => {
+    const styleId = "dashboard-mobile-title-safe";
+    if (document.getElementById(styleId)) return;
+    const styleEl = document.createElement("style");
+    styleEl.id = styleId;
+    styleEl.textContent = "@media (max-width: 639px) { main h1 { padding-left: 44px; } }";
+    document.head.appendChild(styleEl);
+    return () => {
+      document.getElementById(styleId)?.remove();
+    };
+  }, []);
+
   if (loading) {
     return (
       <PageShell title="A股四大板块总览" subtitle="正在加载四大板块聚合结果">

@@ -15,6 +15,8 @@ import { normalizeKlines } from "@/lib/technicalIndicators";
 import { formatPrice, formatChangePct } from "@/lib/formatters";
 import { sanitizeDisplayText } from "@/lib/utils";
 import { getFreeStockDetail } from "@/services/freeStockApi";
+import { getStockLatestScore } from "@/lib/api";
+import type { StockLatestScore } from "@/types";
 import type { StockDetailResponse } from "@/types/freeStock";
 
 // ── 数据状态等级 ──
@@ -174,6 +176,7 @@ export default function StockDetailPage() {
   const router = useRouter();
   const symbol = String(params.symbol || "");
   const [data, setData] = useState<StockDetailResponse | null>(null);
+  const [latestScore, setLatestScore] = useState<StockLatestScore | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
@@ -188,6 +191,10 @@ export default function StockDetailPage() {
         setError(err instanceof Error ? err.message : "数据加载失败");
       })
       .finally(() => setLoading(false));
+    // 与列表同一最新 real_calculated 批次的评分，确保列表与详情一致
+    getStockLatestScore(symbol)
+      .then(setLatestScore)
+      .catch(() => setLatestScore(null));
   }, [symbol]);
 
   const rawKlines = useMemo(() => {
@@ -237,6 +244,9 @@ export default function StockDetailPage() {
 
       {/* ── 数据状态横幅 ── */}
       <DataStatusBanner tier={dataTier} data={data} />
+
+      {/* ── 最新评分卡：与列表同一最新 real_calculated 批次，不展示 demo ── */}
+      <LatestScoreCard score={latestScore} />
 
       <GlassCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -359,6 +369,74 @@ export default function StockDetailPage() {
         data={chartKlines}
         title={`${stockName} ${symbol} K线走势`}
       />
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────
+// 最新评分卡：与列表同一最新 real_calculated 批次，不展示 demo
+// ──────────────────────────────────────────────────────────────────
+function LatestScoreCard({ score }: { score: StockLatestScore | null }) {
+  if (!score) {
+    return (
+      <div className="card p-4">
+        <p className="text-sm font-medium text-slate-700">最新评分</p>
+        <p className="mt-2 text-xs text-slate-400">评分数据加载中或暂不可用。</p>
+      </div>
+    );
+  }
+
+  if (score.unavailable) {
+    return (
+      <div className="card p-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-slate-700">最新评分</p>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">暂无正式评分</span>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{score.message || "当前股票暂无正式评分"}</p>
+        <p className="mt-1 text-[11px] text-slate-400">{score.note || "观察分用于结构化整理研究信息，不构成投资建议。"}</p>
+      </div>
+    );
+  }
+
+  const subScores = [
+    { label: "估值分", value: score.valuation_score },
+    { label: "质量分", value: score.quality_score },
+    { label: "成长分", value: score.growth_score },
+    { label: "趋势分", value: score.trend_score },
+    { label: "风险分", value: score.risk_score },
+  ];
+
+  return (
+    <div className="card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-slate-700">最新评分</p>
+          <p className="mt-0.5 text-xs text-slate-400">
+            评分日期 {score.score_date || "--"} · 评分来源 真实计算 · 数据完整度 {score.data_completeness ?? "--"}%
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-mono text-lg font-semibold text-slate-800">{score.total_score != null ? score.total_score.toFixed(1) : "--"}</p>
+          <span className="inline-block rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-medium text-primary-700">
+            {score.rating_label || mapSignalLabel(score.rating || "")}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {subScores.map((item) => (
+          <div key={item.label} className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-center">
+            <p className="text-[11px] text-slate-400">{item.label}</p>
+            <p className="mt-0.5 font-mono text-sm font-medium text-slate-700">{item.value != null ? item.value.toFixed(1) : "--"}</p>
+          </div>
+        ))}
+      </div>
+
+      {score.reason_summary ? (
+        <p className="mt-3 text-xs leading-5 text-slate-600">{score.reason_summary}</p>
+      ) : null}
+      <p className="mt-2 text-[11px] text-slate-400">观察分用于结构化整理研究信息，不构成投资建议。</p>
     </div>
   );
 }

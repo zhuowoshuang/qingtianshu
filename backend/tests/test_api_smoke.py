@@ -342,7 +342,7 @@ def test_pools_returns_rule_metadata():
     body = response.json()
     assert body["meta"]["rules"]
     assert body["meta"]["research_only"] is True
-    assert body["meta"]["display_limit"] == 30
+    assert body["meta"]["display_limit"] == 200
 
 
 def test_stock_search_supports_chinese_name():

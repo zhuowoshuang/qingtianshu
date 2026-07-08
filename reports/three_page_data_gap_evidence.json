@@ -1,0 +1,81 @@
+{
+  "auditDate": "2026-07-08",
+  "database": {
+    "stock_scores": 5850,
+    "trade_signals": 5487,
+    "daily_prices": 685094,
+    "stocks": 8398,
+    "financial_metrics": 976,
+    "research_reports": 439,
+    "latest_real_score_date": "2026-07-08",
+    "latest_real_signal_date": "2026-07-08",
+    "latest_price_date": "2026-07-07"
+  },
+  "signalsPage": {},
+  "strategyPools": {
+    "meta": {
+      "dataMode": "partial",
+      "batchDate": "2026-07-07",
+      "updatedAt": "2026-07-08",
+      "message": "部分方案已具备真实入池标的，部分方案暂不具备筛选条件，未展示预设股票。",
+      "realScoreCount": 4757
+    },
+    "schemes": [
+      {
+        "id": "profit_leader_watch",
+        "status": "READY",
+        "items": 20,
+        "reason": []
+      },
+      {
+        "id": "dividend_core_asset",
+        "status": "NOT_READY",
+        "items": 0,
+        "reason": [
+          "dividend_yield_no_history"
+        ]
+      },
+      {
+        "id": "broker_elasticity",
+        "status": "READY",
+        "items": 3,
+        "reason": []
+      },
+      {
+        "id": "policy_low_repair",
+        "status": "READY",
+        "items": 20,
+        "reason": []
+      }
+    ],
+    "allItems": 43,
+    "riskItems": 20
+  },
+  "reports": {
+    "002593": {
+      "id": 1087,
+      "symbol": "002593",
+      "name": "日上集团",
+      "real_scores": 1,
+      "real_signals": 1,
+      "daily_prices": 116,
+      "financial_metrics": 0
+    }
+  },
+  "batchMatrix": {},
+  "performance": {
+    "/api/signals?page_size=5": {
+      "status": 200,
+      "ms": 4199
+    },
+    "/api/signals?page_size=50": {
+      "status": 200,
+      "ms": 4201
+    },
+    "/api/strategy-pools": {
+      "status": 200,
+      "ms": 3825
+    }
+  },
+  "rootCauses": []
+}

@@ -17,6 +17,8 @@ import {
   type LocalWatchItem,
 } from "@/lib/watchlist";
 import { getDataSourceStatus, getFreeStockLibrary, getWeeklyTopGainers } from "@/services/freeStockApi";
+import { getStockLibrary } from "@/lib/api";
+import type { StockLibraryItem, StockLibraryResponse } from "@/types";
 import type { DataSourceStatus as FreeDataSourceStatus, LibraryItem, WeeklyTopGainerItem } from "@/types/freeStock";
 
 function sourceBadge(status: string): { text: string; cls: string } {
@@ -39,6 +41,16 @@ function ratingTone(rating: string): string {
 }
 
 export default function StocksPage() {
+  // 评分库真实数据（来自 /api/stocks，含真实评分/信号/观察结论）
+  const [scoreItems, setScoreItems] = useState<StockLibraryItem[]>([]);
+  const [scoreTotal, setScoreTotal] = useState(0);
+  const [scoreSummary, setScoreSummary] = useState<StockLibraryResponse["summary"] | null>(null);
+  // 评分库筛选
+  const [ratingFilter, setRatingFilter] = useState("");
+  const [scorePage, setScorePage] = useState(1);
+  const [scorePageSize] = useState(50);
+  const [market, setMarket] = useState("");
+
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,12 +70,31 @@ export default function StocksPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getFreeStockLibrary();
-      setItems(data.items || []);
+      // 主数据源：评分库接口（真实评分/信号/观察结论），排序与分页全部在后端完成
+      const scoreData = await getStockLibrary({
+        market: market === "HK" ? "HK" : undefined,
+        rating: ratingFilter || undefined,
+        keyword: keyword || undefined,
+        sort: "score_desc",
+        page: scorePage,
+        page_size: scorePageSize,
+      });
+      setScoreItems(scoreData.items || []);
+      setScoreTotal(scoreData.total || 0);
+      setScoreSummary(scoreData.summary || null);
+
+      // 关注功能仍用免费股票库的行情摘要（本地关注列表匹配）
+      try {
+        const data = await getFreeStockLibrary();
+        setItems(data.items || []);
+      } catch {
+        // 关注行情摘要非关键，失败不阻断评分库展示
+        setItems([]);
+      }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "个股观察库加载失败";
+      const message = err instanceof Error ? err.message : "个股评分库加载失败";
       setError(message);
-      setItems([]);
+      setScoreItems([]);
       showToast("error", message);
     } finally {
       setLoading(false);
@@ -76,7 +107,7 @@ export default function StocksPage() {
     getDataSourceStatus().then(setDsStatus).catch(() => undefined);
     refreshWatchlist();
     return subscribeWatchlist(refreshWatchlist);
-  }, [refreshWatchlist]);
+  }, [refreshWatchlist, market, ratingFilter, scorePage, keyword]);
 
   const watchedSymbols = useMemo(() => new Set(watchlist.map((item) => item.symbol)), [watchlist]);
 
@@ -113,12 +144,19 @@ export default function StocksPage() {
 
   return (
     <PageShell
-      title="个股观察库"
-      subtitle="搜索、筛选并持续跟踪样本。页面中的观察分和观察结论仅用于研究参考。"
+      title="个股评分库"
+      subtitle="展示真实评分库中已抓取评分的样本，含观察分、观察结论与评分结构。仅研究参考，不构成投资建议。"
     >
       {dsStatus ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">股票数 {items.length}</span>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">评分库 {scoreTotal} 只</span>
+          {scoreSummary ? (
+            <>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">真实评分 {scoreSummary.real_score_count ?? 0}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">正式真实 {scoreSummary.formal_real_count ?? 0}</span>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">风险观察 {scoreSummary.real_observation_count ?? 0}</span>
+            </>
+          ) : null}
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
             数据源 {dsStatus.tushare_available ? "已连接" : "待连接"}
           </span>
@@ -194,18 +232,56 @@ export default function StocksPage() {
                 value={keywordInput}
                 onChange={(event) => setKeywordInput(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") setKeyword(keywordInput.trim());
+                  if (event.key === "Enter") {
+                    setScorePage(1);
+                    setKeyword(keywordInput.trim());
+                  }
                 }}
                 placeholder="输入股票代码或中文名称"
                 className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-700 focus:border-primary-300 focus:outline-none"
               />
             </div>
-            <button onClick={() => setKeyword(keywordInput.trim())} className="btn-primary px-4 py-2 text-sm">
+            <button
+              onClick={() => {
+                setScorePage(1);
+                setKeyword(keywordInput.trim());
+              }}
+              className="btn-primary px-4 py-2 text-sm"
+            >
               查询
             </button>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs font-medium text-slate-500">市场</label>
+          <select
+            value={market}
+            onChange={(event) => {
+              setScorePage(1);
+              setMarket(event.target.value);
+            }}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+          >
+            <option value="">全部</option>
+            <option value="A_SHARE">A股</option>
+            <option value="HK">港股</option>
+          </select>
+          <label className="text-xs font-medium text-slate-500">评级</label>
+          <select
+            value={ratingFilter}
+            onChange={(event) => {
+              setScorePage(1);
+              setRatingFilter(event.target.value);
+            }}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+          >
+            <option value="">全部</option>
+            <option value="BUY">买入</option>
+            <option value="ADD">加仓</option>
+            <option value="WATCH">观望</option>
+            <option value="REDUCE">减仓</option>
+            <option value="SELL">卖出</option>
+          </select>
           <button
             onClick={() => setOnlyWatched((value) => !value)}
             className={`rounded-lg border px-3 py-2 text-xs font-medium ${onlyWatched ? "border-primary-300 bg-primary-50 text-primary-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
@@ -213,7 +289,7 @@ export default function StocksPage() {
             {onlyWatched ? "只看关注" : "全部股票"}
           </button>
           <span className="text-xs text-slate-400">
-            {onlyWatched ? `关注 ${watchedSymbols.size} 只` : `共 ${items.length} 只`}
+            {onlyWatched ? `关注 ${watchedSymbols.size} 只` : `共 ${scoreTotal} 只`}
           </span>
         </div>
       </div>
@@ -222,91 +298,71 @@ export default function StocksPage() {
         <SkeletonTable />
       ) : error ? (
         <div className="card py-12 text-center">
-          <EmptyState message="个股观察库暂不可用" description={error} />
+          <EmptyState message="个股评分库暂不可用" description={error} />
           <button onClick={() => void fetchLibrary()} className="btn-primary mt-4 px-5 py-2 text-sm">
             重新加载
           </button>
         </div>
-      ) : filteredItems.length === 0 ? (
+      ) : scoreItems.length === 0 ? (
         <div className="card py-12">
           <EmptyState
-            message={keyword ? "没有找到匹配股票" : "暂无可展示数据"}
-            description={keyword ? `关键词：${keyword}` : onlyWatched ? "当前没有关注股票，可以切回全部股票查看。" : "请稍后重试。"}
+            message={keyword ? "没有找到匹配评分记录" : "暂无可展示评分"}
+            description={keyword ? `关键词：${keyword}` : "请稍后重试或调整筛选条件。"}
           />
         </div>
       ) : (
         <>
+          {/* 移动端卡片 */}
           <div className="space-y-3 md:hidden">
-            {filteredItems.map((item) => {
-              const expanded = expandedSymbol === item.code;
-              const watched = isWatched(item.code);
+            {scoreItems.map((item) => {
+              const watched = isWatched(item.symbol);
               return (
-                <div key={item.code} className="card space-y-3">
+                <div key={item.symbol} className="card space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Link href={`/stocks/${item.code}`} className="truncate font-semibold text-slate-800 hover:text-primary-600">
-                        {item.displayName}
+                      <Link href={`/stocks/${item.symbol}`} className="truncate font-semibold text-slate-800 hover:text-primary-600">
+                        {item.name}
                       </Link>
-                      <p className="mt-0.5 font-mono text-xs text-slate-500">{item.code}</p>
-                      <p className={`text-[11px] ${item.sector ? "text-slate-500" : "text-slate-400"}`}>{item.sector || "行业待接入"}</p>
+                      <p className="mt-0.5 font-mono text-xs text-slate-500">{item.symbol}</p>
+                      <p className={`text-[11px] ${item.industry ? "text-slate-500" : "text-slate-400"}`}>{item.industry || "行业待补"}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono text-sm font-semibold">{item.latestPrice > 0 ? item.latestPrice.toFixed(2) : "--"}</p>
-                      <span className={`text-xs font-medium ${item.changePct > 0 ? "text-red-600" : item.changePct < 0 ? "text-green-600" : "text-slate-500"}`}>
-                        {item.changePct > 0 ? "+" : ""}
-                        {item.changePct.toFixed(2)}%
+                      <p className="font-mono text-sm font-semibold">{item.latest_close != null ? item.latest_close.toFixed(2) : "--"}</p>
+                      <span className={`text-xs font-medium ${item.change_pct != null && item.change_pct > 0 ? "text-red-600" : item.change_pct != null && item.change_pct < 0 ? "text-green-600" : "text-slate-500"}`}>
+                        {item.change_pct != null ? `${item.change_pct > 0 ? "+" : ""}${item.change_pct.toFixed(2)}%` : "--"}
                       </span>
-                      <div className="mt-0.5">
-                        <SourceBadge status={item.sourceStatus} />
-                      </div>
                     </div>
                   </div>
-
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-500">
-                      观察分 <span className="font-mono font-medium text-slate-700">{item.score ?? "观察分待生成"}</span>
+                      观察分 <span className="font-mono font-medium text-slate-700">{item.total_score != null ? item.total_score.toFixed(1) : "观察分待生成"}</span>
                     </span>
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.rating)}`}>
-                      {mapSignalLabel(item.rating)}
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.rating || "")}`}>
+                      {mapSignalLabel(item.signal_label || item.rating)}
                     </span>
                   </div>
-
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleToggleWatch(item.code, item.displayName)}
+                      onClick={() => handleToggleWatch(item.symbol, item.name)}
                       className={`flex-1 rounded-lg border px-3 py-2 text-center text-sm ${watched ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
                     >
                       {watched ? "已关注" : "加入关注"}
                     </button>
-                    <Link href={`/stocks/${item.code}`} className="flex-1 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-center text-sm text-primary-700 hover:bg-primary-100">
+                    <Link href={`/stocks/${item.symbol}`} className="flex-1 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-center text-sm text-primary-700 hover:bg-primary-100">
                       查看详情
                     </Link>
-                    <button onClick={() => setExpandedSymbol(expanded ? null : item.code)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500">
-                      {expanded ? "收起" : "展开"}
-                    </button>
                   </div>
-
-                  {expanded ? (
-                    <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <div>PE {item.pe != null ? item.pe.toFixed(1) : "--"}</div>
-                        <div>PB {item.pb != null ? item.pb.toFixed(2) : "--"}</div>
-                        <div>ROE {item.roe != null ? `${item.roe.toFixed(1)}%` : "--"}</div>
-                        <div>EPS {item.eps != null ? item.eps.toFixed(2) : "--"}</div>
-                      </div>
-                      <p className="mt-2">观察逻辑：{item.entryLogic || "待分析"}</p>
-                    </div>
-                  ) : null}
                 </div>
               );
             })}
           </div>
 
+          {/* 桌面端评分库表格 */}
           <div className="card hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200">
-                  {["关注", "股票", "最新价", "涨跌幅", "观察分", "观察结论", "行业", "数据状态", "操作"].map((header) => (
+                  {["关注", "股票", "最新价", "涨跌幅", "观察分", "观察结论", "行业", "评分日期", "操作"].map((header) => (
                     <th key={header} className="px-3 py-3 text-left text-xs font-semibold text-slate-500">
                       {header}
                     </th>
@@ -314,87 +370,78 @@ export default function StocksPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredItems.map((item) => {
-                  const expanded = expandedSymbol === item.code;
-                  const watched = isWatched(item.code);
+                {scoreItems.map((item) => {
+                  const watched = isWatched(item.symbol);
                   return (
-                    <>
-                      <tr key={item.code} className="border-b border-slate-100 align-middle hover:bg-slate-50">
-                        <td className="px-3 py-3">
-                          <button
-                            onClick={() => handleToggleWatch(item.code, item.displayName)}
-                            title={watched ? "取消关注" : "加入关注"}
-                            className={`rounded p-1 ${watched ? "text-amber-500" : "text-slate-300 hover:text-amber-400"}`}
-                          >
-                            {watched ? <Check className="h-4 w-4" /> : <Star className="h-4 w-4" />}
-                          </button>
-                        </td>
-                        <td className="px-3 py-3">
-                          <Link href={`/stocks/${item.code}`} className="font-semibold hover:text-primary-600">
-                            {item.displayName}
-                          </Link>
-                          <p className="font-mono text-[11px] text-slate-500">{item.code}</p>
-                        </td>
-                        <td className="px-3 py-3 font-mono text-xs">{item.latestPrice > 0 ? item.latestPrice.toFixed(2) : "--"}</td>
-                        <td className={`px-3 py-3 font-mono text-xs font-medium ${item.changePct > 0 ? "text-red-600" : item.changePct < 0 ? "text-green-600" : "text-slate-500"}`}>
-                          {item.changePct > 0 ? "+" : ""}
-                          {item.changePct.toFixed(2)}%
-                        </td>
-                        <td className="px-3 py-3 font-mono text-xs text-slate-600">{item.score ?? "观察分待生成"}</td>
-                        <td className="px-3 py-3">
-                          <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.rating)}`}>
-                            {mapSignalLabel(item.rating)}
-                          </span>
-                        </td>
-                        <td className={`px-3 py-3 text-xs ${item.sector ? "text-slate-500" : "text-slate-400"}`}>{item.sector || "行业待接入"}</td>
-                        <td className="px-3 py-3">
-                          <SourceBadge status={item.sourceStatus} />
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="flex items-center gap-2">
-                            <Link href={`/stocks/${item.code}`} className="text-xs font-medium text-primary-600 hover:text-primary-700">
-                              查看详情
-                            </Link>
-                            <button onClick={() => setExpandedSymbol(expanded ? null : item.code)} className="text-slate-400 hover:text-slate-600">
-                              {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      {expanded ? (
-                        <tr className="border-b border-slate-100 bg-slate-50">
-                          <td colSpan={9} className="px-4 py-3">
-                            <div className="grid gap-4 text-xs lg:grid-cols-2">
-                              <div>
-                                <p className="mb-1 font-semibold text-slate-600">基础指标</p>
-                                <div className="grid grid-cols-2 gap-1.5 text-slate-500">
-                                  <div>PE {item.pe != null ? item.pe.toFixed(1) : "--"}</div>
-                                  <div>PB {item.pb != null ? item.pb.toFixed(2) : "--"}</div>
-                                  <div>ROE {item.roe != null ? `${item.roe.toFixed(1)}%` : "--"}</div>
-                                  <div>EPS {item.eps != null ? item.eps.toFixed(2) : "--"}</div>
-                                </div>
-                              </div>
-                              <div>
-                                <p className="mb-1 font-semibold text-slate-600">观察逻辑</p>
-                                <p className="text-slate-500">{item.entryLogic || "待分析"}</p>
-                                <p className="mb-1 mt-2 font-semibold text-slate-600">来源说明</p>
-                                <p className="text-slate-500">{mapSourceLabel(item.sourceStatus)}</p>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      ) : null}
-                    </>
+                    <tr key={item.symbol} className="border-b border-slate-100 transition-colors hover:bg-slate-50">
+                      <td className="px-3 py-3">
+                        <button
+                          onClick={() => handleToggleWatch(item.symbol, item.name)}
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg ${watched ? "bg-amber-50 text-amber-500" : "text-slate-400 hover:bg-slate-100 hover:text-amber-500"}`}
+                          title={watched ? "取消关注" : "加入关注"}
+                        >
+                          <Star className={`h-4 w-4 ${watched ? "fill-amber-400" : ""}`} />
+                        </button>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Link href={`/stocks/${item.symbol}`} className="font-medium text-slate-800 hover:text-primary-600">
+                          {item.name}
+                        </Link>
+                        <p className="font-mono text-xs text-slate-500">{item.symbol}</p>
+                      </td>
+                      <td className="px-3 py-3 font-mono">{item.latest_close != null ? item.latest_close.toFixed(2) : "--"}</td>
+                      <td className={`px-3 py-3 font-mono text-xs ${item.change_pct != null && item.change_pct > 0 ? "text-red-600" : item.change_pct != null && item.change_pct < 0 ? "text-green-600" : "text-slate-500"}`}>
+                        {item.change_pct != null ? `${item.change_pct > 0 ? "+" : ""}${item.change_pct.toFixed(2)}%` : "--"}
+                      </td>
+                      <td className="px-3 py-3 font-mono font-medium">{item.total_score != null ? item.total_score.toFixed(1) : "--"}</td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.rating || "")}`}>
+                          {mapSignalLabel(item.signal_label || item.rating)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-xs text-slate-500">{item.industry || "--"}</td>
+                      <td className="px-3 py-3 text-xs text-slate-400">{item.score_date || "--"}</td>
+                      <td className="px-3 py-3">
+                        <Link href={`/stocks/${item.symbol}`} className="text-xs font-medium text-primary-600 hover:text-primary-700">
+                          查看详情
+                        </Link>
+                      </td>
+                    </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+
+          {/* 评分库分页 */}
+          {scoreTotal > scorePageSize ? (
+            <div className="card flex items-center justify-between">
+              <span className="text-xs text-slate-500">
+                第 {scorePage} 页 / 共 {Math.max(1, Math.ceil(scoreTotal / scorePageSize))} 页（{scoreTotal} 只）
+              </span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setScorePage((p) => Math.max(1, p - 1))}
+                  disabled={scorePage <= 1}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 disabled:opacity-40 hover:bg-slate-50"
+                >
+                  上一页
+                </button>
+                <button
+                  onClick={() => setScorePage((p) => p + 1)}
+                  disabled={scorePage * scorePageSize >= scoreTotal}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 disabled:opacity-40 hover:bg-slate-50"
+                >
+                  下一页
+                </button>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
 
       <div className="text-center text-xs text-slate-400">
-        页面保留搜索、筛选、关注与详情跳转功能；历史缓存与待接入字段已按展示口径弱化处理。
+        页面保留搜索、筛选、关注与详情跳转功能；评分库数据来自真实接口，仅研究参考，不构成投资建议。
       </div>
     </PageShell>
   );

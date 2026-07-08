@@ -47,7 +47,21 @@ def _report_status_from_display_tier(display_tier: str | None) -> str:
 
 
 def _latest_score_for_stock(db: Session, stock_id: int) -> StockScore | None:
-    return db.query(StockScore).filter(StockScore.stock_id == stock_id).order_by(StockScore.score_date.desc()).first()
+    """返回该股票最新的正式评分 (real_calculated), 不 fallback demo.
+
+    稳定排序: score_date DESC → id DESC (同日期取最新写入)
+    无正式评分时返回 None, 不隐式 fallback quick_seed_demo.
+    """
+    return (
+        db.query(StockScore)
+        .filter(
+            StockScore.stock_id == stock_id,
+            StockScore.score_source == REAL_SCORE_SOURCE,
+            StockScore.total_score.isnot(None),
+        )
+        .order_by(StockScore.score_date.desc(), StockScore.id.desc())
+        .first()
+    )
 
 
 def _latest_price_for_stock(db: Session, stock_id: int) -> DailyPrice | None:
@@ -71,8 +85,13 @@ def _report_warning_block(status: str, source: str | None) -> str:
             "> 研究提示：本报告基于演示评分或历史演示链路生成，仅用于系统联调与展示，"
             "不代表真实评分结论，不构成投资建议。\n\n"
         )
+    if status == REPORT_STATUS_PARTIAL_NO_VALUATION or source == REAL_SCORE_SOURCE:
+        return (
+            "> 研究提示：该股票已具备正式观察分和研究信号，但部分财务及估值字段尚未覆盖。"
+            "当前报告仅展示已验证的数据与研究状态，不对缺失字段进行推断或填充。\n\n"
+        )
     return (
-        "> 研究提示：当前真实行情已接入，但财务、技术指标或真实评分尚未完成，"
+        "> 研究提示：当前真实行情已接入，但财务、技术指标或正式评分尚未完成，"
         "本报告仅展示数据状态与待补齐项，不构成正式研究结论。\n\n"
     )
 
@@ -191,6 +210,8 @@ def _build_data_status_report_v2(db: Session, stock: Stock, report_date: date, s
     score_count = db.query(StockScore).filter(StockScore.stock_id == stock.id, StockScore.score_source == REAL_SCORE_SOURCE).count()
     signal_count = db.query(TradeSignal).filter(TradeSignal.stock_id == stock.id).count()
 
+    has_real_score = score_source == REAL_SCORE_SOURCE and score_count > 0
+
     missing_items: list[str] = []
     if price_count == 0:
         missing_items.append("行情")
@@ -199,43 +220,62 @@ def _build_data_status_report_v2(db: Session, stock: Stock, report_date: date, s
     if technical_count == 0:
         missing_items.append("技术指标")
     if score_count == 0:
-        missing_items.append("真实评分")
+        missing_items.append("正式评分")
     if price_count == 0 or financial_count == 0:
         missing_items.append("估值字段")
     if price_count == 0:
         missing_items.append("市值字段")
+
+    core_summary = (
+        "该股票已具备正式观察分和研究信号，但部分财务及估值字段尚未覆盖。当前报告仅展示已验证的数据与研究状态。"
+        if has_real_score
+        else "该股票已进入基础股票库，但当前尚未形成完整正式评分链路。"
+    )
+    score_status = (
+        "正式评分已生成（不基于演示数据）"
+        if has_real_score
+        else ("暂无" if score_count == 0 else f"{score_count} 条")
+    )
+    why_block = (
+        "财务指标和估值数据尚未覆盖，系统不对缺失字段进行推断或填充。"
+        if has_real_score
+        else f"因为当前缺少{'、'.join(missing_items) if missing_items else '关键因子'}，系统不会用演示评分伪装成正式研究结论。"
+    )
 
     content = "\n".join(
         [
             f"# {stock.symbol} {stock.name} 数据状态说明",
             "",
             "## 核心摘要",
-            "该股票已进入基础股票库，但当前尚未形成完整真实评分链路。",
+            core_summary,
             "",
             "## 当前覆盖状态",
             "- 股票基础信息：已接入",
             f"- 行情数据：{'暂无' if price_count == 0 else f'{price_count} 条'}",
             f"- 财务数据：{'暂无' if financial_count == 0 else f'{financial_count} 期'}",
             f"- 技术指标：{'暂无' if technical_count == 0 else '已接入'}",
-            f"- 真实评分：{'暂无' if score_count == 0 else f'{score_count} 条'}",
+            f"- 正式评分：{score_status}",
             f"- 研究信号：{'暂无' if signal_count == 0 else f'{signal_count} 条'}",
             "",
             "## 缺失数据",
-            *(f"- {item}" for item in missing_items),
+            *([f"- {item}" for item in missing_items] if missing_items else ["- 无严重缺失项"]),
             "",
-            "## 为什么不能形成评分",
-            f"因为当前缺少{'、'.join(missing_items) if missing_items else '关键因子'}，系统不会用演示评分伪装成真实研究结论。",
+            "## 说明",
+            why_block,
             "",
-            "## 后续补数路径",
-            "1. 补行情",
-            "2. 补财务",
-            "3. 计算技术指标",
-            "4. 生成真实评分",
-            "5. 形成研究信号",
+                        "## 后续补数路径" if not has_real_score else "## 后续完善方向",
+        ]
+        + (
+            ["1. 补行情", "2. 补财务", "3. 计算技术指标", "4. 生成正式评分", "5. 形成研究信号"]
+            if not has_real_score
+            else ["1. 补财务数据", "2. 补估值字段", "3. 完善技术指标"]
+        )
+        + [
             "",
-            "## 推荐替代演示样本",
-            "- 002415 海康威视",
-            "- 600519 贵州茅台",
+            "## 推荐参考标的" if not has_real_score else "",
+        ]
+        + (["- 002415 海康威视", "- 600519 贵州茅台"] if not has_real_score else [])
+        + [
             "",
             "## 免责声明",
             "仅用于研究辅助，不构成投资建议。",
@@ -572,7 +612,7 @@ def download_report_png(report_id: int, request: Request, db: Session = Depends(
         raise HTTPException(status_code=429, detail=msg)
 
     report = _get_accessible_report(db, report_id, user)
-    status, _source = _report_status_meta(report)
+    status, source = _report_status_meta(report)
 
     image = Image.new("RGB", (1200, 760), "#f6fafc")
     draw = ImageDraw.Draw(image)
@@ -591,8 +631,10 @@ def download_report_png(report_id: int, request: Request, db: Session = Depends(
     for i in range(0, min(len(summary), 180), 36):
         draw.text((106, y), summary[i:i + 36], fill="#1f2f3d", font=font_small)
         y += 40
-    if status != "formal":
+    if status in {REPORT_STATUS_DEMO, REPORT_STATUS_INSUFFICIENT}:
         draw.text((86, 560), "本摘要基于演示评分或数据不足状态生成，仅供研究辅助。", fill="#9f3a38", font=font_small)
+    elif status == REPORT_STATUS_PARTIAL_NO_VALUATION or source == REAL_SCORE_SOURCE:
+        draw.text((86, 560), "本报告基于正式评分生成，部分财务或估值数据待补充。", fill="#d97706", font=font_small)
     draw.text((86, 610), "主要风险：市场波动、数据滞后、模型假设偏差。", fill="#9f3a38", font=font_small)
     draw.text((86, 660), "仅用于研究与辅助分析，不构成投资建议。", fill="#66788a", font=font_small)
     buf = io.BytesIO()

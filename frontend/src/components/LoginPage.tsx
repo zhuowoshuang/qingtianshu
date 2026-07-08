@@ -3,10 +3,12 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, Phone, UserRound } from "lucide-react";
+import { Eye, EyeOff, Lock, Phone, UserRound, Check } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { clearAuthNotice, getAuthNotice } from "@/lib/api";
+
+const REMEMBER_KEY = "qszs_remembered";
 
 const MAINLAND_PHONE_RE = /^(?:\+?86)?1\d{10}$/;
 
@@ -45,10 +47,20 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
+  const [rememberMe, setRememberMe] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     setRedirectTo(new URLSearchParams(window.location.search).get("redirect"));
+    // Auto-fill saved credentials
+    try {
+      const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
+      if (saved?.identifier) {
+        setIdentifier(saved.identifier || "");
+        setPassword(saved.password || "");
+        setRememberMe(true);
+      }
+    } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
@@ -89,6 +101,12 @@ export default function LoginPage() {
         if (passwordError) {
           setError(passwordError);
           return;
+        }
+        // Save credentials if remember-me is checked
+        if (rememberMe) {
+          try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier: normalizedIdentifier, password })); } catch { /* ignore */ }
+        } else {
+          try { localStorage.removeItem(REMEMBER_KEY); } catch { /* ignore */ }
         }
         await login(normalizedIdentifier, password, redirectTo);
         return;
@@ -232,6 +250,18 @@ export default function LoginPage() {
               {!error && notice ? (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{notice}</div>
               ) : null}
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <span
+                  onClick={() => setRememberMe(v => !v)}
+                  className={`flex h-5 w-5 items-center justify-center rounded border-2 transition-colors ${
+                    rememberMe ? "bg-cyan-700 border-cyan-700 text-white" : "border-slate-300 bg-white"
+                  }`}
+                >
+                  {rememberMe && <Check className="h-3 w-3" />}
+                </span>
+                <span className="text-xs text-slate-500">记住账号和密码（仅保存在此设备）</span>
+              </label>
 
               <button
                 disabled={loading}

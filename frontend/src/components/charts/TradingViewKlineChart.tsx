@@ -16,6 +16,26 @@ import {
 import { aggregateKlines, type KlinePeriod } from "@/lib/klineAggregation";
 import { formatPrice, formatVolume } from "@/lib/formatters";
 
+// ==================== Theme (通达信风格, 逐项对齐) ====================
+const DARK_BG       = "#000000";
+const GRID_COLOR    = "#0a0a0a";
+const TEXT_MUTED    = "#808080";
+const TEXT_PRIMARY  = "#c0c0c0";
+const BORDER_COLOR  = "#151515";
+const UP_COLOR      = "#e83949";
+const DOWN_COLOR    = "#1ebeb4";
+const MA_COLORS = { ma5:"#fafafa", ma10:"#ffaa00", ma60:"#32cd32", ma120:"#4488ff" };
+const BOLL_UP   = "#bb88dd";
+const BOLL_MID  = "#888888";
+const BOLL_LOW  = "#bb88dd";
+const MACD_DIF  = "#fafafa";
+const MACD_DEA  = "#ffaa00";
+const KDJ_K     = "#fafafa";
+const KDJ_D     = "#ffaa00";
+const KDJ_J     = "#cc66ff";
+const VOL_MA5   = "#fafafa";
+const VOL_MA10  = "#ffaa00";
+
 // ==================== Types ====================
 
 interface Props {
@@ -27,20 +47,11 @@ interface Props {
 
 interface MAConfigItem { period: number; color: string; label: string; }
 const MA_CONFIG: MAConfigItem[] = [
-  { period: 5, color: "#e5e7eb", label: "MA5" },
-  { period: 10, color: "#f59e0b", label: "MA10" },
-  { period: 60, color: "#a78bfa", label: "MA60" },
-  { period: 120, color: "#22d3ee", label: "MA120" },
+  { period: 5, color: MA_COLORS.ma5, label: "MA5" },
+  { period: 10, color: MA_COLORS.ma10, label: "MA10" },
+  { period: 60, color: MA_COLORS.ma60, label: "MA60" },
+  { period: 120, color: MA_COLORS.ma120, label: "MA120" },
 ];
-
-// ==================== Theme ====================
-const DARK_BG = "#0d0d0d";
-const GRID_COLOR = "#1a1a1a";
-const TEXT_MUTED = "#6b7280";
-const TEXT_PRIMARY = "#d1d5db";
-const BORDER_COLOR = "#1f1f1f";
-const UP_COLOR = "#ef4444";
-const DOWN_COLOR = "#22d3ee";
 
 // ==================== Helpers ====================
 
@@ -76,7 +87,7 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
   const volSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const macdHistRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const overlayLineRefs = useRef<ISeriesApi<"Line">[]>([]);
-  const lowerLineRefs = useRef<ISeriesApi<"Line">[]>([]);
+  const lowerLineRefs = useRef<ISeriesApi<"Line" | "Histogram">[]>([]);
   const markersRef = useRef<{ setMarkers(m: SeriesMarker<Time>[]): void } | null>(null);
 
   const [period, setPeriod] = useState<KlinePeriod>("daily");
@@ -119,62 +130,69 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
       layout: {
         background: { type: ColorType.Solid, color: DARK_BG },
         textColor: TEXT_MUTED,
-        fontSize: 11,
-        fontFamily: "'JetBrains Mono','Inter','PingFang SC','Microsoft YaHei',monospace",
+        fontSize: 10,
+        fontFamily: "Arial,'PingFang SC','Microsoft YaHei',sans-serif",
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.04)" },
-        horzLines: { color: GRID_COLOR },
+        vertLines: { visible: false },
+        horzLines: { color: "rgba(255,255,255,0.04)", style: 1 },
       },
       crosshair: {
-        mode: 0,
-        vertLine: { width: 1, color: "#374151", style: 2, labelBackgroundColor: "#1f2937" },
-        horzLine: { width: 1, color: "#374151", style: 2, labelBackgroundColor: "#1f2937" },
+        mode: 1,
+        vertLine: { width: 1, color: "rgba(255,255,255,0.18)", style: 2, labelBackgroundColor: "#181818" },
+        horzLine: { width: 1, color: "rgba(255,255,255,0.18)", style: 2, labelBackgroundColor: "#181818" },
       },
       rightPriceScale: {
-        borderColor: BORDER_COLOR,
+        borderColor: "#181818",
         borderVisible: true,
-        scaleMargins: { top: 0.05, bottom: 0.05 },
+        scaleMargins: { top: 0.08, bottom: 0.08 },
+        autoScale: true,
+        entireTextOnly: true,
       },
       timeScale: {
-        borderColor: BORDER_COLOR,
-        timeVisible: false,
+        borderColor: "#181818",
+        timeVisible: true,
         secondsVisible: false,
-        barSpacing: 8,
-        minBarSpacing: 4,
-        rightOffset: 3,
+        barSpacing: 6,
+        minBarSpacing: 2,
+        rightOffset: 2,
+        fixLeftEdge: true,
+        fixRightEdge: true,
       },
+      handleScroll: { vertTouchDrag: false },
     });
 
     chartRef.current = chart;
 
-    // --- Pane 0: Main Price ---
+    // --- Pane 0: Main Price (空心阳线=透明底+红框, 实心阴线=青底) ---
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: UP_COLOR, downColor: DOWN_COLOR,
-      borderUpColor: UP_COLOR, borderDownColor: DOWN_COLOR,
-      wickUpColor: UP_COLOR, wickDownColor: DOWN_COLOR,
+      upColor: "rgba(0,0,0,0)",      // 真正空心: 全透明
+      downColor: DOWN_COLOR,          // 实心青色
+      borderUpColor: UP_COLOR,        // 红色边框
+      borderDownColor: DOWN_COLOR,    // 青色边框
+      wickUpColor: UP_COLOR,          // 红色影线
+      wickDownColor: DOWN_COLOR,      // 青色影线
+      borderVisible: true,
     }, 0);
     candleSeriesRef.current = candleSeries;
     markersRef.current = createSeriesMarkers(candleSeries, []) as unknown as typeof markersRef.current;
 
-    // --- Pane 1: Volume ---
+    // --- Pane 1: Volume (占 18%) ---
     const volPane = chart.addPane();
     volPane.setHeight(Math.round(totalH * 0.18));
 
     const volSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "volume" },
-      priceScaleId: "vol",
     }, 1);
-    chart.priceScale("vol").applyOptions({ borderColor: BORDER_COLOR });
     volSeriesRef.current = volSeries;
 
-    // Volume MA lines — store in closure for update
+    // Volume MA lines
     const volMA5 = chart.addSeries(LineSeries, {
-      color: "#f59e0b", lineWidth: 1, priceScaleId: "vol",
+      color: VOL_MA5, lineWidth: 1,
       lastValueVisible: false, priceLineVisible: false,
     }, 1);
     const volMA10 = chart.addSeries(LineSeries, {
-      color: "#a78bfa", lineWidth: 1, priceScaleId: "vol",
+      color: VOL_MA10, lineWidth: 1,
       lastValueVisible: false, priceLineVisible: false,
     }, 1);
     const volMARefs = { ma5: volMA5, ma10: volMA10 };
@@ -186,19 +204,19 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
     const macdHist = chart.addSeries(HistogramSeries, { priceScaleId: "lower" }, 2);
     macdHistRef.current = macdHist;
     const difS = chart.addSeries(LineSeries, {
-      color: "#e5e7eb", lineWidth: 1, priceScaleId: "lower",
+      color: MACD_DIF, lineWidth: 1, priceScaleId: "lower",
       lastValueVisible: false, priceLineVisible: false,
     }, 2);
     const deaS = chart.addSeries(LineSeries, {
-      color: "#f59e0b", lineWidth: 1, priceScaleId: "lower",
+      color: MACD_DEA, lineWidth: 1, priceScaleId: "lower",
       lastValueVisible: false, priceLineVisible: false,
     }, 2);
-    chart.priceScale("lower").applyOptions({ borderColor: BORDER_COLOR });
+    chart.priceScale("lower", 2).applyOptions({ borderColor: "#222222" });
     lowerLineRefs.current = [macdHist, difS, deaS];
 
     // ---- Set Initial Data ----
     renderAllData(chart, candleSeries, volSeries, volMARefs,
-      macdHistRef, lowerLineRefs, markersRef,
+      macdHistRef, overlayLineRefs, lowerLineRefs, markersRef,
       periodData, mainOverlay, lowerInd, setHints);
 
     // ---- Crosshair ----
@@ -275,7 +293,6 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
       candleSeriesRef.current = null;
       volSeriesRef.current = null;
       macdHistRef.current = null;
-      overlayLineRefs.current = [];
       lowerLineRefs.current = [];
       markersRef.current = null;
     };
@@ -289,7 +306,7 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
     const chart = chartRef.current;
 
     renderAllData(chart, candleSeriesRef.current, volSeriesRef.current,
-      null, macdHistRef, lowerLineRefs, markersRef,
+      null, macdHistRef, overlayLineRefs, lowerLineRefs, markersRef,
       periodData, mainOverlay, lowerInd, setHints);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodData, mainOverlay, lowerInd]);
@@ -336,14 +353,14 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
           <>
             <span>VOL(5,10)</span>
             <span style={{ color: TEXT_PRIMARY }}>VOLUME: {formatVolume(ohlc.vol)}</span>
-            {ohlc.volMA5 != null && <span style={{ color: "#f59e0b" }}>MA5: {formatVolume(ohlc.volMA5)}</span>}
-            {ohlc.volMA10 != null && <span style={{ color: "#a78bfa" }}>MA10: {formatVolume(ohlc.volMA10)}</span>}
-            <span style={{ color: "#374151" }}>|</span>
+            {ohlc.volMA5 != null && <span style={{ color: VOL_MA5 }}>MA5: {formatVolume(ohlc.volMA5)}</span>}
+            {ohlc.volMA10 != null && <span style={{ color: VOL_MA10 }}>MA10: {formatVolume(ohlc.volMA10)}</span>}
+            <span style={{ color: "#444444" }}>|</span>
             {lowerInd === "macd" ? (
               <>
                 <span>MACD(12,26,9)</span>
-                {ohlc.dif != null && <span style={{ color: "#e5e7eb" }}>DIF: {ohlc.dif.toFixed(2)}</span>}
-                {ohlc.dea != null && <span style={{ color: "#f59e0b" }}>DEA: {ohlc.dea.toFixed(2)}</span>}
+                {ohlc.dif != null && <span style={{ color: MACD_DIF }}>DIF: {ohlc.dif.toFixed(2)}</span>}
+                {ohlc.dea != null && <span style={{ color: MACD_DEA }}>DEA: {ohlc.dea.toFixed(2)}</span>}
                 {ohlc.macdV != null && (
                   <span style={{ color: ohlc.macdV >= 0 ? UP_COLOR : DOWN_COLOR }}>MACD: {ohlc.macdV.toFixed(2)}</span>
                 )}
@@ -351,9 +368,9 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
             ) : (
               <>
                 <span>KDJ(9,3,3)</span>
-                {ohlc.k != null && <span style={{ color: "#3b82f6" }}>K: {ohlc.k.toFixed(2)}</span>}
-                {ohlc.d != null && <span style={{ color: "#f59e0b" }}>D: {ohlc.d.toFixed(2)}</span>}
-                {ohlc.j != null && <span style={{ color: "#a78bfa" }}>J: {ohlc.j.toFixed(2)}</span>}
+                {ohlc.k != null && <span style={{ color: KDJ_K }}>K: {ohlc.k.toFixed(2)}</span>}
+                {ohlc.d != null && <span style={{ color: KDJ_D }}>D: {ohlc.d.toFixed(2)}</span>}
+                {ohlc.j != null && <span style={{ color: KDJ_J }}>J: {ohlc.j.toFixed(2)}</span>}
               </>
             )}
           </>
@@ -374,7 +391,8 @@ function renderAllData(
   volSeries: ISeriesApi<"Histogram"> | null,
   volMARefs: { ma5: ISeriesApi<"Line">; ma10: ISeriesApi<"Line"> } | null,
   macdHistRef: React.MutableRefObject<ISeriesApi<"Histogram"> | null>,
-  lowerLineRefs: React.MutableRefObject<ISeriesApi<"Line">[]>,
+  overlayLineRefs: React.MutableRefObject<ISeriesApi<"Line">[]>,
+  lowerLineRefs: React.MutableRefObject<ISeriesApi<"Line" | "Histogram">[]>,
   markersRef: React.MutableRefObject<{ setMarkers(m: SeriesMarker<Time>[]): void } | null>,
   bars: KLineBar[],
   mainOverlay: "ma" | "boll",
@@ -409,7 +427,7 @@ function renderAllData(
     const volData: HistogramData<Time>[] = bars.map(b => ({
       time: nd(b.date) as Time,
       value: b.volume || 0,
-      color: b.close >= b.open ? "rgba(239,68,68,0.55)" : "rgba(34,211,238,0.55)",
+      color: b.close >= b.open ? "rgba(232,57,73,0.65)" : "rgba(30,190,180,0.65)",
     }));
     volSeries.setData(volData);
 
@@ -422,16 +440,11 @@ function renderAllData(
     }
   }
 
-  // ── Remove existing overlay lines (MA/BOLL) from pane 0 ──
-  // We recreate them each time because adding/removing line series is clean
-  const allSeries = chart.series() as ISeriesApi<any>[];
-  for (const s of allSeries) {
-    const opts = s.options();
-    // Identify overlay lines by checking if they're LineSeries on pane 0 (not vol or lower)
-    if (opts.type === "Line" && opts.priceScaleId !== "vol" && opts.priceScaleId !== "lower") {
-      try { chart.removeSeries(s); } catch (_) { /* ignore */ }
-    }
+  // ── Remove existing overlay lines (MA/BOLL) from pane 0 via ref tracking ──
+  for (const s of overlayLineRefs.current) {
+    try { chart.removeSeries(s); } catch (_) { /* ignore */ }
   }
+  overlayLineRefs.current = [];
 
   // ── Add MA or BOLL ──
   if (mainOverlay === "ma") {
@@ -439,9 +452,11 @@ function renderAllData(
       if (bars.length >= ma.period) {
         const maData = calcMA(bars, ma.period);
         if (maData.length > 0) {
-          chart.addSeries(LineSeries, {
+          const series = chart.addSeries(LineSeries, {
             color: ma.color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false,
-          }, 0).setData(maData);
+          }, 0);
+          series.setData(maData);
+          overlayLineRefs.current.push(series);
         }
       }
     }
@@ -456,9 +471,9 @@ function renderAllData(
         if (b.lower != null) lower.push({ time: t, value: b.lower });
       });
       if (upper.length > 0) {
-        chart.addSeries(LineSeries, { color: "#c4b5fd", lineWidth: 1, lineStyle: LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false }, 0).setData(upper);
-        chart.addSeries(LineSeries, { color: "#94a3b8", lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false }, 0).setData(mid);
-        chart.addSeries(LineSeries, { color: "#c4b5fd", lineWidth: 1, lineStyle: LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false }, 0).setData(lower);
+        const u = chart.addSeries(LineSeries, { color: BOLL_UP, lineWidth: 1, lineStyle: LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false }, 0); u.setData(upper); overlayLineRefs.current.push(u);
+        const m = chart.addSeries(LineSeries, { color: BOLL_MID, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false }, 0); m.setData(mid); overlayLineRefs.current.push(m);
+        const l = chart.addSeries(LineSeries, { color: BOLL_LOW, lineWidth: 1, lineStyle: LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false }, 0); l.setData(lower); overlayLineRefs.current.push(l);
       } else {
         hints.push("BOLL 当前周期样本不足 20 根");
       }
@@ -467,12 +482,9 @@ function renderAllData(
     }
   }
 
-  // ── Remove existing lower indicator lines from pane 2 ──
-  for (const s of allSeries) {
-    const opts = s.options();
-    if (opts.priceScaleId === "lower") {
-      try { chart.removeSeries(s); } catch (_) { /* ignore */ }
-    }
+  // ── Remove existing lower indicator lines from pane 2 via ref tracking ──
+  for (const s of lowerLineRefs.current) {
+    try { chart.removeSeries(s); } catch (_) { /* ignore */ }
   }
   lowerLineRefs.current = [];
 
@@ -487,13 +499,13 @@ function renderAllData(
         const t = nd(bars[i].date) as Time;
         if (m.dif != null) difData.push({ time: t, value: m.dif });
         if (m.dea != null) deaData.push({ time: t, value: m.dea });
-        if (m.macd != null) histData.push({ time: t, value: m.macd, color: m.macd >= 0 ? "rgba(239,68,68,0.6)" : "rgba(34,211,238,0.6)" });
+        if (m.macd != null) histData.push({ time: t, value: m.macd, color: m.macd >= 0 ? "rgba(232,57,73,0.6)" : "rgba(30,190,180,0.6)" });
       });
       const h = chart.addSeries(HistogramSeries, { priceScaleId: "lower" }, 2);
       h.setData(histData);
-      const d1 = chart.addSeries(LineSeries, { color: "#e5e7eb", lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
+      const d1 = chart.addSeries(LineSeries, { color: MACD_DIF, lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
       d1.setData(difData);
-      const d2 = chart.addSeries(LineSeries, { color: "#f59e0b", lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
+      const d2 = chart.addSeries(LineSeries, { color: MACD_DEA, lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
       d2.setData(deaData);
       lowerLineRefs.current = [h, d1, d2];
       macdHistRef.current = h;
@@ -510,11 +522,11 @@ function renderAllData(
         if (kv.d != null) dData.push({ time: t, value: kv.d });
         if (kv.j != null) jData.push({ time: t, value: kv.j });
       });
-      const ks = chart.addSeries(LineSeries, { color: "#3b82f6", lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
+      const ks = chart.addSeries(LineSeries, { color: KDJ_K, lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
       ks.setData(kData);
-      const ds = chart.addSeries(LineSeries, { color: "#f59e0b", lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
+      const ds = chart.addSeries(LineSeries, { color: KDJ_D, lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
       ds.setData(dData);
-      const js = chart.addSeries(LineSeries, { color: "#a78bfa", lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
+      const js = chart.addSeries(LineSeries, { color: KDJ_J, lineWidth: 1, priceScaleId: "lower", lastValueVisible: false, priceLineVisible: false }, 2);
       js.setData(jData);
       lowerLineRefs.current = [ks, ds, js];
     } else {
@@ -522,15 +534,8 @@ function renderAllData(
     }
   }
 
-  // ── Fit content ──
+  // ── Fit content: show all available data, user can zoom freely ──
   chart.timeScale().fitContent();
-
-  // Default visible range: last ~100 bars
-  const total = bars.length;
-  const viewBars = Math.min(100, total);
-  if (total > viewBars) {
-    chart.timeScale().setVisibleLogicalRange({ from: total - viewBars, to: total - 1 });
-  }
 
   setHints(hints);
 }

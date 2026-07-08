@@ -9,6 +9,7 @@ import type {
   StockDetail,
   SignalListResponse,
   StockLibraryResponse,
+  StockLatestScore,
   ResearchReportItem,
   BacktestResult,
   SimulateHolding,
@@ -265,6 +266,10 @@ export const getStockLibrary = (params: {
   market?: string;
   rating?: string;
   keyword?: string;
+  min_score?: number;
+  max_score?: number;
+  sort?: string;
+  batch_date?: string;
   include_demo?: boolean;
   page?: number;
   page_size?: number;
@@ -276,6 +281,9 @@ export const getStockLibrary = (params: {
   return fetchAPI<StockLibraryResponse>(`/stocks?${searchParams.toString()}`);
 };
 
+export const getStockLatestScore = (symbol: string) =>
+  fetchAPI<StockLatestScore>(`/stocks/${encodeURIComponent(symbol)}/latest-score`);
+
 export const getScoreDiagnostics = (scoreDate?: string) =>
   fetchAPI<ScoreDiagnosticsResponse>(`/stocks/diagnostics${scoreDate ? `?score_date=${encodeURIComponent(scoreDate)}` : ""}`);
 
@@ -286,13 +294,15 @@ export const getSignals = (params: {
   signal_type?: string;
   min_score?: number;
   signal_date?: string;
+  section?: string;
+  sort?: string;
   include_demo?: boolean;
   page?: number;
   page_size?: number;
 } = {}) => {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, val]) => {
-    if (val !== undefined && val !== null) searchParams.set(key, String(val));
+    if (val !== undefined && val !== null && val !== "") searchParams.set(key, String(val));
   });
   return fetchAPI<SignalListResponse>(`/signals?${searchParams.toString()}`);
 };

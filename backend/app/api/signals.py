@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
 from app.db.session import get_db
 from app.models.daily_price import DailyPrice
 from app.models.stock import Stock
+from app.models.stock_score import StockScore
 from app.models.trade_signal import TradeSignal
 from app.services.data_credibility import (
     DEMO_SIGNAL_SOURCE,
@@ -21,6 +22,64 @@ from app.services.research_display_summary import build_research_display_summary
 
 router = APIRouter(prefix="/api/signals", tags=["信号"])
 
+# 正式研究信号（formal）契约：signal_source=real_calculated 且 signal_type ∈ {BUY,ADD,WATCH}
+# 风险观察样本（risk）契约：signal_type ∈ {SELL,REDUCE,DATA_INSUFFICIENT} 或 total_score<55
+FORMAL_TYPES = ("BUY", "ADD", "WATCH")
+RISK_TYPES = ("SELL", "REDUCE", "DATA_INSUFFICIENT")
+
+# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+_FORMAL_RANK = {"BUY": 0, "ADD": 1, "WATCH": 2}
+_RISK_RANK = {"SELL": 0, "REDUCE": 1, "DATA_INSUFFICIENT": 2}
+
+
+def _fast_counts(db: Session, latest_signal_date: str | None, include_demo: bool) -> dict:
+    """轻量统计 — 直接 COUNT，替代 build_research_display_summary 的完整扫描."""
+    real_score_count = 0
+    demo_score_count = 0
+    if latest_signal_date:
+        real_score_count = (
+            db.query(func.count(StockScore.id))
+            .filter(StockScore.score_date == latest_signal_date, StockScore.score_source == REAL_SIGNAL_SOURCE)
+            .scalar() or 0
+        )
+        demo_score_count = (
+            db.query(func.count(StockScore.id))
+            .filter(StockScore.score_date == latest_signal_date, StockScore.score_source == DEMO_SIGNAL_SOURCE)
+            .scalar() or 0
+        )
+    real_signal_count = (
+        db.query(func.count(TradeSignal.id))
+        .filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE, TradeSignal.signal_date == latest_signal_date)
+        .scalar() or 0
+    ) if latest_signal_date else 0
+    demo_signal_count = (
+        db.query(func.count(TradeSignal.id))
+        .filter(TradeSignal.signal_source == DEMO_SIGNAL_SOURCE)
+        .scalar() or 0
+    )
+    return {
+        "include_demo": include_demo,
+        "system": {
+            "data_mode": "real" if real_score_count > 0 else "demo",
+            "real_score_count": real_score_count,
+            "demo_score_count": demo_score_count,
+            "real_signal_count": real_signal_count,
+            "demo_signal_count": demo_signal_count,
+        },
+        "diagnostics": {
+            "real_count": real_score_count,
+            "demo_count": demo_score_count,
+            "formal_real_count": real_signal_count,
+            "real_observation_count": 0,
+            "data_quality_limited_count": 0,
+            "risk_observation_count": 0,
+            "risk_rising_count": 0,
+            "avoid_observation_count": 0,
+            "top_reasons": [],
+            "items": [],
+        },
+    }
+
 
 @router.get("")
 def list_signals(
@@ -28,15 +87,22 @@ def list_signals(
     signal_type: str = Query(None, description="信号类型: BUY/ADD/WATCH/REDUCE/SELL"),
     min_score: float = Query(None, description="最低评分"),
     signal_date: str = Query(None, description="信号日期 YYYY-MM-DD"),
+    section: str = Query("formal", description="分区: formal|risk|all"),
+    sort: str = Query("priority", description="排序: priority|strength|date"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     include_demo: bool = Query(False, description="是否包含演示信号"),
     db: Session = Depends(get_db),
     user=Depends(get_current_user),
 ):
-    """获取信号列表，默认仅返回真实信号。"""
+    """获取信号列表，默认仅返回真实信号。
+
+    排序与分页全部在数据库层完成，前端不二次排序。
+    formal 分区默认按 BUY→ADD→WATCH 优先级，同类按 signal_strength DESC。
+    risk 分区默认按 SELL→REDUCE→DATA_INSUFFICIENT 优先级。
+    """
     include_demo = include_demo_enabled(include_demo)
-    query = db.query(TradeSignal, Stock).join(Stock, TradeSignal.stock_id == Stock.id)
+    query = db.query(TradeSignal, Stock, StockScore.total_score).join(Stock, TradeSignal.stock_id == Stock.id).outerjoin(StockScore, (StockScore.stock_id == TradeSignal.stock_id) & (StockScore.score_date == TradeSignal.signal_date))
     if include_demo:
         latest = db.query(func.max(TradeSignal.signal_date)).scalar()
     else:
@@ -50,15 +116,35 @@ def list_signals(
 
     if market:
         query = query.filter(Stock.market == market)
+
+    # section 分区过滤（不改变 signal_type 真实值，只控制可见范围）
     if signal_type:
         query = query.filter(TradeSignal.signal_type == signal_type)
     elif not include_demo:
-        query = query.filter(TradeSignal.signal_type.in_(["BUY", "ADD", "WATCH"]))
+        if section == "risk":
+            query = query.filter(TradeSignal.signal_type.in_(list(RISK_TYPES)))
+        elif section == "all":
+            pass  # 不按类型过滤
+        else:  # formal（默认）
+            query = query.filter(TradeSignal.signal_type.in_(list(FORMAL_TYPES)))
 
     total = query.count()
-    results = query.order_by(TradeSignal.signal_strength.desc(), TradeSignal.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
 
-    stock_ids = [stock.id for _, stock in results]
+    # 全局优先级排序：必须在 limit/offset 前
+    if sort == "strength":
+        order_cols = [TradeSignal.signal_strength.desc(), Stock.symbol.asc()]
+    elif sort == "date":
+        order_cols = [TradeSignal.signal_date.desc(), Stock.symbol.asc()]
+    else:  # priority（默认）
+        rank_map = _RISK_RANK if section == "risk" else _FORMAL_RANK
+        # 用 case 构造类型优先级列；nullslast 保证空值稳定
+        whens = [(TradeSignal.signal_type == k, v) for k, v in rank_map.items()]
+        type_rank = case(*whens, else_=99)
+        order_cols = [type_rank.asc(), TradeSignal.signal_strength.desc(), StockScore.total_score.desc().nullslast(), Stock.symbol.asc()]
+
+    results = query.order_by(*order_cols).offset((page - 1) * page_size).limit(page_size).all()
+
+    stock_ids = [stock.id for _, stock, _ in results]
     price_map = {}
     if stock_ids:
         latest_date_sq = (
@@ -75,7 +161,7 @@ def list_signals(
         price_map = {price.stock_id: price for price in prices}
 
     items = []
-    for sig, stock in results:
+    for sig, stock, total_score in results:
         price = price_map.get(stock.id)
         items.append(
             {
@@ -85,6 +171,7 @@ def list_signals(
                 "name": stock.name,
                 "market": stock.market,
                 "signal_type": sig.signal_type,
+                "signal_label": signal_display_label(sig.signal_type),
                 "signal_strength": sig.signal_strength,
                 "suggested_position": sig.suggested_position,
                 "entry_price": sig.entry_price,
@@ -95,6 +182,7 @@ def list_signals(
                 "risk": sig.risk_json,
                 "status": sig.status,
                 "signal_date": str(sig.signal_date),
+                "total_score": total_score,
                 "latest_close": price.close if price else None,
                 "change_pct": round((price.close - price.pre_close) / price.pre_close * 100, 2) if price and price.pre_close and price.pre_close != 0 else None,
                 "signal_source": sig.signal_source,
@@ -104,14 +192,15 @@ def list_signals(
             }
         )
 
-    summary = build_research_display_summary(db, include_demo=include_demo)
-    diagnostics = summary["diagnostics"]
-    system_status = summary["system"]
     latest_real_signal_date = (
         db.query(func.max(TradeSignal.signal_date))
         .filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE)
         .scalar()
     )
+
+    summary = _fast_counts(db, latest_real_signal_date, include_demo)
+    diagnostics = summary["diagnostics"]
+    system_status = summary["system"]
     risk_rising_count = 0
     avoid_observation_count = 0
     if latest_real_signal_date:
@@ -183,10 +272,15 @@ def list_signals(
     if not include_demo and total == 0:
         message = "当前暂无正式研究信号。真实样本仍以风险观察和数据质量受限样本为主，请先查看风险观察样本或前往个股评分库。"
 
+    total_pages = (total + page_size - 1) // page_size if page_size else 1
     return {
         "total": total,
         "page": page,
         "page_size": page_size,
+        "total_pages": total_pages,
+        "batch_date": str(latest_real_signal_date) if latest_real_signal_date else None,
+        "section": section,
+        "sort": sort,
         "items": items,
         "message": message,
         "risk_observation_count": real_observation_count,

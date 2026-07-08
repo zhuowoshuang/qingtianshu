@@ -69,3 +69,5 @@ tmp-*.png
 
 # Office docs
 *.docx
+*.db-wal
+*.db-shm

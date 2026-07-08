@@ -49,13 +49,22 @@ def list_stocks(
     market: str | None = Query(None, description="市场: A_SHARE / HK"),
     rating: str | None = Query(None, description="研究评级: BUY / ADD / WATCH / REDUCE / SELL"),
     keyword: str | None = Query(None, description="代码或名称关键词"),
+    min_score: float | None = Query(None, description="最低评分"),
+    max_score: float | None = Query(None, description="最高评分"),
+    sort: str = Query("score_desc", description="排序: score_desc / date_desc / symbol"),
+    batch_date: str | None = Query(None, description="指定评分批次 YYYY-MM-DD，默认最新批次"),
     include_demo: bool = Query(False, description="是否包含演示评分"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
     user=Depends(get_member_user),
 ):
-    """真实个股评分库列表，聚合股票、评分、信号与最新行情。"""
+    """真实个股评分库列表，聚合股票、评分、信号与最新行情。
+
+    默认仅返回 real_calculated，不返回 quick_seed_demo。
+    搜索、市场、评级、min/max_score、批次筛选与排序均在数据库层完成。
+    分页在过滤与排序后执行。返回真实 total 与 totalPages。
+    """
     include_demo = include_demo_enabled(include_demo)
     latest_score_subquery = (
         db.query(
@@ -153,6 +162,13 @@ def list_stocks(
         base_query = base_query.filter(
             (Stock.symbol.like(f"%{escaped}%", escape="\\")) | (Stock.name.like(f"%{escaped}%", escape="\\"))
         )
+    if min_score is not None:
+        base_query = base_query.filter(StockScore.total_score >= min_score)
+    if max_score is not None:
+        base_query = base_query.filter(StockScore.total_score <= max_score)
+    if batch_date:
+        # 指定批次：直接按 score_date 过滤（不默认 latest）
+        base_query = base_query.filter(StockScore.score_date == batch_date)
 
     summary_payload = build_research_display_summary(db, include_demo=include_demo)
     diagnostics_summary = summary_payload["diagnostics"]
@@ -170,13 +186,29 @@ def list_stocks(
         if row.score_source == REAL_SCORE_SOURCE and (row.signal_type or row.rating) in ("REDUCE", "SELL")
     )
 
-    rows = (
-        base_query.order_by(
+    # 排序在数据库层完成，必须在 limit/offset 前
+    if sort == "date_desc":
+        order_cols = [
+            case((StockScore.score_source == REAL_SCORE_SOURCE, 1), else_=0).desc(),
+            StockScore.score_date.desc().nullslast(),
+            Stock.symbol.asc(),
+        ]
+    elif sort == "symbol":
+        order_cols = [
+            case((StockScore.score_source == REAL_SCORE_SOURCE, 1), else_=0).desc(),
+            Stock.symbol.asc(),
+            StockScore.score_date.desc().nullslast(),
+        ]
+    else:  # score_desc（默认）
+        order_cols = [
             case((StockScore.score_source == REAL_SCORE_SOURCE, 1), else_=0).desc(),
             StockScore.total_score.desc().nullslast(),
             StockScore.score_date.desc().nullslast(),
             Stock.symbol.asc(),
-        )
+        ]
+
+    rows = (
+        base_query.order_by(*order_cols)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
@@ -299,10 +331,22 @@ def list_stocks(
             }
         )
 
+    # 最新真实评分批次日期（前端用于"最新批次"展示与一致性校验）
+    latest_real_score_date = (
+        db.query(func.max(StockScore.score_date))
+        .filter(StockScore.score_source == REAL_SCORE_SOURCE)
+        .scalar()
+    )
+    total_pages = (total + page_size - 1) // page_size if page_size else 1
+
     return {
         "total": total,
         "page": page,
         "page_size": page_size,
+        "total_pages": total_pages,
+        "batch_date": str(latest_real_score_date) if latest_real_score_date else None,
+        "sort": sort,
+        "real_calculated_count": summary_payload["system"]["real_score_count"],
         "items": items,
         "summary": {
             "rated_stocks": total,
@@ -1231,4 +1275,78 @@ def get_stock_detail(symbol: str, db: Session = Depends(get_db)):
             "earnings_signal": earnings_signal,
             "volatility_signal": volatility_signal,
         },
+    }
+
+
+# ──────────────────────────────────────────────────────────────────
+# 个股最新评分闭环接口
+# 列表与详情使用同一最新 real_calculated 批次，不展示 quick_seed_demo
+# ──────────────────────────────────────────────────────────────────
+@router.get("/{symbol}/latest-score")
+def get_stock_latest_score(
+    symbol: str,
+    db: Session = Depends(get_db),
+    user=Depends(get_member_user),
+):
+    """获取指定股票的最新真实评分记录。
+
+    返回与列表接口同一批次的最新 real_calculated 评分，确保列表与详情一致。
+    无真实评分时返回 unavailable=true（不返回 0 代替缺失子分）。
+    symbol 不存在返回 404。
+    """
+    stock = db.query(Stock).filter(Stock.symbol == symbol, Stock.status != "DELETED").first()
+    if not stock:
+        raise HTTPException(status_code=404, detail="股票不存在")
+
+    # 只取 real_calculated 的最新一条（不取 quick_seed_demo）
+    score = (
+        db.query(StockScore)
+        .filter(
+            StockScore.stock_id == stock.id,
+            StockScore.score_source == REAL_SCORE_SOURCE,
+        )
+        .order_by(StockScore.score_date.desc())
+        .first()
+    )
+
+    if not score:
+        return {
+            "symbol": stock.symbol,
+            "name": stock.name,
+            "market": stock.market,
+            "unavailable": True,
+            "message": "当前股票暂无正式评分",
+            "note": "观察分用于结构化整理研究信息，不构成投资建议。",
+        }
+
+    # 数据完整度（已有字段数 / 应有字段数）
+    sub_fields = {
+        "valuation_score": score.valuation_score,
+        "quality_score": score.quality_score,
+        "growth_score": score.growth_score,
+        "trend_score": score.trend_score,
+        "risk_score": score.risk_score,
+    }
+    present_count = sum(1 for v in sub_fields.values() if v is not None)
+    completeness = round(present_count / len(sub_fields) * 100, 1)
+
+    return {
+        "symbol": stock.symbol,
+        "name": stock.name,
+        "market": stock.market,
+        "industry": stock.industry,
+        "unavailable": False,
+        "total_score": score.total_score,
+        "rating": score.rating,
+        "rating_label": signal_display_label(score.rating) if score.rating else None,
+        "score_date": str(score.score_date),
+        "score_source": score.score_source,
+        "valuation_score": score.valuation_score,
+        "quality_score": score.quality_score,
+        "growth_score": score.growth_score,
+        "trend_score": score.trend_score,
+        "risk_score": score.risk_score,
+        "reason_summary": sanitize_research_text(score.reason_summary),
+        "data_completeness": completeness,
+        "note": "观察分用于结构化整理研究信息，不构成投资建议。",
     }

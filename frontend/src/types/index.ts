@@ -254,6 +254,10 @@ export interface SignalListResponse {
   total: number;
   page: number;
   page_size: number;
+  total_pages?: number;
+  batch_date?: string | null;
+  section?: string;
+  sort?: string;
   items: SignalItem[];
   message?: string | null;
   risk_observation_count?: number;
@@ -351,6 +355,10 @@ export interface StockLibraryResponse {
   total: number;
   page: number;
   page_size: number;
+  total_pages?: number;
+  batch_date?: string | null;
+  sort?: string;
+  real_calculated_count?: number;
   items: StockLibraryItem[];
   summary: {
     rated_stocks: number;
@@ -982,6 +990,28 @@ export interface BacktestMeta {
     handles_suspension: boolean;
     benchmark: string;
   };
+}
+
+export interface StockLatestScore {
+  symbol: string;
+  name: string;
+  market: string;
+  industry?: string | null;
+  unavailable: boolean;
+  total_score?: number | null;
+  rating?: string | null;
+  rating_label?: string | null;
+  score_date?: string | null;
+  score_source?: string | null;
+  valuation_score?: number | null;
+  quality_score?: number | null;
+  growth_score?: number | null;
+  trend_score?: number | null;
+  risk_score?: number | null;
+  reason_summary?: string | null;
+  data_completeness?: number;
+  note?: string;
+  message?: string;
 }
 
 export interface BacktestReadiness {

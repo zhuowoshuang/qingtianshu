@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import PageShell from "@/components/layout/PageShell";
@@ -26,7 +26,8 @@ export default function SignalsPage() {
   const [error, setError] = useState<string | null>(null);
   const [market, setMarket] = useState("");
   const [showDemo, setShowDemo] = useState(false);
-  const [section, setSection] = useState<Section>("risk");
+  const [section, setSection] = useState<Section>("formal");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,29 +35,38 @@ export default function SignalsPage() {
     try {
       const result = await getSignals({
         market: market || undefined,
+        section: section === "demo" ? "all" : section,
+        sort: "priority",
         include_demo: showDemo || undefined,
-        page: 1,
+        page,
         page_size: 20,
       });
       setData(result);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "研究信号加载失败";
+      const message = err instanceof Error ? err.message : "数据加载失败";
       setError(message);
-      showToast("error", message);
+      // 请求失败时保留旧 data 用于显示 count，但清空 items 避免混淆
+      setData(prev => prev ? { ...prev, items: [], risk_observation_items: [] } : null);
     } finally {
       setLoading(false);
     }
-  }, [market, showDemo]);
+  }, [market, showDemo, section, page]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 切换分区或筛选时重置到第一页
+  useEffect(() => {
+    setPage(1);
+  }, [section, market, showDemo]);
 
   const formalCount = data?.meta?.summary?.formal_signal_count || data?.items.length || 0;
   const riskCount = data?.risk_observation_count || data?.diagnostics?.risk_observation_count || 0;
   const demoCount = data?.meta?.demo_signal_count || 0;
   const riskItems = data?.risk_observation_items || [];
   const demoItems = showDemo ? data?.items || [] : [];
+  // 前端不再二次排序，直接按接口返回顺序展示
   const formalItems = data?.items || [];
 
   const currentItems = (() => {
@@ -94,8 +104,8 @@ export default function SignalsPage() {
               <p className="mt-1 text-sm text-dark-muted">{t("signals.positionDesc")}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <CountBadge label="正式研究信号" value={formalCount} tone="border-emerald-200 bg-emerald-50 text-emerald-700" />
-              <CountBadge label="风险观察样本" value={riskCount} tone="border-blue-200 bg-blue-50 text-blue-700" />
+              <CountBadge label={error ? "正式研究信号（上次成功）" : "正式研究信号"} value={formalCount} tone="border-emerald-200 bg-emerald-50 text-emerald-700" />
+              <CountBadge label={error ? "风险观察样本（上次成功）" : "风险观察样本"} value={riskCount} tone="border-blue-200 bg-blue-50 text-blue-700" />
             </div>
           </div>
 

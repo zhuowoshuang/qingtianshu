@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, ChevronUp, Search, Star, X } from "lucide-react";
 
 import PageShell from "@/components/layout/PageShell";
@@ -62,11 +63,14 @@ export default function StocksPage() {
   const [watchlist, setWatchlist] = useState<LocalWatchItem[]>([]);
   const [onlyWatched, setOnlyWatched] = useState(false);
 
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const refreshWatchlist = useCallback(() => {
     setWatchlist(getLocalWatchlist());
   }, []);
 
-  const fetchLibrary = async () => {
+  const fetchLibrary = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -99,7 +103,7 @@ export default function StocksPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [market, ratingFilter, keyword, scorePage, scorePageSize]);
 
   useEffect(() => {
     void fetchLibrary();
@@ -107,20 +111,58 @@ export default function StocksPage() {
     getDataSourceStatus().then(setDsStatus).catch(() => undefined);
     refreshWatchlist();
     return subscribeWatchlist(refreshWatchlist);
-  }, [refreshWatchlist, market, ratingFilter, scorePage, keyword]);
+  }, [fetchLibrary, refreshWatchlist]);
+
+  // 显式 debounce：keywordInput 变化后 300ms 才触发 keyword 状态更新，避免逐字请求
+  // 首屏从 URL query 恢复时跳过 debounce，直接同步 keyword，避免首屏 300ms 延迟
+  const isFirstMountRef = useRef(true);
+  useEffect(() => {
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const trimmed = keywordInput.trim();
+      if (trimmed !== keyword) {
+        setScorePage(1);
+        setKeyword(trimmed);
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [keywordInput]);
+
+  // URL query 持久化：筛选/分页变化同步到 URL，刷新可恢复
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (keyword) params.set("keyword", keyword);
+    if (market) params.set("market", market);
+    if (ratingFilter) params.set("rating", ratingFilter);
+    if (scorePage > 1) params.set("page", String(scorePage));
+    const qs = params.toString();
+    router.replace(qs ? `/stocks?${qs}` : "/stocks", { scroll: false });
+  }, [keyword, market, ratingFilter, scorePage, router]);
+
+  // 首次挂载从 URL query 恢复筛选状态，直接同步 keyword（跳过 debounce，避免首屏延迟）
+  useEffect(() => {
+    const q = searchParams.get("keyword");
+    const m = searchParams.get("market");
+    const r = searchParams.get("rating");
+    const p = searchParams.get("page");
+    if (q) {
+      setKeywordInput(q);
+      setKeyword(q); // 首屏直接同步，跳过 debounce
+    }
+    if (m) setMarket(m);
+    if (r) setRatingFilter(r);
+    if (p) {
+      const n = Number(p);
+      if (Number.isFinite(n) && n >= 1) setScorePage(n);
+    }
+    // 仅首次挂载执行一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const watchedSymbols = useMemo(() => new Set(watchlist.map((item) => item.symbol)), [watchlist]);
-
-  const filteredItems = useMemo(() => {
-    let next = items;
-    if (keyword) {
-      next = next.filter((item) => item.code.includes(keyword) || (item.displayName || "").includes(keyword));
-    }
-    if (onlyWatched) {
-      next = next.filter((item) => watchedSymbols.has(item.code));
-    }
-    return next;
-  }, [items, keyword, onlyWatched, watchedSymbols]);
 
   const watchCards = useMemo(
     () =>

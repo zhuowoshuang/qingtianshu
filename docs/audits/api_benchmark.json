@@ -1,0 +1,56 @@
+[
+  {
+    "endpoint": "/signals?section=formal&sort=priority&page=1&page_size=20",
+    "p50_ms": 32,
+    "p95_ms": 41,
+    "max_ms": 41,
+    "size_bytes": 11183,
+    "items": 20,
+    "total": 4429
+  },
+  {
+    "endpoint": "/signals?section=risk&sort=priority&page=1&page_size=20",
+    "p50_ms": 25,
+    "p95_ms": 36,
+    "max_ms": 36,
+    "size_bytes": 11206,
+    "items": 20,
+    "total": 328
+  },
+  {
+    "endpoint": "/stocks?page=1&page_size=50&sort=score_desc",
+    "p50_ms": 3435,
+    "p95_ms": 3902,
+    "max_ms": 3902,
+    "size_bytes": 46434,
+    "items": 50,
+    "total": 4757
+  },
+  {
+    "endpoint": "/stocks?page=1&page_size=50&sort=score_desc&keyword=Æ½°²",
+    "p50_ms": 3289,
+    "p95_ms": 3584,
+    "max_ms": 3584,
+    "size_bytes": 3311,
+    "items": 3,
+    "total": 3
+  },
+  {
+    "endpoint": "/stocks?page=1&page_size=50&sort=score_desc&market=A_SHARE",
+    "p50_ms": 3295,
+    "p95_ms": 3396,
+    "max_ms": 3396,
+    "size_bytes": 46434,
+    "items": 50,
+    "total": 4757
+  },
+  {
+    "endpoint": "/stocks?page=1&page_size=50&sort=score_desc&rating=WATCH",
+    "p50_ms": 3394,
+    "p95_ms": 3542,
+    "max_ms": 3542,
+    "size_bytes": 46530,
+    "items": 50,
+    "total": 4220
+  }
+]

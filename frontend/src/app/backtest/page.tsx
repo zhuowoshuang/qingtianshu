@@ -53,43 +53,8 @@ const REBALANCE_OPTIONS = [
   { value: "quarterly", label: "季度" },
 ];
 
-// readiness 契约中 reasonCode 的可读映射，避免直接把技术码抛给用户
-const REASON_TEXT: Record<string, string> = {
-  sample_not_selected: "尚未选择回测样本",
-  price_history_missing: "选定区间内缺少价格行情",
-  insufficient_trading_days: "可用交易日数量不足",
-  requested_range_out_of_coverage: "请求区间超出数据覆盖范围",
-  factor_data_missing: "扩展因子（财务/技术指标）缺失",
-  strategy_fields_missing: "策略必要字段缺失",
-  market_not_supported: "该市场暂不支持",
-  strategy_not_supported: "该策略暂不支持",
-  data_source_unavailable: "数据源暂不可用",
-};
-
-const MISSING_TEXT: Record<string, string> = {
-  stock: "股票样本",
-  date_range: "日期范围",
-  price_history: "价格行情",
-  financial_snapshot: "财务快照",
-  technical_indicator: "技术指标",
-};
-
-function describeReasons(codes: string[]): string {
-  if (!codes.length) return "";
-  return codes.map((code) => REASON_TEXT[code] || code).join("；");
-}
-
-function describeMissing(fields: string[]): string {
-  if (!fields.length) return "无";
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const field of fields) {
-    if (seen.has(field)) continue;
-    seen.add(field);
-    out.push(MISSING_TEXT[field] || field);
-  }
-  return out.join("、");
-}
+// readiness originåå映射复用纯函数模块，避免重复内联
+import { describeReasons, describeMissing, canRunBasicBacktest, canRunFullBacktest, canRunBacktest } from "@/lib/researchFilters";
 
 function formatDate(input: string | null | undefined): string {
   if (!input) return "--";
@@ -360,13 +325,17 @@ export default function BacktestPage() {
         ? "LOADING"
         : "IDLE";
 
-  const basicReady =
-    readiness?.status === "READY" ||
-    readiness?.status === "PARTIAL" ||
-    (readiness?.priceBarsAvailable === true && readiness.availableTradingDays >= readiness.requiredTradingDays);
-  const factorReady = readiness?.status === "READY";
-  const canRunBasic = readiness?.status === "READY" || readiness?.status === "PARTIAL";
-  const canRun = canRunBasic;
+  // 复用纯函数模块的状态聚合，避免内联重复
+  const readinessInput = readiness ? {
+    status: readiness.status,
+    priceBarsAvailable: readiness.priceBarsAvailable,
+    factorDataAvailable: readiness.factorDataAvailable,
+    availableTradingDays: readiness.availableTradingDays,
+    requiredTradingDays: readiness.requiredTradingDays,
+  } : null;
+  const basicReady = canRunBasicBacktest(readinessInput);
+  const factorReady = canRunFullBacktest(readinessInput);
+  const canRun = canRunBacktest(readinessInput);
 
   // ── 选样本 ──
   const pickSample = (stock: StockSearchResult | AvailableBacktestStock) => {

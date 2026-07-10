@@ -660,9 +660,9 @@ def build_strategy_pools(db: Session, scheme_limit: int = 20) -> dict[str, Any]:
     latest_date = _latest_score_date(db)
     batch_date_str = str(latest_date) if latest_date else None
 
-    # 最新行情交易日（用于 meta.batchDate 显示）
-    latest_trade_date = db.query(func.max(DailyPrice.trade_date)).scalar()
-    meta_batch_date = str(latest_trade_date) if latest_trade_date else None
+    # meta.batchDate 与 updatedAt 对齐到评分日（batch_date_str），避免行情日与评分日差 1 天造成批次错位
+    # 历史问题：meta.batchDate 用行情日（07-07），updatedAt 用评分日（07-08），前端展示批次不一致
+    meta_batch_date = batch_date_str
 
     scored = _real_scored_stocks(db)
 

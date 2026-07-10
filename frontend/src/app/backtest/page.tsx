@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import PageShell from "@/components/layout/PageShell";
+import SimulatedDataNotice from "@/components/ui/SimulatedDataNotice";
 import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { showToast } from "@/components/ui/Toast";
@@ -940,11 +941,28 @@ export default function BacktestPage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <StatCell label="总收益率" value={formatPercent(result.total_return / 100)} />
             <StatCell label="年化收益率" value={formatPercent(result.annual_return / 100)} />
-            <StatCell label="超额收益" value={formatPercent(result.excess_return / 100)} />
+            <StatCell label="超额收益" value={result.excess_return == null ? null : formatPercent(result.excess_return / 100)} />
             <StatCell label="最大回撤" value={formatPercent((result.max_drawdown || 0) / 100)} />
-            <StatCell label="夏普比率" value={String(result.sharpe_ratio ?? "--")} />
+            <StatCell label="夏普比率" value={result.sharpe_ratio == null ? null : String(result.sharpe_ratio)} />
             <StatCell label="交易次数" value={String(result.total_trades)} />
           </div>
+
+          {result.mode === "basic" ? (
+            <div className="mt-4">
+              <SimulatedDataNotice
+                title="基础行情回测"
+                lines={[
+                  "仅基于价格买入持有，未运行因子评分调仓，无市场等权基准对照。",
+                  "超额收益 / 夏普比率 / 胜率在此模式下无意义，已标记为不可用。",
+                  "如需完整因子回测，请选择具备财务或技术指标支撑的样本（如 002415 / 600519）。",
+                ]}
+                badges={[
+                  { label: "买入持有", tone: "simulated" },
+                  { label: "无基准对照", tone: "warning" },
+                ]}
+              />
+            </div>
+          ) : null}
 
           {result.support ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -970,11 +988,17 @@ export default function BacktestPage() {
 // 子组件
 // ──────────────────────────────────────────────────────────────────
 
-function StatCell({ label, value }: { label: string; value: string }) {
+function StatCell({ label, value }: { label: string; value: string | null }) {
+  // value=null 表示该指标在当前回测模式下不可用（如基础模式无基准对照的超额收益/夏普/胜率）
+  // 用灰字"基础模式不可用"明示，避免把占位 0 当真实指标展示
   return (
     <div className="rounded-xl border border-[var(--border-light)] bg-white p-3">
       <p className="text-xs text-[var(--text-muted)]">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{value}</p>
+      {value == null ? (
+        <p className="mt-1 text-sm font-medium text-[var(--text-muted)]">基础模式不可用</p>
+      ) : (
+        <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{value}</p>
+      )}
     </div>
   );
 }

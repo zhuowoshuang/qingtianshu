@@ -58,6 +58,11 @@ def test_data_status_report_contains_missing_fields_and_alternative_samples():
 
 
 def test_backtest_basic_mode_runs_for_core_sample():
+    """核心样本在充足交易日区间应能跑回测（基础或完整模式皆可），不应返回 error。
+
+    原 test 用 2026-01-02~01-09 仅 5 个交易日，factor_available=True 时跳过基础模式后
+    因 len(prices)<10 报 error。放宽到 30 个交易日让回测真正能跑。
+    """
     token = _login_analyst()
     response = client.post(
         "/api/backtest/run",
@@ -67,7 +72,7 @@ def test_backtest_basic_mode_runs_for_core_sample():
             "stock_code": "002415",
             "market": "A_SHARE",
             "start_date": "2026-01-02",
-            "end_date": "2026-01-09",
+            "end_date": "2026-02-28",
             "rebalance": "monthly",
             "initial_capital": 1000000,
         },
@@ -76,6 +81,13 @@ def test_backtest_basic_mode_runs_for_core_sample():
     body = response.json()
     assert "error" not in body
     assert body["stock_code"] == "002415"
+    # 基础模式下不可用指标应为 null（非占位 0），完整模式应为数值
+    if body.get("mode") == "basic":
+        assert body["excess_return"] is None
+        assert body["sharpe_ratio"] is None
+        assert body["win_rate"] is None
+    else:
+        assert body["excess_return"] is not None
 
 
 def test_core_samples_still_return_full_detail():

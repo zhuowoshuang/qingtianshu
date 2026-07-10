@@ -631,16 +631,17 @@ export interface BacktestResult {
   error?: string;
   total_return: number;
   annual_return: number;
-  benchmark_return: number;
-  excess_return: number;
+  // 基础行情回测模式（mode=basic）下无市场基准/无调仓，下列指标无意义，后端返回 null
+  benchmark_return: number | null;
+  excess_return: number | null;
   max_drawdown: number;
-  sharpe_ratio: number;
-  win_rate: number;
+  sharpe_ratio: number | null;
+  win_rate: number | null;
   total_trades: number;
   metrics?: Record<string, number>;
   equity_curve: Array<{ date: string; equity: number; benchmark: number }>;
   benchmark_curve?: Array<{ date: string; value: number }>;
-  monthly_returns: Array<{ month: string; strategy_return: number; benchmark_return: number; excess_return: number }>;
+  monthly_returns: Array<{ month: string; strategy_return: number; benchmark_return: number | null; excess_return: number | null }>;
   trade_log: Array<Record<string, any>>;
   strategy_snapshot?: Array<Record<string, any>>;
   strategy_config?: Record<string, any>;

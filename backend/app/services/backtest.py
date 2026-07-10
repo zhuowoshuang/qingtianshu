@@ -340,17 +340,18 @@ def _build_basic_backtest_result(stock: Stock, prices: list[DailyPrice], initial
 
     for index, price in enumerate(prices):
         equity = round(shares * price.close, 2) if shares else initial_capital
+        # 基础模式无市场等权基准，benchmark 与 equity 同值；前端会据 mode=basic 降级展示
         equity_curve.append({"date": price.trade_date.isoformat(), "equity": equity, "benchmark": equity})
         if index > 0:
             month = price.trade_date.strftime("%Y-%m")
             daily_return = (equity - prev_equity) / prev_equity if prev_equity else 0
             if not monthly_returns or monthly_returns[-1]["month"] != month:
-                monthly_returns.append({"month": month, "strategy_return": round(daily_return * 100, 2), "benchmark_return": round(daily_return * 100, 2), "excess_return": 0})
+                monthly_returns.append({"month": month, "strategy_return": round(daily_return * 100, 2), "benchmark_return": None, "excess_return": None})
             else:
                 current_strategy = monthly_returns[-1]["strategy_return"] / 100
                 monthly_returns[-1]["strategy_return"] = round((1 + current_strategy) * (1 + daily_return) * 100 - 100, 2)
-                monthly_returns[-1]["benchmark_return"] = monthly_returns[-1]["strategy_return"]
-            monthly_returns[-1]["excess_return"] = 0
+                monthly_returns[-1]["benchmark_return"] = None
+                monthly_returns[-1]["excess_return"] = None
         prev_equity = equity
 
     total_return = (equity_curve[-1]["equity"] - initial_capital) / initial_capital if initial_capital else 0
@@ -366,11 +367,12 @@ def _build_basic_backtest_result(stock: Stock, prices: list[DailyPrice], initial
         "rebalance_frequency": rebalance,
         "total_return": round(total_return * 100, 2),
         "annual_return": round(annual_return * 100, 2),
-        "benchmark_return": round(total_return * 100, 2),
-        "excess_return": 0.0,
+        # 基础模式仅买入持有，无市场基准/无调仓，下列指标无意义：用 null 显式标记不可用，避免占位 0 被前端当真实展示
+        "benchmark_return": None,
+        "excess_return": None,
+        "sharpe_ratio": None,
+        "win_rate": None,
         "max_drawdown": round(_max_drawdown([point["equity"] for point in equity_curve]) * 100, 2),
-        "sharpe_ratio": 0.0,
-        "win_rate": 0.0,
         "total_trades": 1,
         "equity_curve": equity_curve,
         "monthly_returns": monthly_returns,

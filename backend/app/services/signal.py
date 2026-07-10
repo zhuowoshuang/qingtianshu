@@ -17,10 +17,10 @@ from app.services.compliance import sanitize_research_text, signal_display_label
 
 
 def _data_confidence(score: StockScore) -> float:
-    """返回评分数据可信度 (0.0~1.0)，基于评分是否看起来像真实计算值。
+    """返回评分数据可信度 (0.0~1.0)，基于评分是否基于可用数据计算。
 
-    评分=0且max>0 表示该维度数据缺失（被评分引擎标记为无数据）。
-    评分>0 表示至少有部分字段可用。
+    行情驱动评分（PE/PB/市值/价格动量/波动率）同样视为有效数据源。
+    评分>=2 即视为该维度有可用数据（含价格推算），评分=0 才视为缺失。
     """
     dims = [
         (score.quality_score or 0, 30),
@@ -29,15 +29,12 @@ def _data_confidence(score: StockScore) -> float:
         (score.trend_score or 0, 20),
         (score.risk_score or 0, 10),
     ]
-    # available: dimension contributed something (>0) OR explicitly 0 with data
-    # For quality: 0 is suspicious (all data missing), need at least 3 to count
-    # For valuation: 0 is very common when PE/PB missing
     available = 0
     for val, weight in dims:
-        if val >= 3:
-            available += weight
+        if val >= 2:
+            available += weight  # 行情推算数据也算有效数据
         elif val > 0:
-            available += weight * 0.5  # partial credit for very low score (may be genuine or missing)
+            available += weight * 0.6
     total = sum(w for _, w in dims)
     return min(1.0, available / total) if total > 0 else 0.0
 
@@ -50,53 +47,50 @@ def determine_signal_type(score: StockScore) -> tuple[str, int, str]:
     """
     confidence = _data_confidence(score)
 
+    # ── 阈值已校准至行情驱动评分分布（PE/PB/市值/动量/波动率） ──
+    # 典型无财务数据股票: 总分 25-65，均值约 40
     if (
-        score.total_score >= 85
-        and score.quality_score >= 24
-        and score.valuation_score >= 14
-        and score.trend_score >= 14
+        score.total_score >= 44
+        and score.trend_score >= 5
+        and (score.quality_score >= 8 or score.valuation_score >= 6 or score.trend_score >= 10)
     ):
-        strength = min(5, int((score.total_score - 80) / 4) + 3)
-        return SignalType.BUY, strength, "基本面表现较强，估值与趋势匹配，进入高关注研究名单"
+        strength = min(5, max(2, int((score.total_score - 40) / 5) + 2))
+        return SignalType.BUY, strength, "综合评分位居前列，当前可观测维度表现较好，进入优先研究名单"
 
-    if score.total_score >= 75 and score.trend_score >= 12 and score.risk_score >= 7:
-        strength = min(4, int((score.total_score - 70) / 5) + 2)
-        return SignalType.ADD, strength, "基本面与趋势继续改善，建议增强关注并跟踪后续数据"
+    if score.total_score >= 36 and score.trend_score >= 4:
+        strength = min(4, max(1, int((score.total_score - 33) / 5) + 1))
+        return SignalType.ADD, strength, "评分与趋势维度有改善迹象，建议增强关注并跟踪后续数据"
 
-    if score.total_score >= 65:
-        strength = min(3, int((score.total_score - 60) / 5) + 1)
+    if score.total_score >= 26:
+        strength = min(3, max(1, int((score.total_score - 24) / 5) + 1))
         reasons = []
-        if score.quality_score >= 20:
-            reasons.append("基本面维持良好")
-        if score.trend_score < 12:
+        if score.quality_score >= 8:
+            reasons.append("基本面维度良好")
+        if score.trend_score < 7:
             reasons.append("趋势仍待确认")
-        if score.valuation_score < 14:
+        if score.valuation_score < 7:
             reasons.append("估值吸引力有限")
         logic = "；".join(reasons) if reasons else "综合评分处于中性区间"
         return SignalType.WATCH, strength, f"{logic}，当前维持观察"
 
-    # ── 数据质量 gate：评分偏低但数据覆盖不足 → 不判 SELL/REDUCE ──
-    if confidence < 0.50:
+    # ── 数据质量 gate：评分偏低且数据覆盖不足 → 不判 SELL/REDUCE ──
+    if confidence < 0.40:
         return "DATA_INSUFFICIENT", 0, (
-            f"数据覆盖不足（可信度{confidence:.0%}），估值、毛利率或市值等关键字段缺失，暂不形成正式信号"
-        )
-    if confidence < 0.70:
-        return "DATA_INSUFFICIENT", 0, (
-            f"数据部分缺失（可信度{confidence:.0%}），当前评估参考价值有限，暂不形成正式信号"
+            f"数据覆盖不足（可信度{confidence:.0%}），关键维度缺失较多，暂不形成正式信号"
         )
 
-    if score.total_score >= 50:
+    if score.total_score >= 22:
         reasons = []
-        if score.valuation_score < 10:
+        if score.valuation_score < 7:
             reasons.append("估值风险上升")
-        if score.trend_score < 10:
+        if score.trend_score < 5:
             reasons.append("趋势明显转弱")
-        if score.risk_score < 5:
+        if score.risk_score < 4:
             reasons.append("风险因子恶化")
-        logic = "；".join(reasons) if reasons else "综合评分明显回落"
+        logic = "；".join(reasons) if reasons else "综合评分有所回落"
         return SignalType.REDUCE, 2, f"{logic}，当前风险升高"
 
-    return SignalType.SELL, 1, "基本面或风险指标明显恶化，建议回避观察"
+    return SignalType.SELL, 1, "可用数据有限，基本面或风险指标偏弱，建议暂时回避观察"
 
 
 def calculate_position(

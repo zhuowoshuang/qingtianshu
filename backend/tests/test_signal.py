@@ -29,14 +29,14 @@ class TestSignalType:
         assert sig_type == "SELL"
 
     def test_watch_signal(self):
-        """中等分应产生观望信号"""
+        """中等分应产生观望信号（阈值校准后 WATCH 区间为 26-35，未达 BUY 44 / ADD 36）"""
         score = type("S", (), {
-            "total_score": 50.0, "quality_score": 15.0,
+            "total_score": 30.0, "quality_score": 15.0,
             "valuation_score": 10.0, "growth_score": 10.0,
-            "trend_score": 10.0, "risk_score": 5.0,
+            "trend_score": 3.0, "risk_score": 5.0,
         })()
         sig_type, strength, logic = determine_signal_type(score)
-        assert sig_type in ("WATCH", "ADD", "REDUCE")
+        assert sig_type == "WATCH"
 
 
 class TestPosition:

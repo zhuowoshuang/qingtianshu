@@ -35,6 +35,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# TypeScript 增量构建产物（tsc --incremental）
+*.tsbuildinfo
+next-env.d.ts
+
 # Database
 *.db
 *.db.*

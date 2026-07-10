@@ -35,7 +35,6 @@ const en: Record<string, string> = {
 
   // Common
   "common.loading": "Loading...",
-  "common.clearCache": "Taking too long? Click to clear cache and reload",
   "common.error": "Failed to load data",
   "common.noData": "No data",
   "common.noData.seed": "No data. Please run seed first.",

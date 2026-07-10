@@ -25,6 +25,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [loading, pathname, router, user]);
 
   if (loading) {
+    // loading 期间 token/会话尚未校验完成，渲染 children 会短暂泄露受保护页面内容；
+    // 用 LoadingScreen 占位避免登录页/受保护页闪现。
     return <LoadingScreen />;
   }
 
@@ -33,6 +35,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   }
 
   if (pathname === "/login") {
+    // 已登录用户被重定向到 /dashboard 期间，用 LoadingScreen 占位避免 LoginPage 闪现。
     return <LoadingScreen />;
   }
 

@@ -35,7 +35,6 @@ const zh: Record<string, string> = {
 
   // Common
   "common.loading": "加载中...",
-  "common.clearCache": "加载太久？点击清除缓存并刷新",
   "common.error": "数据加载失败",
   "common.noData": "暂无数据",
   "common.noData.seed": "暂无数据，请先运行种子数据",

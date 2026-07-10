@@ -39,7 +39,7 @@ export default function SignalsPage() {
         sort: "priority",
         include_demo: showDemo || undefined,
         page,
-        page_size: 20,
+        page_size: 50,
       });
       setData(result);
     } catch (err) {

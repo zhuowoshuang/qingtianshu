@@ -55,6 +55,8 @@ export default function StocksPage() {
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [secondaryLoading, setSecondaryLoading] = useState(false);
+  const [secondaryError, setSecondaryError] = useState<string | null>(null);
   const [topGainers, setTopGainers] = useState<WeeklyTopGainerItem[]>([]);
   const [dsStatus, setDsStatus] = useState<FreeDataSourceStatus | null>(null);
   const [keywordInput, setKeywordInput] = useState("");
@@ -65,12 +67,15 @@ export default function StocksPage() {
 
   const router = useRouter();
   const searchParams = useSearchParams();
+  const requestIdRef = useRef(0);
+  const secondaryRequestIdRef = useRef(0);
 
   const refreshWatchlist = useCallback(() => {
     setWatchlist(getLocalWatchlist());
   }, []);
 
-  const fetchLibrary = useCallback(async () => {
+  const fetchScoreLibrary = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -83,35 +88,60 @@ export default function StocksPage() {
         page: scorePage,
         page_size: scorePageSize,
       });
+      if (requestId !== requestIdRef.current) return;
       setScoreItems(scoreData.items || []);
       setScoreTotal(scoreData.total || 0);
       setScoreSummary(scoreData.summary || null);
 
-      // 关注功能仍用免费股票库的行情摘要（本地关注列表匹配）
-      try {
-        const data = await getFreeStockLibrary();
-        setItems(data.items || []);
-      } catch {
-        // 关注行情摘要非关键，失败不阻断评分库展示
-        setItems([]);
-      }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       const message = err instanceof Error ? err.message : "个股评分库加载失败";
       setError(message);
       setScoreItems([]);
+      setScoreTotal(0);
+      setScoreSummary(null);
       showToast("error", message);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [market, ratingFilter, keyword, scorePage, scorePageSize]);
 
+  const fetchFreeLibrary = useCallback(async () => {
+    const requestId = ++secondaryRequestIdRef.current;
+    setSecondaryLoading(true);
+    setSecondaryError(null);
+    try {
+      const data = await getFreeStockLibrary();
+      if (requestId !== secondaryRequestIdRef.current) return;
+      setItems(data.items || []);
+    } catch (err) {
+      if (requestId !== secondaryRequestIdRef.current) return;
+      const message = err instanceof Error ? err.message : "关注行情摘要加载失败";
+      setSecondaryError(message);
+      setItems([]);
+    } finally {
+      if (requestId === secondaryRequestIdRef.current) {
+        setSecondaryLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    void fetchLibrary();
+    void fetchScoreLibrary();
+  }, [fetchScoreLibrary]);
+
+  useEffect(() => {
+    void fetchFreeLibrary();
+  }, [fetchFreeLibrary]);
+
+  useEffect(() => {
     getWeeklyTopGainers("5d", 3).then((result) => setTopGainers(result.items || [])).catch(() => undefined);
     getDataSourceStatus().then(setDsStatus).catch(() => undefined);
     refreshWatchlist();
     return subscribeWatchlist(refreshWatchlist);
-  }, [fetchLibrary, refreshWatchlist]);
+  }, [refreshWatchlist]);
 
   // 显式 debounce：keywordInput 变化后 300ms 才触发 keyword 状态更新，避免逐字请求
   // 首屏从 URL query 恢复时跳过 debounce，直接同步 keyword，避免首屏 300ms 延迟
@@ -129,7 +159,7 @@ export default function StocksPage() {
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [keywordInput]);
+  }, [keywordInput, keyword]);
 
   // URL query 持久化：筛选/分页变化同步到 URL，刷新可恢复
   useEffect(() => {
@@ -233,6 +263,10 @@ export default function StocksPage() {
           <h2 className="text-base font-semibold text-slate-800">我的关注</h2>
           <span className="text-[11px] text-slate-400">仅保存在当前浏览器</span>
         </div>
+        {secondaryLoading ? <p className="mb-3 text-xs text-slate-400">关注行情摘要加载中...</p> : null}
+        {!secondaryLoading && secondaryError ? (
+          <p className="mb-3 text-xs text-amber-600">关注行情摘要暂时不可用，不影响主评分库展示。</p>
+        ) : null}
         {watchCards.length === 0 ? (
           <p className="text-sm text-slate-500">暂无关注股票。可以从下方列表加入关注，方便后续继续跟踪。</p>
         ) : (
@@ -341,7 +375,7 @@ export default function StocksPage() {
       ) : error ? (
         <div className="card py-12 text-center">
           <EmptyState message="个股评分库暂不可用" description={error} />
-          <button onClick={() => void fetchLibrary()} className="btn-primary mt-4 px-5 py-2 text-sm">
+          <button onClick={() => void fetchScoreLibrary()} className="btn-primary mt-4 px-5 py-2 text-sm">
             重新加载
           </button>
         </div>

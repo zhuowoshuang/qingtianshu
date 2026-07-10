@@ -1,0 +1,373 @@
+{
+  "default": {
+    "total": 4757,
+    "total_pages": 96,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4757,
+      "rated_records_total": 4757,
+      "current_result_count": 4757,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4757,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 328,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "first5": [
+      {
+        "symbol": "002027",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300573",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300577",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300705",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000680",
+        "score": 68.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "page10": {
+    "total": 4757,
+    "total_pages": 96,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4757,
+      "rated_records_total": 4757,
+      "current_result_count": 4757,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4757,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 328,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "first5": [
+      {
+        "symbol": "300697",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300707",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300711",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300740",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300770",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "keyword_maotai": {
+    "total": 0,
+    "total_pages": 0,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 0,
+      "rated_records_total": 0,
+      "current_result_count": 0,
+      "current_page_count": 0,
+      "current_page_items_count": 0,
+      "a_share": 0,
+      "hk": 0,
+      "highest_score": 0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 0,
+    "first5": []
+  },
+  "market_a": {
+    "total": 4757,
+    "total_pages": 96,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4757,
+      "rated_records_total": 4757,
+      "current_result_count": 4757,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4757,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 328,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "first5": [
+      {
+        "symbol": "002027",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300573",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300577",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300705",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000680",
+        "score": 68.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "market_hk": {
+    "total": 0,
+    "total_pages": 0,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 0,
+      "rated_records_total": 0,
+      "current_result_count": 0,
+      "current_page_count": 0,
+      "current_page_items_count": 0,
+      "a_share": 0,
+      "hk": 0,
+      "highest_score": 0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 0,
+    "first5": []
+  },
+  "rating_watch": {
+    "total": 4220,
+    "total_pages": 85,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4220,
+      "rated_records_total": 4220,
+      "current_result_count": 4220,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4220,
+      "hk": 0,
+      "highest_score": 54.0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "first5": [
+      {
+        "symbol": "000061",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000062",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000088",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000157",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000425",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "score_60_80": {
+    "total": 44,
+    "total_pages": 1,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 44,
+      "rated_records_total": 44,
+      "current_result_count": 44,
+      "current_page_count": 44,
+      "current_page_items_count": 44,
+      "a_share": 44,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 44,
+    "first5": [
+      {
+        "symbol": "002027",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300573",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300577",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300705",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000680",
+        "score": 68.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "combo": {
+    "total": 0,
+    "total_pages": 0,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 0,
+      "rated_records_total": 0,
+      "current_result_count": 0,
+      "current_page_count": 0,
+      "current_page_items_count": 0,
+      "a_share": 0,
+      "hk": 0,
+      "highest_score": 0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 0,
+    "first5": []
+  }
+}

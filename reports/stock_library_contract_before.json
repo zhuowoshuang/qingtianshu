@@ -1,0 +1,1149 @@
+{
+  "default": {
+    "params": {
+      "market": null,
+      "rating": null,
+      "keyword": null,
+      "min_score": null,
+      "max_score": null,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 7555.83,
+    "top_level_sql_count": 5353,
+    "top_level_sql_ms": 3560.46,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5258
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        4
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        4
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol FROM stocks WHERE stocks.symbol IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT DISTINCT stock_scores.stock_id AS stock_scores_stock_id FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ]
+    ],
+    "total": 4757,
+    "total_pages": 96,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4757,
+      "rated_records_total": 4757,
+      "current_result_count": 4757,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4757,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 328,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "items_top5": [
+      {
+        "symbol": "002027",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300573",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300577",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300705",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000680",
+        "score": 68.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "page10": {
+    "params": {
+      "market": null,
+      "rating": null,
+      "keyword": null,
+      "min_score": null,
+      "max_score": null,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 10,
+      "page_size": 50
+    },
+    "elapsed_ms": 3589.377,
+    "top_level_sql_count": 5353,
+    "top_level_sql_ms": 489.715,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5258
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        4
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        4
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol FROM stocks WHERE stocks.symbol IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT DISTINCT stock_scores.stock_id AS stock_scores_stock_id FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ]
+    ],
+    "total": 4757,
+    "total_pages": 96,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4757,
+      "rated_records_total": 4757,
+      "current_result_count": 4757,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4757,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 328,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "items_top5": [
+      {
+        "symbol": "300697",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300707",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300711",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300740",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300770",
+        "score": 52.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "keyword_maotai": {
+    "params": {
+      "market": null,
+      "rating": null,
+      "keyword": "??",
+      "min_score": null,
+      "max_score": null,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 3245.638,
+    "top_level_sql_count": 5345,
+    "top_level_sql_ms": 204.118,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5257
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        3
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        3
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stock_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stocks_exchange, stocks.industry AS sto",
+        2
+      ],
+      [
+        "SELECT 1",
+        1
+      ]
+    ],
+    "total": 0,
+    "total_pages": 0,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 0,
+      "rated_records_total": 0,
+      "current_result_count": 0,
+      "current_page_count": 0,
+      "current_page_items_count": 0,
+      "a_share": 0,
+      "hk": 0,
+      "highest_score": 0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 0,
+    "items_top5": []
+  },
+  "market_a": {
+    "params": {
+      "market": "A_SHARE",
+      "rating": null,
+      "keyword": null,
+      "min_score": null,
+      "max_score": null,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 3660.974,
+    "top_level_sql_count": 5353,
+    "top_level_sql_ms": 511.17,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5258
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        4
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        4
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol FROM stocks WHERE stocks.symbol IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT DISTINCT stock_scores.stock_id AS stock_scores_stock_id FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ]
+    ],
+    "total": 4757,
+    "total_pages": 96,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4757,
+      "rated_records_total": 4757,
+      "current_result_count": 4757,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4757,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 328,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "items_top5": [
+      {
+        "symbol": "002027",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300573",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300577",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300705",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000680",
+        "score": 68.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "market_hk": {
+    "params": {
+      "market": "HK",
+      "rating": null,
+      "keyword": null,
+      "min_score": null,
+      "max_score": null,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 3354.171,
+    "top_level_sql_count": 5345,
+    "top_level_sql_ms": 197.687,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5257
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        3
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        3
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stock_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stocks_exchange, stocks.industry AS sto",
+        2
+      ],
+      [
+        "SELECT 1",
+        1
+      ]
+    ],
+    "total": 0,
+    "total_pages": 0,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 0,
+      "rated_records_total": 0,
+      "current_result_count": 0,
+      "current_page_count": 0,
+      "current_page_items_count": 0,
+      "a_share": 0,
+      "hk": 0,
+      "highest_score": 0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 0,
+    "items_top5": []
+  },
+  "rating_watch": {
+    "params": {
+      "market": null,
+      "rating": "WATCH",
+      "keyword": null,
+      "min_score": null,
+      "max_score": null,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 3889.846,
+    "top_level_sql_count": 5353,
+    "top_level_sql_ms": 525.735,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5258
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        4
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        4
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol FROM stocks WHERE stocks.symbol IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT DISTINCT stock_scores.stock_id AS stock_scores_stock_id FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ]
+    ],
+    "total": 4220,
+    "total_pages": 85,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 4220,
+      "rated_records_total": 4220,
+      "current_result_count": 4220,
+      "current_page_count": 50,
+      "current_page_items_count": 50,
+      "a_share": 4220,
+      "hk": 0,
+      "highest_score": 54.0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 50,
+    "items_top5": [
+      {
+        "symbol": "000061",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000062",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000088",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000157",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000425",
+        "score": 54.0,
+        "rating": "WATCH",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "score_60_80": {
+    "params": {
+      "market": null,
+      "rating": null,
+      "keyword": null,
+      "min_score": 60,
+      "max_score": 80,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 3713.531,
+    "top_level_sql_count": 5353,
+    "top_level_sql_ms": 516.708,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5258
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        4
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        4
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol FROM stocks WHERE stocks.symbol IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT DISTINCT stock_scores.stock_id AS stock_scores_stock_id FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ]
+    ],
+    "total": 44,
+    "total_pages": 1,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 44,
+      "rated_records_total": 44,
+      "current_result_count": 44,
+      "current_page_count": 44,
+      "current_page_items_count": 44,
+      "a_share": 44,
+      "hk": 0,
+      "highest_score": 69.0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 44,
+    "items_top5": [
+      {
+        "symbol": "002027",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300573",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300577",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "300705",
+        "score": 69.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      },
+      {
+        "symbol": "000680",
+        "score": 68.0,
+        "rating": "ADD",
+        "score_date": "2026-07-08"
+      }
+    ]
+  },
+  "combo": {
+    "params": {
+      "market": "A_SHARE",
+      "rating": "WATCH",
+      "keyword": null,
+      "min_score": 60,
+      "max_score": 80,
+      "sort": "score_desc",
+      "batch_date": null,
+      "include_demo": false,
+      "page": 1,
+      "page_size": 50
+    },
+    "elapsed_ms": 3348.074,
+    "top_level_sql_count": 5345,
+    "top_level_sql_ms": 203.596,
+    "sql_shapes": [
+      [
+        "SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS financial_metrics_report_period, f",
+        5257
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stock_scores.id AS stock_scores_id, stock_scores.stock_id AS stock_scores_stock_id, stock_scores.score_date AS stock_scores_score_date, stoc",
+        9
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_da",
+        8
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, dail",
+        5
+      ],
+      [
+        "SELECT max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.score_source = ?",
+        4
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT stocks.id AS stocks_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stock",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT financial_metrics.id AS financial_metrics_id, financial_metrics.stock_id AS financial_metrics_stock_id, financial_metrics.report_period AS f",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT technical_indicators.id AS technical_indicators_id, technical_indicators.stock_id AS technical_indicators_stock_id, technical_indicators.tra",
+        3
+      ],
+      [
+        "SELECT max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.signal_source = ?",
+        3
+      ],
+      [
+        "SELECT max(daily_prices.trade_date) AS max_1 FROM daily_prices",
+        3
+      ],
+      [
+        "SELECT max(technical_indicators.trade_date) AS max_1 FROM technical_indicators",
+        3
+      ],
+      [
+        "SELECT daily_prices.stock_id AS daily_prices_stock_id, count(daily_prices.id) AS count_1, max(daily_prices.trade_date) AS max_1 FROM daily_prices WHERE daily_prices.stock_id IN (?,",
+        3
+      ],
+      [
+        "SELECT technical_indicators.stock_id AS technical_indicators_stock_id, count(technical_indicators.id) AS count_1, max(technical_indicators.trade_date) AS max_1 FROM technical_indic",
+        3
+      ],
+      [
+        "SELECT daily_prices.id AS daily_prices_id, daily_prices.stock_id AS daily_prices_stock_id, daily_prices.trade_date AS daily_prices_trade_date, daily_prices.open AS daily_prices_ope",
+        3
+      ],
+      [
+        "SELECT count(*) AS count_1 FROM (SELECT api_configs.id AS api_configs_id, api_configs.provider AS api_configs_provider, api_configs.display_name AS api_configs_display_name, api_co",
+        2
+      ],
+      [
+        "SELECT max(financial_metrics.report_date) AS max_1 FROM financial_metrics",
+        2
+      ],
+      [
+        "SELECT stock_scores.stock_id AS stock_scores_stock_id, max(stock_scores.score_date) AS max_1 FROM stock_scores WHERE stock_scores.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT trade_signals.stock_id AS trade_signals_stock_id, max(trade_signals.signal_date) AS max_1 FROM trade_signals WHERE trade_signals.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?",
+        2
+      ],
+      [
+        "SELECT stocks.id AS stock_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stocks_exchange, stocks.industry AS sto",
+        2
+      ],
+      [
+        "SELECT 1",
+        1
+      ]
+    ],
+    "total": 0,
+    "total_pages": 0,
+    "batch_date": "2026-07-08",
+    "real_calculated_count": 5150,
+    "summary": {
+      "rated_stocks": 0,
+      "rated_records_total": 0,
+      "current_result_count": 0,
+      "current_page_count": 0,
+      "current_page_items_count": 0,
+      "a_share": 0,
+      "hk": 0,
+      "highest_score": 0,
+      "risk_elevated": 0,
+      "real_score_count": 5150,
+      "demo_score_count": 700,
+      "formal_real_count": 98,
+      "real_observation_count": 343,
+      "data_quality_limited_count": 4316,
+      "data_insufficient_count": 0,
+      "real_highest_score": 69.0,
+      "include_demo": false
+    },
+    "items_count": 0,
+    "items_top5": []
+  }
+}

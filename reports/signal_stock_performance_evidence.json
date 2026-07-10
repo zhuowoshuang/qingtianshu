@@ -1,0 +1,428 @@
+{
+  "environment": {
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "project_root": "F:\\tools\\融资衔 - 副本"
+  },
+  "database": {
+    "url": "sqlite:///F:\\tools\\融资衔 - 副本\\scripts\\perf\\..\\..\\backend\\stock_agent.db",
+    "absolute_path": "F:\\tools\\融资衔 - 副本\\scripts\\perf\\..\\..\\backend\\stock_agent.db",
+    "size_bytes": 434393088,
+    "size_mb": 414.3,
+    "last_modified": "Wed Jul  8 23:42:52 2026"
+  },
+  "tableStatistics": {
+    "stocks": {
+      "total_rows": 8408,
+      "market_distribution": {
+        "A_SHARE": 5616,
+        "HK": 2792
+      }
+    },
+    "stock_scores": {
+      "total_rows": 5850,
+      "by_source": {
+        "quick_seed_demo": 700,
+        "real_calculated": 5150
+      },
+      "rating_distribution": {
+        "ADD": 209,
+        "REDUCE": 337,
+        "SELL": 384,
+        "WATCH": 4220
+      }
+    },
+    "trade_signals": {
+      "total_rows": 5487,
+      "by_source": {
+        "quick_seed_demo": 337,
+        "real_calculated": 5150
+      },
+      "signal_type_distribution": {
+        "ADD": 209,
+        "DATA_INSUFFICIENT": 181,
+        "REDUCE": 337,
+        "SELL": 203,
+        "WATCH": 4220
+      }
+    },
+    "daily_prices": {
+      "total_rows": 685851
+    },
+    "latest_real_score_date": "2026-07-08",
+    "latest_real_signal_date": "2026-07-08",
+    "score_batches": {
+      "2026-07-08": 4757,
+      "2026-07-07": 326,
+      "2026-07-01": 67
+    },
+    "signal_batches": {
+      "2026-07-08": 4757,
+      "2026-07-07": 326,
+      "2026-07-01": 67
+    },
+    "latest_batch_real_score_count": 4757,
+    "latest_batch_real_signal_count": 4757
+  },
+  "indexes": {
+    "stocks": {
+      "ix_stocks_symbol": {
+        "unique": true,
+        "origin": "c",
+        "columns": [
+          {
+            "seq": 0,
+            "cid": 1,
+            "name": "symbol"
+          }
+        ]
+      }
+    },
+    "stock_scores": {
+      "ix_stock_scores_stock_source_date": {
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          {
+            "seq": 0,
+            "cid": 1,
+            "name": "stock_id"
+          },
+          {
+            "seq": 1,
+            "cid": 12,
+            "name": "score_source"
+          },
+          {
+            "seq": 2,
+            "cid": 2,
+            "name": "score_date"
+          }
+        ]
+      }
+    },
+    "trade_signals": {
+      "ix_trade_signals_source_date_type": {
+        "unique": false,
+        "origin": "c",
+        "columns": [
+          {
+            "seq": 0,
+            "cid": 14,
+            "name": "signal_source"
+          },
+          {
+            "seq": 1,
+            "cid": 2,
+            "name": "signal_date"
+          },
+          {
+            "seq": 2,
+            "cid": 3,
+            "name": "signal_type"
+          }
+        ]
+      }
+    }
+  },
+  "queryPlans": {
+    "signals_formal_count": [
+      {
+        "id": 6,
+        "parent": 0,
+        "notused": 60,
+        "detail": "SEARCH trade_signals USING INDEX ix_trade_signals_source_date_type (signal_source=? AND signal_date=? AND signal_type=?)"
+      },
+      {
+        "id": 32,
+        "parent": 0,
+        "notused": 40,
+        "detail": "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      },
+      {
+        "id": 35,
+        "parent": 0,
+        "notused": 38,
+        "detail": "SEARCH stock_scores USING COVERING INDEX idx_score_stock_date (stock_id=? AND score_date=?) LEFT-JOIN"
+      }
+    ],
+    "signals_formal_items": [
+      {
+        "id": 11,
+        "parent": 0,
+        "notused": 60,
+        "detail": "SEARCH trade_signals USING INDEX ix_trade_signals_source_date_type (signal_source=? AND signal_date=? AND signal_type=?)"
+      },
+      {
+        "id": 37,
+        "parent": 0,
+        "notused": 40,
+        "detail": "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      },
+      {
+        "id": 40,
+        "parent": 0,
+        "notused": 41,
+        "detail": "SEARCH stock_scores USING INDEX idx_score_stock_date (stock_id=? AND score_date=?) LEFT-JOIN"
+      },
+      {
+        "id": 108,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "signals_risk_items": [
+      {
+        "id": 11,
+        "parent": 0,
+        "notused": 60,
+        "detail": "SEARCH trade_signals USING INDEX ix_trade_signals_source_date_type (signal_source=? AND signal_date=? AND signal_type=?)"
+      },
+      {
+        "id": 37,
+        "parent": 0,
+        "notused": 40,
+        "detail": "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      },
+      {
+        "id": 40,
+        "parent": 0,
+        "notused": 41,
+        "detail": "SEARCH stock_scores USING INDEX idx_score_stock_date (stock_id=? AND score_date=?) LEFT-JOIN"
+      },
+      {
+        "id": 108,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "stocks_base": [
+      {
+        "id": 2,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CO-ROUTINE ls"
+      },
+      {
+        "id": 8,
+        "parent": 2,
+        "notused": 131,
+        "detail": "SCAN stock_scores USING COVERING INDEX idx_score_stock_date"
+      },
+      {
+        "id": 42,
+        "parent": 0,
+        "notused": 82,
+        "detail": "SCAN ls"
+      },
+      {
+        "id": 45,
+        "parent": 0,
+        "notused": 40,
+        "detail": "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      },
+      {
+        "id": 53,
+        "parent": 0,
+        "notused": 41,
+        "detail": "SEARCH ss USING INDEX idx_score_stock_date (stock_id=? AND score_date=?)"
+      }
+    ],
+    "stocks_count": [
+      {
+        "id": 2,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CO-ROUTINE ls"
+      },
+      {
+        "id": 8,
+        "parent": 2,
+        "notused": 131,
+        "detail": "SCAN stock_scores USING COVERING INDEX idx_score_stock_date"
+      },
+      {
+        "id": 43,
+        "parent": 0,
+        "notused": 82,
+        "detail": "SCAN ls"
+      },
+      {
+        "id": 46,
+        "parent": 0,
+        "notused": 40,
+        "detail": "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      },
+      {
+        "id": 54,
+        "parent": 0,
+        "notused": 41,
+        "detail": "SEARCH ss USING INDEX idx_score_stock_date (stock_id=? AND score_date=?)"
+      }
+    ],
+    "stocks_items_page1": [
+      {
+        "id": 2,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CO-ROUTINE ls"
+      },
+      {
+        "id": 8,
+        "parent": 2,
+        "notused": 131,
+        "detail": "SCAN stock_scores USING COVERING INDEX idx_score_stock_date"
+      },
+      {
+        "id": 47,
+        "parent": 0,
+        "notused": 82,
+        "detail": "SCAN ls"
+      },
+      {
+        "id": 50,
+        "parent": 0,
+        "notused": 40,
+        "detail": "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      },
+      {
+        "id": 58,
+        "parent": 0,
+        "notused": 41,
+        "detail": "SEARCH ss USING INDEX idx_score_stock_date (stock_id=? AND score_date=?)"
+      },
+      {
+        "id": 84,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "stocks_keyword_scan": [
+      {
+        "id": 2,
+        "parent": 0,
+        "notused": 146,
+        "detail": "SCAN stocks"
+      }
+    ],
+    "stocks_filtered": [
+      {
+        "id": 2,
+        "parent": 0,
+        "notused": 141,
+        "detail": "SCAN stock_scores"
+      }
+    ],
+    "batch_lookup_score": [
+      {
+        "id": 4,
+        "parent": 0,
+        "notused": 147,
+        "detail": "SEARCH stock_scores USING INDEX ix_stock_scores_score_date"
+      }
+    ],
+    "batch_lookup_signal": [
+      {
+        "id": 3,
+        "parent": 0,
+        "notused": 52,
+        "detail": "SEARCH trade_signals USING COVERING INDEX ix_trade_signals_source_date_type (signal_source=?)"
+      }
+    ]
+  },
+  "sqlTimings": {
+    "signals_formal_count": {
+      "min_ms": 1.14,
+      "p50_ms": 1.2,
+      "p95_ms": 1.36,
+      "max_ms": 1.36,
+      "avg_ms": 1.22
+    },
+    "signals_formal_items_page1": {
+      "min_ms": 1.89,
+      "p50_ms": 2.01,
+      "p95_ms": 2.32,
+      "max_ms": 2.32,
+      "avg_ms": 2.09
+    },
+    "signals_risk_items_page1": {
+      "min_ms": 0.25,
+      "p50_ms": 0.27,
+      "p95_ms": 0.33,
+      "max_ms": 0.33,
+      "avg_ms": 0.28
+    },
+    "max_signal_date": {
+      "min_ms": 0.0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.01,
+      "max_ms": 0.01,
+      "avg_ms": 0.0
+    },
+    "max_score_date": {
+      "min_ms": 0.0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.01,
+      "max_ms": 0.01,
+      "avg_ms": 0.0
+    },
+    "signals_formal_count_simple": {
+      "min_ms": 0.18,
+      "p50_ms": 0.18,
+      "p95_ms": 0.19,
+      "max_ms": 0.19,
+      "avg_ms": 0.18
+    }
+  },
+  "batchQueryTimings": {},
+  "countTimings": {},
+  "offsetTimings": {},
+  "payloadSizes": {
+    "signal_item_bytes": 613,
+    "stock_item_bytes": 862,
+    "signal_page_20_estimated_bytes": 17260,
+    "stock_page_50_estimated_bytes": 48100,
+    "signal_page_20_estimated_kb": 16.9,
+    "stock_page_50_estimated_kb": 47.0
+  },
+  "ormTimings": {
+    "signals_formal": {
+      "batch_lookup_ms": 15.74,
+      "query_build_ms": 0.84,
+      "count_ms": 8.89,
+      "order_build_ms": 0.64,
+      "items_fetch_ms": 7.82,
+      "orm_loop_ms": 0.03,
+      "total_ms": 33.98,
+      "sql_count": 3,
+      "total_items": 4429
+    }
+  },
+  "sqlTrace": [
+    {
+      "sql": "SELECT max(trade_signals.signal_date) AS max_1 \nFROM trade_signals \nWHERE trade_signals.signal_source = ?",
+      "duration_ms": 0.132
+    },
+    {
+      "sql": "SELECT count(*) AS count_1 \nFROM (SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_date, trade_signals.s",
+      "duration_ms": 2.852
+    },
+    {
+      "sql": "SELECT trade_signals.id AS trade_signals_id, trade_signals.stock_id AS trade_signals_stock_id, trade_signals.signal_date AS trade_signals_signal_date, trade_signals.signal_type AS trade_signals_signal",
+      "duration_ms": 4.287
+    }
+  ],
+  "sqliteConfig": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "busy_timeout": 5000,
+    "cache_size": -200000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "page_count": 106053,
+    "freelist_count": 874,
+    "mmap_size": 268435456
+  }
+}

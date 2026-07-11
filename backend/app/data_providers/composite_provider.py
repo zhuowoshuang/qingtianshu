@@ -78,8 +78,8 @@ class CompositeProvider(DataProviderBase):
             df = self.yahoo.fetch_financial_metrics(symbol)
             if not df.empty:
                 return df
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"Yahoo财务数据失败 {symbol}: {e}")
 
         # 最后东方财富
         return self.eastmoney.fetch_financial_metrics(symbol)
@@ -95,7 +95,7 @@ class CompositeProvider(DataProviderBase):
                 if news:
                     return news
             except Exception as e:
-                logger.debug(f"Yahoo估值失败 {symbol}: {e}")
+                logger.debug(f"雪球新闻失败 {symbol}: {e}")
         if self.yahoo:
             return self.yahoo.fetch_news(symbol, limit)
         return []

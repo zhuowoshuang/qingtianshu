@@ -94,31 +94,37 @@ class CompositeProvider(DataProviderBase):
                 news = self.xueqiu.fetch_news(symbol, limit)
                 if news:
                     return news
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Yahoo估值失败 {symbol}: {e}")
         if self.yahoo:
             return self.yahoo.fetch_news(symbol, limit)
         return []
 
     def fetch_valuation(self, symbol: str) -> dict:
         """估值: 雪球 -> Yahoo -> 东方财富"""
+        result: dict = {}
+        candidates = []
         if self.xueqiu:
-            try:
-                val = self.xueqiu.fetch_valuation(symbol)
-                if val and val.get("pe"):
-                    return val
-            except Exception as e:
-                logger.debug(f"雪球估值失败 {symbol}: {e}")
-
-        val = None
+            candidates.append(("xueqiu", self.xueqiu))
         if self.yahoo:
+            candidates.append(("yahoo", self.yahoo))
+        candidates.append(("eastmoney", self.eastmoney))
+
+        valuation_keys = ("pe", "pb", "market_cap", "dividend_yield", "float_market_cap")
+        for name, provider in candidates:
+            if all(result.get(k) is not None for k in valuation_keys):
+                break
             try:
-                val = self.yahoo.fetch_valuation(symbol)
-            except Exception:
-                pass
-        if not val:
-            val = self.eastmoney.fetch_valuation(symbol)
-        return val
+                val = provider.fetch_valuation(symbol) or {}
+            except Exception as e:
+                logger.debug(f"{name}估值失败 {symbol}: {e}")
+                continue
+            if not val:
+                continue
+            for k in valuation_keys:
+                if result.get(k) is None and val.get(k) is not None:
+                    result[k] = val[k]
+        return result
 
     def fetch_reports(self, symbol: str = None, page: int = 1, page_size: int = 20) -> dict:
         return self.eastmoney.fetch_reports(symbol, page, page_size)

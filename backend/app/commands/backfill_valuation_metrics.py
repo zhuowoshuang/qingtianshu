@@ -118,7 +118,9 @@ def _build_record(
     new_pb: Optional[float],
     old_market_cap: Optional[float],
     new_market_cap: Optional[float],
-    source: str,
+    old_dividend_yield: Optional[float] = None,
+    new_dividend_yield: Optional[float] = None,
+    source: str = "",
 ) -> Dict[str, Any]:
     return {
         "symbol": symbol,
@@ -129,6 +131,8 @@ def _build_record(
         "new_pb": new_pb,
         "old_market_cap": old_market_cap,
         "new_market_cap": new_market_cap,
+        "old_dividend_yield": old_dividend_yield,
+        "new_dividend_yield": new_dividend_yield,
         "source": source,
     }
 
@@ -202,6 +206,7 @@ def main() -> None:
         "pe_filled": 0,
         "pb_filled": 0,
         "market_cap_filled": 0,
+        "dividend_yield_filled": 0,
         "empty": 0,
         "network_warn": 0,
         "error": 0,
@@ -252,10 +257,11 @@ def main() -> None:
                 has_pe = latest_price.pe is not None
                 has_pb = latest_price.pb is not None
                 has_market_cap = latest_price.market_cap is not None
+                has_dividend_yield = latest_price.dividend_yield is not None
 
-                if not args.force and has_pe and has_pb and has_market_cap:
+                if not args.force and has_pe and has_pb and has_market_cap and has_dividend_yield:
                     logger.debug(
-                        "%s: PE/PB/market_cap already filled, skipping", stock.symbol,
+                        "%s: PE/PB/market_cap/dividend_yield already filled, skipping", stock.symbol,
                     )
                     continue
 
@@ -276,10 +282,12 @@ def main() -> None:
                 old_pe = latest_price.pe
                 old_pb = latest_price.pb
                 old_market_cap = latest_price.market_cap
+                old_dividend_yield = latest_price.dividend_yield
 
                 new_pe: Optional[float] = valuation.get("pe")
                 new_pb: Optional[float] = valuation.get("pb")
                 new_market_cap: Optional[float] = valuation.get("market_cap")
+                new_dividend_yield: Optional[float] = valuation.get("dividend_yield")
                 source = "provider" if valuation else "unknown"
 
                 # --- Step d: fallback to FinancialMetric if provider returned nothing ---
@@ -298,10 +306,11 @@ def main() -> None:
                 pe_changed = new_pe is not None and (args.force or not has_pe)
                 pb_changed = new_pb is not None and (args.force or not has_pb)
                 mc_changed = new_market_cap is not None and (args.force or not has_market_cap)
+                div_changed = new_dividend_yield is not None and (args.force or not has_dividend_yield)
 
-                if not pe_changed and not pb_changed and not mc_changed:
+                if not pe_changed and not pb_changed and not mc_changed and not div_changed:
                     logger.debug(
-                        "%s: no new PE/PB/market_cap data available", stock.symbol,
+                        "%s: no new PE/PB/market_cap/dividend_yield data available", stock.symbol,
                     )
                     summary["empty"] += 1
                     records.append(
@@ -313,6 +322,8 @@ def main() -> None:
                             old_pb,
                             None,
                             old_market_cap,
+                            None,
+                            old_dividend_yield,
                             None,
                             source="none_available",
                         )
@@ -329,6 +340,8 @@ def main() -> None:
                     new_pb if pb_changed else old_pb,
                     old_market_cap,
                     new_market_cap if mc_changed else old_market_cap,
+                    old_dividend_yield,
+                    new_dividend_yield if div_changed else old_dividend_yield,
                     source=source,
                 )
                 records.append(record)
@@ -343,6 +356,9 @@ def main() -> None:
                     if mc_changed:
                         latest_price.market_cap = new_market_cap
                         summary["market_cap_filled"] += 1
+                    if div_changed:
+                        latest_price.dividend_yield = new_dividend_yield
+                        summary["dividend_yield_filled"] += 1
                     db.add(latest_price)
                     summary["updated_rows"] += 1
 

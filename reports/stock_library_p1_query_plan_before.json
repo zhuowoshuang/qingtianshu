@@ -1,0 +1,612 @@
+[
+  {
+    "idx": 0,
+    "sql": "SELECT max(stock_scores.score_date) AS max_1 \nFROM stock_scores \nWHERE stock_scores.score_source = ?",
+    "params": [
+      "real_calculated"
+    ],
+    "explain": [
+      [
+        4,
+        0,
+        147,
+        "SEARCH stock_scores USING INDEX ix_stock_scores_score_date"
+      ]
+    ]
+  },
+  {
+    "idx": 1,
+    "sql": "SELECT count(filtered_stock_rows.stock_id) AS total, sum(CASE WHEN (filtered_stock_rows.market = ?) THEN ? ELSE ? END) AS a_share, sum(CASE WHEN (filtered_stock_rows.market = ?) THEN ? ELSE ? END) AS hk, max(CASE WHEN (filtered_stock_rows.score_source = ?) THEN filtered_stock_rows.total_score END) AS highest_score, sum(CASE WHEN (filtered_stock_rows.score_source = ? AND coalesce(filtered_stock_rows.signal_type, filtered_stock_rows.rating) IN (?, ?)) THEN ? ELSE ? END) AS risk_elevated \nFROM (SELECT stocks.id AS stock_id, stocks.symbol AS symbol, stocks.market AS market, stock_scores.total_score AS total_score, stock_scores.rating AS rating, stock_scores.score_source AS score_source, trade_signals.signal_type AS signal_type \nFROM stock_scores JOIN stocks ON stocks.id = stock_scores.stock_id LEFT OUTER JOIN trade_signals ON trade_signals.stock_id = stocks.id AND trade_signals.signal_source = ? AND trade_signals.signal_date = stock_scores.score_date LEFT OUTER JOIN (SELECT financial_metrics.stock_id AS stock_id, count(financial_metrics.id) AS financial_count \nFROM financial_metrics GROUP BY financial_metrics.stock_id) AS financial_stats ON financial_stats.stock_id = stocks.id LEFT OUTER JOIN (SELECT technical_indicators.stock_id AS stock_id, count(technical_indicators.id) AS technical_count \nFROM technical_indicators GROUP BY technical_indicators.stock_id) AS technical_stats ON technical_stats.stock_id = stocks.id LEFT OUTER JOIN (SELECT stock_scores.stock_id AS stock_id, max(CASE WHEN (stock_scores.score_source = ?) THEN ? ELSE ? END) AS has_demo_score \nFROM stock_scores GROUP BY stock_scores.stock_id) AS demo_score_flags ON demo_score_flags.stock_id = stocks.id \nWHERE stocks.status != ? AND stock_scores.score_source = ? AND stock_scores.score_date = ?) AS filtered_stock_rows",
+    "params": [
+      "A_SHARE",
+      1,
+      0,
+      "HK",
+      1,
+      0,
+      "real_calculated",
+      "real_calculated",
+      "REDUCE",
+      "SELL",
+      1,
+      0,
+      "real_calculated",
+      "quick_seed_demo",
+      1,
+      0,
+      "DELETED",
+      "real_calculated",
+      "2026-07-10"
+    ],
+    "explain": [
+      [
+        3,
+        0,
+        0,
+        "MATERIALIZE financial_stats"
+      ],
+      [
+        10,
+        3,
+        107,
+        "SCAN financial_metrics USING COVERING INDEX ix_financial_metrics_stock_id"
+      ],
+      [
+        44,
+        0,
+        0,
+        "MATERIALIZE technical_stats"
+      ],
+      [
+        51,
+        44,
+        107,
+        "SCAN technical_indicators USING COVERING INDEX ix_technical_indicators_stock_id"
+      ],
+      [
+        85,
+        0,
+        0,
+        "MATERIALIZE demo_score_flags"
+      ],
+      [
+        92,
+        85,
+        135,
+        "SCAN stock_scores USING COVERING INDEX ix_stock_scores_stock_source_date"
+      ],
+      [
+        135,
+        0,
+        124,
+        "SEARCH stock_scores USING INDEX ix_stock_scores_score_date (score_date=?)"
+      ],
+      [
+        143,
+        0,
+        40,
+        "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      [
+        148,
+        0,
+        44,
+        "SEARCH trade_signals USING INDEX ix_trade_signals_stock_id (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        165,
+        0,
+        0,
+        "BLOOM FILTER ON financial_stats (stock_id=?)"
+      ],
+      [
+        175,
+        0,
+        47,
+        "SEARCH financial_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        186,
+        0,
+        0,
+        "BLOOM FILTER ON technical_stats (stock_id=?)"
+      ],
+      [
+        196,
+        0,
+        47,
+        "SEARCH technical_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        207,
+        0,
+        0,
+        "BLOOM FILTER ON demo_score_flags (stock_id=?)"
+      ],
+      [
+        217,
+        0,
+        47,
+        "SEARCH demo_score_flags USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ]
+    ]
+  },
+  {
+    "idx": 2,
+    "sql": "SELECT (SELECT count(stock_scores.id) AS count_1 \nFROM stock_scores \nWHERE stock_scores.score_source = ?) AS real_score_count, (SELECT count(stock_scores.id) AS count_2 \nFROM stock_scores \nWHERE stock_scores.score_source = ?) AS demo_score_count, sum(CASE WHEN (diagnostics_rows.score_source = ? AND diagnostics_rows.total_score IS NOT NULL AND diagnostics_rows.price_count >= ? AND diagnostics_rows.financial_count > ? AND diagnostics_rows.technical_count > ? AND (coalesce(diagnostics_rows.real_signal_type, ?) NOT IN (?, ?, ?)) AND diagnostics_rows.total_score >= ?) THEN ? ELSE ? END) AS formal_real_count, sum(CASE WHEN (diagnostics_rows.score_source = ? AND diagnostics_rows.total_score IS NOT NULL AND diagnostics_rows.price_count >= ? AND diagnostics_rows.financial_count > ? AND diagnostics_rows.technical_count > ? AND (diagnostics_rows.real_signal_type IN (?, ?, ?) OR diagnostics_rows.total_score < ?)) THEN ? ELSE ? END) AS real_observation_count, sum(CASE WHEN (diagnostics_rows.score_source = ? AND diagnostics_rows.total_score IS NOT NULL AND diagnostics_rows.price_count > ? AND (diagnostics_rows.price_count < ? OR diagnostics_rows.financial_count <= ? OR diagnostics_rows.technical_count <= ?)) THEN ? ELSE ? END) AS data_quality_limited_count, sum(CASE WHEN (diagnostics_rows.score_source = ? AND (diagnostics_rows.total_score IS NULL OR diagnostics_rows.price_count <= ?)) THEN ? ELSE ? END) AS data_insufficient_count, max(CASE WHEN (diagnostics_rows.score_source = ?) THEN diagnostics_rows.total_score END) AS real_highest_score \nFROM (SELECT stocks.id AS stock_id, stock_scores.score_source AS score_source, stock_scores.total_score AS total_score, coalesce(price_stats.price_count, ?) AS price_count, coalesce(financial_stats.financial_count, ?) AS financial_count, coalesce(technical_stats.technical_count, ?) AS technical_count, trade_signals.signal_type AS real_signal_type \nFROM (SELECT stock_scores.stock_id AS stock_id, max(stock_scores.score_date) AS latest_score_date \nFROM stock_scores \nWHERE stock_scores.score_source IN (?, ?) GROUP BY stock_scores.stock_id) AS latest_display_score JOIN stocks ON stocks.id = latest_display_score.stock_id JOIN stock_scores ON stock_scores.stock_id = latest_display_score.stock_id AND stock_scores.score_date = latest_display_score.latest_score_date LEFT OUTER JOIN (SELECT daily_prices.stock_id AS stock_id, count(daily_prices.id) AS price_count \nFROM daily_prices GROUP BY daily_prices.stock_id) AS price_stats ON price_stats.stock_id = stocks.id LEFT OUTER JOIN (SELECT financial_metrics.stock_id AS stock_id, count(financial_metrics.id) AS financial_count \nFROM financial_metrics GROUP BY financial_metrics.stock_id) AS financial_stats ON financial_stats.stock_id = stocks.id LEFT OUTER JOIN (SELECT technical_indicators.stock_id AS stock_id, count(technical_indicators.id) AS technical_count \nFROM technical_indicators GROUP BY technical_indicators.stock_id) AS technical_stats ON technical_stats.stock_id = stocks.id LEFT OUTER JOIN trade_signals ON trade_signals.stock_id = stocks.id AND trade_signals.signal_source = ? AND trade_signals.signal_date = stock_scores.score_date) AS diagnostics_rows",
+    "params": [
+      "real_calculated",
+      "quick_seed_demo",
+      "real_calculated",
+      30,
+      0,
+      0,
+      "",
+      "REDUCE",
+      "SELL",
+      "DATA_INSUFFICIENT",
+      55,
+      1,
+      0,
+      "real_calculated",
+      30,
+      0,
+      0,
+      "REDUCE",
+      "SELL",
+      "DATA_INSUFFICIENT",
+      55,
+      1,
+      0,
+      "real_calculated",
+      0,
+      30,
+      0,
+      0,
+      1,
+      0,
+      "real_calculated",
+      0,
+      1,
+      0,
+      "real_calculated",
+      0,
+      0,
+      0,
+      "real_calculated",
+      "quick_seed_demo",
+      "real_calculated"
+    ],
+    "explain": [
+      [
+        2,
+        0,
+        0,
+        "CO-ROUTINE latest_display_score"
+      ],
+      [
+        8,
+        2,
+        135,
+        "SCAN stock_scores USING COVERING INDEX ix_stock_scores_stock_source_date"
+      ],
+      [
+        44,
+        0,
+        0,
+        "MATERIALIZE price_stats"
+      ],
+      [
+        51,
+        44,
+        201,
+        "SCAN daily_prices USING COVERING INDEX ix_daily_prices_stock_id"
+      ],
+      [
+        85,
+        0,
+        0,
+        "MATERIALIZE financial_stats"
+      ],
+      [
+        92,
+        85,
+        107,
+        "SCAN financial_metrics USING COVERING INDEX ix_financial_metrics_stock_id"
+      ],
+      [
+        126,
+        0,
+        0,
+        "MATERIALIZE technical_stats"
+      ],
+      [
+        133,
+        126,
+        107,
+        "SCAN technical_indicators USING COVERING INDEX ix_technical_indicators_stock_id"
+      ],
+      [
+        171,
+        0,
+        82,
+        "SCAN latest_display_score"
+      ],
+      [
+        174,
+        0,
+        40,
+        "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      [
+        180,
+        0,
+        41,
+        "SEARCH stock_scores USING INDEX idx_score_stock_date (stock_id=? AND score_date=?)"
+      ],
+      [
+        196,
+        0,
+        0,
+        "BLOOM FILTER ON price_stats (stock_id=?)"
+      ],
+      [
+        206,
+        0,
+        47,
+        "SEARCH price_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        217,
+        0,
+        0,
+        "BLOOM FILTER ON financial_stats (stock_id=?)"
+      ],
+      [
+        227,
+        0,
+        47,
+        "SEARCH financial_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        238,
+        0,
+        0,
+        "BLOOM FILTER ON technical_stats (stock_id=?)"
+      ],
+      [
+        248,
+        0,
+        47,
+        "SEARCH technical_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        255,
+        0,
+        44,
+        "SEARCH trade_signals USING INDEX ix_trade_signals_stock_id (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        435,
+        0,
+        0,
+        "SCALAR SUBQUERY 1"
+      ],
+      [
+        440,
+        435,
+        135,
+        "SCAN stock_scores USING COVERING INDEX ix_stock_scores_stock_source_date"
+      ],
+      [
+        454,
+        0,
+        0,
+        "SCALAR SUBQUERY 2"
+      ],
+      [
+        459,
+        454,
+        135,
+        "SCAN stock_scores USING COVERING INDEX ix_stock_scores_stock_source_date"
+      ]
+    ]
+  },
+  {
+    "idx": 3,
+    "sql": "SELECT stocks.id AS stock_id, stocks.symbol AS stocks_symbol, stocks.name AS stocks_name, stocks.market AS stocks_market, stocks.exchange AS stocks_exchange, stocks.industry AS stocks_industry, stocks.status AS stock_status, stock_scores.total_score AS stock_scores_total_score, stock_scores.quality_score AS stock_scores_quality_score, stock_scores.valuation_score AS stock_scores_valuation_score, stock_scores.growth_score AS stock_scores_growth_score, stock_scores.trend_score AS stock_scores_trend_score, stock_scores.risk_score AS stock_scores_risk_score, stock_scores.rating AS stock_scores_rating, stock_scores.score_source AS stock_scores_score_source, stock_scores.score_date AS stock_scores_score_date, stock_scores.reason_summary AS stock_scores_reason_summary, trade_signals.signal_type AS trade_signals_signal_type, trade_signals.signal_strength AS trade_signals_signal_strength, trade_signals.signal_source AS trade_signals_signal_source, trade_signals.signal_date AS trade_signals_signal_date, trade_signals.logic_json AS trade_signals_logic_json, coalesce(financial_stats.financial_count, ?) AS financial_count, coalesce(technical_stats.technical_count, ?) AS technical_count, coalesce(demo_score_flags.has_demo_score, ?) AS has_demo_score \nFROM stock_scores JOIN stocks ON stocks.id = stock_scores.stock_id LEFT OUTER JOIN trade_signals ON trade_signals.stock_id = stocks.id AND trade_signals.signal_source = ? AND trade_signals.signal_date = stock_scores.score_date LEFT OUTER JOIN (SELECT financial_metrics.stock_id AS stock_id, count(financial_metrics.id) AS financial_count \nFROM financial_metrics GROUP BY financial_metrics.stock_id) AS financial_stats ON financial_stats.stock_id = stocks.id LEFT OUTER JOIN (SELECT technical_indicators.stock_id AS stock_id, count(technical_indicators.id) AS technical_count \nFROM technical_indicators GROUP BY technical_indicators.stock_id) AS technical_stats ON technical_stats.stock_id = stocks.id LEFT OUTER JOIN (SELECT stock_scores.stock_id AS stock_id, max(CASE WHEN (stock_scores.score_source = ?) THEN ? ELSE ? END) AS has_demo_score \nFROM stock_scores GROUP BY stock_scores.stock_id) AS demo_score_flags ON demo_score_flags.stock_id = stocks.id \nWHERE stocks.status != ? AND stock_scores.score_source = ? AND stock_scores.score_date = ? ORDER BY stock_scores.total_score DESC NULLS LAST, stock_scores.score_date DESC NULLS LAST, stocks.symbol ASC\n LIMIT ? OFFSET ?",
+    "params": [
+      0,
+      0,
+      0,
+      "real_calculated",
+      "quick_seed_demo",
+      1,
+      0,
+      "DELETED",
+      "real_calculated",
+      "2026-07-10",
+      50,
+      0
+    ],
+    "explain": [
+      [
+        3,
+        0,
+        0,
+        "MATERIALIZE financial_stats"
+      ],
+      [
+        10,
+        3,
+        107,
+        "SCAN financial_metrics USING COVERING INDEX ix_financial_metrics_stock_id"
+      ],
+      [
+        44,
+        0,
+        0,
+        "MATERIALIZE technical_stats"
+      ],
+      [
+        51,
+        44,
+        107,
+        "SCAN technical_indicators USING COVERING INDEX ix_technical_indicators_stock_id"
+      ],
+      [
+        85,
+        0,
+        0,
+        "MATERIALIZE demo_score_flags"
+      ],
+      [
+        92,
+        85,
+        135,
+        "SCAN stock_scores USING COVERING INDEX ix_stock_scores_stock_source_date"
+      ],
+      [
+        139,
+        0,
+        124,
+        "SEARCH stock_scores USING INDEX ix_stock_scores_score_date (score_date=?)"
+      ],
+      [
+        147,
+        0,
+        40,
+        "SEARCH stocks USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      [
+        152,
+        0,
+        44,
+        "SEARCH trade_signals USING INDEX ix_trade_signals_stock_id (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        169,
+        0,
+        0,
+        "BLOOM FILTER ON financial_stats (stock_id=?)"
+      ],
+      [
+        179,
+        0,
+        47,
+        "SEARCH financial_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        190,
+        0,
+        0,
+        "BLOOM FILTER ON technical_stats (stock_id=?)"
+      ],
+      [
+        200,
+        0,
+        47,
+        "SEARCH technical_stats USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        211,
+        0,
+        0,
+        "BLOOM FILTER ON demo_score_flags (stock_id=?)"
+      ],
+      [
+        221,
+        0,
+        47,
+        "SEARCH demo_score_flags USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ],
+      [
+        290,
+        0,
+        0,
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    ]
+  },
+  {
+    "idx": 4,
+    "sql": "SELECT daily_prices.stock_id AS stock_id, daily_prices.close AS latest_close, daily_prices.pe AS pe, daily_prices.pb AS pb, daily_prices.trade_date AS trade_date, daily_prices.turnover_rate AS turnover_rate, coalesce(page_price_count.price_count, ?) AS price_count \nFROM (SELECT daily_prices.stock_id AS stock_id, max(daily_prices.id) AS latest_price_id \nFROM daily_prices JOIN (SELECT daily_prices.stock_id AS stock_id, max(daily_prices.trade_date) AS latest_trade_date \nFROM daily_prices \nWHERE daily_prices.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY daily_prices.stock_id) AS page_latest_trade_date ON daily_prices.stock_id = page_latest_trade_date.stock_id AND daily_prices.trade_date = page_latest_trade_date.latest_trade_date GROUP BY daily_prices.stock_id) AS page_latest_price JOIN daily_prices ON daily_prices.id = page_latest_price.latest_price_id LEFT OUTER JOIN (SELECT daily_prices.stock_id AS stock_id, count(daily_prices.id) AS price_count \nFROM daily_prices \nWHERE daily_prices.stock_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) GROUP BY daily_prices.stock_id) AS page_price_count ON page_price_count.stock_id = daily_prices.stock_id",
+    "params": [
+      0,
+      3643,
+      3819,
+      3842,
+      3026,
+      3593,
+      3848,
+      3912,
+      3718,
+      3427,
+      3642,
+      3831,
+      4123,
+      4428,
+      2907,
+      3094,
+      3154,
+      3228,
+      4295,
+      2904,
+      3702,
+      3843,
+      439,
+      986,
+      1243,
+      1326,
+      1421,
+      2481,
+      4059,
+      493,
+      930,
+      1030,
+      1120,
+      1226,
+      1325,
+      1434,
+      1445,
+      1494,
+      1500,
+      1573,
+      1628,
+      1700,
+      1842,
+      1878,
+      1994,
+      2903,
+      2926,
+      3177,
+      3595,
+      3751,
+      3860,
+      3643,
+      3819,
+      3842,
+      3026,
+      3593,
+      3848,
+      3912,
+      3718,
+      3427,
+      3642,
+      3831,
+      4123,
+      4428,
+      2907,
+      3094,
+      3154,
+      3228,
+      4295,
+      2904,
+      3702,
+      3843,
+      439,
+      986,
+      1243,
+      1326,
+      1421,
+      2481,
+      4059,
+      493,
+      930,
+      1030,
+      1120,
+      1226,
+      1325,
+      1434,
+      1445,
+      1494,
+      1500,
+      1573,
+      1628,
+      1700,
+      1842,
+      1878,
+      1994,
+      2903,
+      2926,
+      3177,
+      3595,
+      3751,
+      3860
+    ],
+    "explain": [
+      [
+        2,
+        0,
+        0,
+        "CO-ROUTINE page_latest_price"
+      ],
+      [
+        4,
+        2,
+        0,
+        "CO-ROUTINE page_latest_trade_date"
+      ],
+      [
+        10,
+        4,
+        139,
+        "SEARCH daily_prices USING COVERING INDEX idx_stock_date (stock_id=?)"
+      ],
+      [
+        207,
+        2,
+        82,
+        "SCAN page_latest_trade_date"
+      ],
+      [
+        210,
+        2,
+        44,
+        "SEARCH daily_prices USING COVERING INDEX idx_stock_date (stock_id=? AND trade_date=?)"
+      ],
+      [
+        218,
+        2,
+        0,
+        "USE TEMP B-TREE FOR GROUP BY"
+      ],
+      [
+        258,
+        0,
+        0,
+        "MATERIALIZE page_price_count"
+      ],
+      [
+        265,
+        258,
+        137,
+        "SEARCH daily_prices USING COVERING INDEX ix_daily_prices_stock_id (stock_id=?)"
+      ],
+      [
+        459,
+        0,
+        82,
+        "SCAN page_latest_price"
+      ],
+      [
+        462,
+        0,
+        45,
+        "SEARCH daily_prices USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      [
+        469,
+        0,
+        0,
+        "BLOOM FILTER ON page_price_count (stock_id=?)"
+      ],
+      [
+        479,
+        0,
+        47,
+        "SEARCH page_price_count USING AUTOMATIC COVERING INDEX (stock_id=?) LEFT-JOIN"
+      ]
+    ]
+  }
+]

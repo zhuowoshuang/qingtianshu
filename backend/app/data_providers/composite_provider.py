@@ -6,6 +6,7 @@
 from datetime import date
 import logging
 import pandas as pd
+from typing import Any, Dict
 
 from app.data_providers.base import DataProviderBase
 from app.data_providers.eastmoney_provider import EastMoneyProvider
@@ -101,8 +102,11 @@ class CompositeProvider(DataProviderBase):
         return []
 
     def fetch_valuation(self, symbol: str) -> dict:
-        """估值: 雪球 -> Yahoo -> 东方财富"""
-        result: dict = {}
+        """估值: 需求球 -> Yahoo -> 东方财富，多源裁决取中位数
+
+        当多源对同一字段都返回非 None 但取值不同时，取中位数裁决（避免单源偶发异常值）；
+        仅一源有值则直用；并记 _source_by_field 标记每字段最终取自哪个源，便于诊断。
+        """
         candidates = []
         if self.xueqiu:
             candidates.append(("xueqiu", self.xueqiu))
@@ -111,9 +115,10 @@ class CompositeProvider(DataProviderBase):
         candidates.append(("eastmoney", self.eastmoney))
 
         valuation_keys = ("pe", "pb", "market_cap", "dividend_yield", "float_market_cap")
+        # collected[k] = {"values": [(源名, 值), ...], "chosen": 最终值, "source": 源名}
+        collected: Dict[str, Dict[str, Any]] = {k: {"values": []} for k in valuation_keys}
+
         for name, provider in candidates:
-            if all(result.get(k) is not None for k in valuation_keys):
-                break
             try:
                 val = provider.fetch_valuation(symbol) or {}
             except Exception as e:
@@ -122,8 +127,32 @@ class CompositeProvider(DataProviderBase):
             if not val:
                 continue
             for k in valuation_keys:
-                if result.get(k) is None and val.get(k) is not None:
-                    result[k] = val[k]
+                v = val.get(k)
+                if v is not None:
+                    collected[k]["values"].append((name, v))
+
+        # 裁决：多源有值取中位数（按源顺序稳定），单源直用；记 _source_by_field
+        source_by_field: Dict[str, str] = {}
+        for k in valuation_keys:
+            vals = collected[k]["values"]
+            if not vals:
+                continue
+            if len(vals) == 1:
+                chosen_v, chosen_s = vals[0][1], vals[0][0]
+            else:
+                # 中位数裁决：偶数取中间两个的均值（按源顺序稳定，避免单源偶发异常值主导）
+                sorted_vals = sorted(v for _, v in vals)
+                mid = len(sorted_vals) // 2
+                if len(sorted_vals) % 2 == 1:
+                    chosen_v = sorted_vals[mid]
+                else:
+                    chosen_v = round((sorted_vals[mid - 1] + sorted_vals[mid]) / 2, 4)
+                chosen_s = "median"
+            result[k] = chosen_v
+            source_by_field[k] = chosen_s
+
+        if source_by_field:
+            result["_source_by_field"] = source_by_field
         return result
 
     def fetch_reports(self, symbol: str = None, page: int = 1, page_size: int = 20) -> dict:

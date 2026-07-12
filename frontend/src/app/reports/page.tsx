@@ -57,6 +57,7 @@ export default function ReportsPage() {
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [errorScope, setErrorScope] = useState<"list" | "generate" | "">("");
   const [step, setStep] = useState<Step>(1);
   const [keyword, setKeyword] = useState("");
   const [stockResults, setStockResults] = useState<StockSearchResult[]>([]);
@@ -70,17 +71,19 @@ export default function ReportsPage() {
   const load = async () => {
     setLoading(true);
     setError("");
+    setErrorScope("");
     try {
       const [runtimeInfo, reportData, researchData] = await Promise.all([
         getRuntimeInfo().catch(() => null),
-        getReports({ page_size: 80 }),
-        getResearchReports({ page_size: 20 }),
+        getReports({ page_size: 200 }),
+        getResearchReports({ page_size: 50 }),
       ]);
       setRuntime(runtimeInfo);
       setReports(reportData.items || []);
       setResearchReports(researchData.reports || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "报告列表加载失败，请稍后重试。");
+      setErrorScope("list");
     } finally {
       setLoading(false);
     }
@@ -129,6 +132,7 @@ export default function ReportsPage() {
     }
     setGenerating(true);
     setError("");
+    setErrorScope("");
     try {
       const result = await generateReport({ report_type: "STOCK", stock_symbol: selectedStock.symbol, style });
       const id = result.report_id || result.id;
@@ -140,6 +144,7 @@ export default function ReportsPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "报告生成失败，请稍后重试。";
       setError(`报告生成失败：${message}`);
+      setErrorScope("generate");
       showToast("error", `报告生成失败：${message}`);
     } finally {
       setGenerating(false);
@@ -211,7 +216,13 @@ export default function ReportsPage() {
         {error && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             <span>{error}</span>
-            <button onClick={() => void load()} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs">重试</button>
+            {errorScope === "list" ? (
+              <button onClick={() => void load()} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs">重试加载列表</button>
+            ) : errorScope === "generate" ? (
+              <button onClick={handleGenerate} disabled={!selectedStock || generating} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs disabled:opacity-60">重试生成</button>
+            ) : (
+              <button onClick={() => void load()} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs">重试</button>
+            )}
           </div>
         )}
 
@@ -322,13 +333,14 @@ export default function ReportsPage() {
             <h2 className="text-base font-semibold text-slate-950">券商研报资料索引</h2>
             <p className="mt-1 text-xs text-slate-500">第三方资料索引，不代表平台自有研究结论。</p>
             <div className="mt-4 grid gap-3">
-              {researchReports.map((report) => (
+              {loading ? <SkeletonCard /> : researchReports.length === 0 ? (
+                <EmptyState message="暂无券商研报索引" description="券商研报由第三方资料源定期同步，稍后刷新查看。" />
+              ) : researchReports.map((report) => (
                 <a key={`${report.info_code}-${report.publish_date}`} href={report.url} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
                   <div className="text-sm font-semibold text-slate-900">{sanitizeDisplayText(report.title, "外部研报标题暂不可用")}</div>
                   <div className="mt-1 text-xs text-slate-500">{report.stock_code} {report.stock_name} · {report.org_name || "机构待标注"} · {report.publish_date || "日期待核验"}</div>
                 </a>
               ))}
-              {!researchReports.length && <EmptyState message="暂无券商研报索引" />}
             </div>
           </section>
         )}

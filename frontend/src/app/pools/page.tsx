@@ -130,6 +130,13 @@ export default function PoolsPage() {
   const [error, setError] = useState<string | null>(null);
   const [expandedScheme, setExpandedScheme] = useState<string | null>(null);
   const [filterText, setFilterText] = useState("");
+  const [debouncedFilter, setDebouncedFilter] = useState("");
+
+  // 防抖：逐字输入时延迟 250ms 才触发 useMemo 重算，避免大列表卡顿
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedFilter(filterText.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [filterText]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -153,8 +160,8 @@ export default function PoolsPage() {
 
   const filteredItems = useMemo(() => {
     if (!data?.allItems) return [];
-    if (!filterText.trim()) return data.allItems;
-    const query = filterText.toLowerCase();
+    if (!debouncedFilter) return data.allItems;
+    const query = debouncedFilter.toLowerCase();
     return data.allItems.filter(
       (item) =>
         item.symbol.toLowerCase().includes(query) ||
@@ -162,7 +169,7 @@ export default function PoolsPage() {
         (item.industry || "").toLowerCase().includes(query) ||
         (item.schemeName || "").toLowerCase().includes(query),
     );
-  }, [data?.allItems, filterText]);
+  }, [data?.allItems, debouncedFilter]);
 
   return (
     <PageShell
@@ -245,7 +252,7 @@ export default function PoolsPage() {
 
             {filteredItems.length === 0 ? (
               <div className="card">
-                <EmptyState message={filterText ? "没有匹配的股票" : "暂无可展示样本"} description={filterText ? "请尝试其他关键词。" : "当前暂无进入策略观察池的真实样本。"} />
+                <EmptyState message={debouncedFilter ? "没有匹配的股票" : "暂无可展示样本"} description={debouncedFilter ? "请尝试其他关键词。" : "当前暂无进入策略观察池的真实样本。"} />
               </div>
             ) : (
               <div className="card !p-0 overflow-hidden">
@@ -283,10 +290,7 @@ export default function PoolsPage() {
                           <td className="text-[var(--text-secondary)]">{item.sourceStatus.updatedAt || "待接入"}</td>
                           <td>
                             <button
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                router.push(item.detailUrl);
-                              }}
+                              onClick={() => router.push(item.detailUrl)}
                               className="btn-ghost !px-3 !py-1.5 text-xs"
                             >
                               查看详情

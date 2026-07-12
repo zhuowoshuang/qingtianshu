@@ -978,6 +978,77 @@ export default function BacktestPage() {
               </div>
             </div>
           ) : null}
+
+          {/* 净值曲线：策略 vs 基准（基础模式下 benchmark=equity，曲线重合） */}
+          {result.equity_curve && result.equity_curve.length > 0 ? (
+            <div className="mt-4 rounded-xl border border-[var(--border-light)] bg-white p-3">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">净值曲线</p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {result.mode === "basic" ? "基础模式无基准对照，策略与基准曲线重合。" : "策略净值 vs 市场等权基准。"}
+              </p>
+              <EquitySparkline curve={result.equity_curve} mode={result.mode} />
+            </div>
+          ) : null}
+
+          {/* 月度回报：策略 / 基准 / 超额（基础模式下基准与超额为 null） */}
+          {result.monthly_returns && result.monthly_returns.length > 0 ? (
+            <div className="mt-4 rounded-xl border border-[var(--border-light)] bg-white p-3">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">月度回报</p>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[var(--text-muted)]">
+                      <th className="pb-1 pr-3 font-medium">月份</th>
+                      <th className="pb-1 pr-3 font-medium">策略 (%)</th>
+                      <th className="pb-1 pr-3 font-medium">基准 (%)</th>
+                      <th className="pb-1 font-medium">超额 (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.monthly_returns.map((m) => (
+                      <tr key={m.month} className="border-t border-[var(--border-light)]">
+                        <td className="py-1 pr-3 text-[var(--text-secondary)]">{m.month}</td>
+                        <td className="py-1 pr-3 text-[var(--text-primary)]">{formatPercent((m.strategy_return || 0) / 100)}</td>
+                        <td className="py-1 pr-3 text-[var(--text-muted)]">{m.benchmark_return == null ? "—" : formatPercent(m.benchmark_return / 100)}</td>
+                        <td className="py-1 text-[var(--text-muted)]">{m.excess_return == null ? "—" : formatPercent(m.excess_return / 100)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {/* 交易明细 */}
+          {result.trade_log && result.trade_log.length > 0 ? (
+            <div className="mt-4 rounded-xl border border-[var(--border-light)] bg-white p-3">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">交易明细</p>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[var(--text-muted)]">
+                      <th className="pb-1 pr-3 font-medium">日期</th>
+                      <th className="pb-1 pr-3 font-medium">操作</th>
+                      <th className="pb-1 pr-3 font-medium">代码</th>
+                      <th className="pb-1 pr-3 font-medium">价格</th>
+                      <th className="pb-1 font-medium">数量</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.trade_log.map((t, i) => (
+                      <tr key={i} className="border-t border-[var(--border-light)]">
+                        <td className="py-1 pr-3 text-[var(--text-secondary)]">{formatDate(t.date)}</td>
+                        <td className="py-1 pr-3 text-[var(--text-primary)]">{sanitizeDisplayText(t.action, "—")}</td>
+                        <td className="py-1 pr-3 text-[var(--text-secondary)]">{sanitizeDisplayText(t.symbol, "—")}</td>
+                        <td className="py-1 pr-3 text-[var(--text-primary)]">{t.price != null ? formatNumber(t.price) : "—"}</td>
+                        <td className="py-1 text-[var(--text-secondary)]">{t.shares != null ? formatNumber(t.shares) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
     </PageShell>
@@ -1059,5 +1130,58 @@ function ReadinessRow({ label, value }: { label: string; value: string }) {
       <span className="shrink-0 text-[var(--text-muted)]">{label}</span>
       <span className="min-w-0 break-words text-[var(--text-primary)]">{value}</span>
     </div>
+  );
+}
+
+// 净值曲线 SVG sparkline：策略蓝线 + 基准灰线（基础模式重合）
+function EquitySparkline({
+  curve,
+  mode,
+}: {
+  curve: Array<{ date: string; equity: number; benchmark: number }>;
+  mode?: string;
+}) {
+  if (curve.length < 2) {
+    return <p className="mt-2 text-xs text-[var(--text-muted)]">数据点不足，无法绘制曲线。</p>;
+  }
+  const width = 600;
+  const height = 160;
+  const padding = 8;
+  const vals = curve.flatMap((p) => [p.equity, p.benchmark]);
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const range = max - min || 1;
+  const xStep = (width - padding * 2) / (curve.length - 1);
+  const toY = (v: number) => padding + (height - padding * 2) * (1 - (v - min) / range);
+  const toX = (i: number) => padding + i * xStep;
+  const strategyPath = curve.map((p, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(p.equity)}`).join(" ");
+  const benchmarkPath = curve.map((p, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(p.benchmark)}`).join(" ");
+  const basic = mode === "basic";
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="mt-2 w-full"
+      role="img"
+      aria-label="净值曲线"
+    >
+      {/* 基准线：基础模式下与策略重合，用浅灰虚线提示 */}
+      <path d={benchmarkPath} fill="none" stroke="#9ca3af" strokeWidth={1.5} strokeDasharray={basic ? "4 2" : "none"} />
+      {/* 策略线 */}
+      <path d={strategyPath} fill="none" stroke="#2563eb" strokeWidth={2} />
+      {/* 起点/终点标记 */}
+      <circle cx={toX(0)} cy={toY(curve[0].equity)} r={3} fill="#2563eb" />
+      <circle cx={toX(curve.length - 1)} cy={toY(curve[curve.length - 1].equity)} r={3} fill="#2563eb" />
+      {/* 图例 */}
+      <g transform={`translate(${padding}, ${height - padding + 4})`}>
+        <line x1={0} y1={0} x2={16} y2={0} stroke="#2563eb" strokeWidth={2} />
+        <text x={20} y={3} fontSize={10} fill="#374151">策略</text>
+        {!basic ? (
+          <>
+            <line x1={60} y1={0} x2={76} y2={0} stroke="#9ca3af" strokeWidth={1.5} />
+            <text x={80} y={3} fontSize={10} fill="#6b7280">基准</text>
+          </>
+        ) : null}
+      </g>
+    </svg>
   );
 }

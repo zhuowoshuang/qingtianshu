@@ -370,8 +370,44 @@ export default function StocksPage() {
         </div>
       </div>
 
-      {loading ? (
+      {loading && scoreItems.length === 0 ? (
         <SkeletonTable />
+      ) : loading ? (
+        // 翻页/切筛选时保留旧表，半透明遮罩避免全屏闪烁
+        <div className="relative">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 text-xs text-slate-500">
+            加载中...
+          </div>
+          <div className="pointer-events-none opacity-60">
+            {/* 移动端卡片 */}
+            <div className="space-y-3 md:hidden">
+              {scoreItems.map((item) => (
+                <div key={`m-${item.symbol}`} className="card space-y-3">
+                  <div className="h-20" />
+                </div>
+              ))}
+            </div>
+            {/* 桌面端表格 */}
+            <div className="card hidden overflow-x-auto md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    {["关注", "股票", "最新价", "涨跌幅", "观察分", "观察结论", "行业", "评分日期", "操作"].map((header) => (
+                      <th key={header} className="px-3 py-3 text-left text-xs font-semibold text-slate-500">{header}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {scoreItems.map((item) => (
+                    <tr key={`d-${item.symbol}`} className="border-b border-slate-100">
+                      <td className="px-3 py-3" colSpan={9}><div className="h-8" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       ) : error ? (
         <div className="card py-12 text-center">
           <EmptyState message="个股评分库暂不可用" description={error} />
@@ -382,8 +418,8 @@ export default function StocksPage() {
       ) : scoreItems.length === 0 ? (
         <div className="card py-12">
           <EmptyState
-            message={keyword ? "没有找到匹配评分记录" : "暂无可展示评分"}
-            description={keyword ? `关键词：${keyword}` : "请稍后重试或调整筛选条件。"}
+            message={onlyWatched ? "关注列表为空" : keyword ? "没有找到匹配评分记录" : "暂无可展示评分"}
+            description={onlyWatched ? "你还未关注任何股票，或关注的股票暂无评分。关闭「仅看关注」可查看全部评分库。" : keyword ? `关键词：${keyword}` : "请稍后重试或调整筛选条件。"}
           />
         </div>
       ) : (

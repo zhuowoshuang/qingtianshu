@@ -38,6 +38,8 @@ class SafeTushareResult:
     blocked_by_circuit: bool = False
     duration_ms: int = 0
     circuit_key: str = ""
+    token_expired: bool = False
+    quota_exhausted: bool = False
 
 
 def _read_env_file_values() -> dict[str, str]:
@@ -211,5 +213,18 @@ def safe_call_tushare_api(
         return SafeTushareResult(ok=True, data=data, duration_ms=duration_ms, circuit_key=key)
     except Exception as exc:
         duration_ms = int((time.time() - started_at) * 1000)
-        proxy_circuit_breaker.record_failure(str(exc), key=key, duration_ms=duration_ms)
-        return SafeTushareResult(ok=False, error=str(exc)[:200], duration_ms=duration_ms, circuit_key=key)
+        err_text = str(exc)[:200]
+        # token 失效/配额耗尽特化标记，调用方可据 token_expired/ quota_exhausted 降级而非重试
+        token_expired = any(s in err_text for s in ("token", "auth", "401", "403", "expired", "无效", "鉴权"))
+        quota_exhausted = any(s in err_text for s in ("429", "limit", "quota", "额度", "限流", "配额"))
+        if token_expired:
+            refresh_config()  # 强制重读 token，下次调用重新鉴权
+        logger.warning(
+            "tushare call %s failed: %s | token_expired=%s quota_exhausted=%s",
+            api_name, err_text, token_expired, quota_exhausted,
+        )
+        proxy_circuit_breaker.record_failure(err_text, key=key, duration_ms=duration_ms)
+        return SafeTushareResult(
+            ok=False, error=err_text, duration_ms=duration_ms, circuit_key=key,
+            token_expired=token_expired, quota_exhausted=quota_exhausted,
+        )

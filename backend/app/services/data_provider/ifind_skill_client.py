@@ -233,6 +233,14 @@ def _call_mcp(server_type: str, tool_name: str, params: dict, timeout: int = _TI
             _get_servers()[server_type], json=call_payload,
             headers=headers, verify=False, timeout=timeout,
         )
+        # token 失效特化：401/403 强制重读 token，下次调用重新鉴权；429 标记限流
+        if resp.status_code in (401, 403):
+            logger.warning(f"iFinD token 失效 (HTTP {resp.status_code})，触发 refresh_config 强制重读")
+            refresh_config()
+            return None
+        if resp.status_code == 429:
+            logger.warning(f"iFinD 配额耗尽 (HTTP 429)，稍后重试")
+            return None
         resp.raise_for_status()
         data = resp.json()
         if isinstance(data, dict) and "error" in data:

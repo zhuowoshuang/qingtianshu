@@ -76,18 +76,34 @@ def get_session_cn() -> requests.Session:
 
 
 def get_json(url: str, headers: Optional[dict] = None, timeout: int = 15) -> dict:
-    """GET 请求并返回 JSON（国内站自动绕过代理）"""
+    """GET 请求并返回 JSON（国内站自动绕过代理；海外站代理失败退直连兜底）"""
     merged = {**_DEFAULT_HEADERS, **(headers or {})}
     session = get_session_cn() if _is_cn_url(url) else get_session()
-    resp = session.get(url, headers=merged, timeout=timeout)
-    resp.raise_for_status()
-    return resp.json()
+    try:
+        resp = session.get(url, headers=merged, timeout=timeout)
+        resp.raise_for_status()
+        return resp.json()
+    except Exception as proxy_exc:
+        if _is_cn_url(url):
+            raise  # 国内站本就直连，失败无兜底必要
+        logger.debug(f"代理失败 {url}: {proxy_exc};试探直连兜底")
+        direct_resp = get_session_cn().get(url, headers=merged, timeout=timeout)
+        direct_resp.raise_for_status()
+        return direct_resp.json()
 
 
 def get_text(url: str, headers: Optional[dict] = None, timeout: int = 15) -> str:
-    """GET 请求并返回文本（国内站自动绕过代理）"""
+    """GET 请求并返回文本（国内站自动绕过代理；海外站代理失败退直连兜底）"""
     merged = {**_DEFAULT_HEADERS, **(headers or {})}
     session = get_session_cn() if _is_cn_url(url) else get_session()
-    resp = session.get(url, headers=merged, timeout=timeout)
-    resp.raise_for_status()
-    return resp.text
+    try:
+        resp = session.get(url, headers=merged, timeout=timeout)
+        resp.raise_for_status()
+        return resp.text
+    except Exception as proxy_exc:
+        if _is_cn_url(url):
+            raise
+        logger.debug(f"代理失败 {url}: {proxy_exc};试探直连兜底")
+        direct_resp = get_session_cn().get(url, headers=merged, timeout=timeout)
+        direct_resp.raise_for_status()
+        return direct_resp.text

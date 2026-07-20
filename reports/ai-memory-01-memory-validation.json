@@ -1,0 +1,11 @@
+{
+  "status": "verified",
+  "levels": ["quick", "deep"],
+  "state_machine": ["draft", "confirmed", "deleted"],
+  "original_text_preserved": true,
+  "ai_summary_separate": true,
+  "confirmation_required": true,
+  "edit_and_delete_endpoints": true,
+  "browser_flow": {"draft_created": true, "draft_visible": true, "confirmed_memory_used_in_report": true, "temporary_data_deleted": true},
+  "legacy_import": {"created": 6, "skipped_without_text": 2, "status": "draft", "user_confirmed": false}
+}

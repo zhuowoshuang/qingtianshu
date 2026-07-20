@@ -4,17 +4,74 @@ import os
 os.environ.setdefault("DEV_ADMIN_PASSWORD", "Admin123456")
 os.environ.setdefault("DEV_ANALYST_PASSWORD", "Analyst123")
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.api.reports import _build_data_status_report_v2
-from app.db.session import SessionLocal
+from app.api.auth import hash_password
+from app.db.base import Base
+from app.db.session import get_db
 from app.main import app
+from app.models.daily_price import DailyPrice
 from app.models.stock import Stock
+from app.models.user import User
+
+
+engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+TestingSessionLocal = sessionmaker(bind=engine)
+Base.metadata.create_all(engine)
+
+
+def _seed_isolated_data():
+    db = TestingSessionLocal()
+    try:
+        db.add(User(username="analyst", user_id="analyst", display_name="分析师", password_hash=hash_password("Analyst123"), role="analyst", status="active"))
+        no_data_1 = Stock(symbol="300547", name="无数据样本一", market="A_SHARE", exchange="SZ", status="ACTIVE")
+        no_data_2 = Stock(symbol="300548", name="无数据样本二", market="A_SHARE", exchange="SZ", status="ACTIVE")
+        hik = Stock(symbol="002415", name="海康威视", market="A_SHARE", exchange="SZ", status="ACTIVE")
+        moutai = Stock(symbol="600519", name="贵州茅台", market="A_SHARE", exchange="SH", status="ACTIVE")
+        db.add_all([no_data_1, no_data_2, hik, moutai])
+        db.flush()
+        start = date(2026, 1, 1)
+        for stock in (hik, moutai):
+            for index in range(70):
+                close = 100 + index
+                db.add(DailyPrice(stock_id=stock.id, trade_date=start + timedelta(days=index), open=close - 1, high=close + 1, low=close - 2, close=close, volume=100000))
+        db.commit()
+    finally:
+        db.close()
+
+
+_seed_isolated_data()
+
+
+def _override_get_db():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_database_override():
+    previous = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        yield
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous
 
 
 def _login_analyst() -> str:
@@ -44,7 +101,7 @@ def test_stock_no_data_returns_no_data_instead_of_timeout():
 
 
 def test_data_status_report_contains_missing_fields_and_alternative_samples():
-    db = SessionLocal()
+    db = TestingSessionLocal()
     try:
         stock = db.query(Stock).filter(Stock.symbol == "300547").first()
         assert stock is not None

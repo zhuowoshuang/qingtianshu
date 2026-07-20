@@ -12,6 +12,7 @@ import ValuationAndActivityPanel from "@/components/dashboard/ValuationAndActivi
 import PageShell from "@/components/layout/PageShell";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { getDashboardFourBoards } from "@/lib/api";
+import { useResourceAutoRefresh } from "@/lib/useResourceAutoRefresh";
 import type { DashboardFourBoardsResponse } from "@/types";
 
 function LoadingState() {
@@ -63,6 +64,8 @@ export default function DashboardPage() {
     hasLoadedRef.current = true;
     loadData(false);
   }, []);
+
+  useResourceAutoRefresh(() => loadData(false), { resources: ["market-data", "dashboard"] });
 
   // 任务 A：移动端标题避让。Sidebar 移动端菜单按钮 fixed left-4 top-4 p-2（宽约 36px，right 约 52px），
   // Dashboard 标题起始位置在 PageShell px-4（16px）内会被按钮挤压。

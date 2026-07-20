@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-07-19T10:10:00+08:00",
+  "status": "partially_completed",
+  "runtime": {
+    "frontend_url": "http://127.0.0.1:4101",
+    "frontend_pid": 25768,
+    "frontend_mode": "production_standalone",
+    "backend_url": "http://127.0.0.1:8001",
+    "backend_pid": 35280,
+    "backend_mode": "development_real_database",
+    "health_http": 200,
+    "health_status": "degraded",
+    "ready_http": 503,
+    "image_optimizer": { "http": 200, "content_type": "image/png", "bytes": 24771 }
+  },
+  "auth_redirect": {
+    "requested_url": "http://127.0.0.1:4101/assistant?symbol=600519",
+    "final_url": "http://127.0.0.1:4101/login?redirect=%2Fassistant%3Fsymbol%3D600519",
+    "fresh_tab_console_errors": 0,
+    "passed": true
+  },
+  "data_freshness": {
+    "market": "A_SHARE",
+    "state": "stale",
+    "target_session": "2026-07-17",
+    "latest_successful_session": "2026-07-15",
+    "lag_sessions": 2,
+    "serving_stale_snapshot": true,
+    "provider_rows_2026_07_16": 0,
+    "provider_rows_2026_07_17": 0,
+    "synthetic_rows_written": 0
+  },
+  "readiness_blockers": [
+    "redis_unavailable",
+    "async_backtest_disabled",
+    "durable_worker_missing",
+    "data_pipeline_scheduler_missing",
+    "market_data_not_ready"
+  ],
+  "tests": {
+    "backend": { "passed": 463, "skipped": 2, "warnings": 1, "exit_code": 0 },
+    "frontend": { "test_files": 16, "passed": 47, "exit_code": 0 },
+    "typecheck": { "exit_code": 0 },
+    "lint": { "errors": 0, "warnings": 2, "exit_code": 0 },
+    "build": { "next_version": "14.2.35", "routes": 20, "exit_code": 0 },
+    "production_dependency_audit": { "critical": 0, "high": 1, "moderate": 1, "exit_code": 1 }
+  },
+  "migration_rehearsal": {
+    "target_dialect": "sqlite",
+    "rows_verified": 1888960,
+    "all_table_counts_matched": true,
+    "sensitive_api_config_rows_copied": 0,
+    "imported_users_activated": false,
+    "evidence": "backend/tmp/postgres-rehearsal-20260719091336/migration-evidence.json"
+  }
+}

@@ -4,6 +4,8 @@
 从20年华尔街投资专家视角，生成专属风格化投资策略报告（8000+字专业版）。
 支持 steady（稳健型）、aggressive（进取型）、conservative（保守型）三种风格。
 """
+from __future__ import annotations
+
 from datetime import date, datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import func

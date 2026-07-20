@@ -1,0 +1,3 @@
+module.exports=[2747,a=>{"use strict";var b=a.i(7997);a.s(["default",0,function(){return(0,b.jsx)("main",{className:"flex min-h-screen items-center justify-center bg-[#f4f8fb] p-6 text-slate-900",children:(0,b.jsx)("div",{className:"rounded-lg border border-slate-200 bg-white px-5 py-4 text-sm font-medium shadow-sm",children:"正在加载，请稍候..."})})}])},25210,a=>{a.n(a.i(2747))}];
+
+//# sourceMappingURL=src_app_loading_tsx_01g_-m0._.js.map

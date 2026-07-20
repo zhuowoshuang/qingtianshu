@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.models import stock, daily_price, financial_metric, technical_indicator
 from app.models import stock_score, trade_signal, report, portfolio, user, setting
 from app.models import research_report, api_config
+from app.models import candidate
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)

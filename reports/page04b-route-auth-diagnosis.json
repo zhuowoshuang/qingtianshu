@@ -1,0 +1,12 @@
+{
+  "source_url": "http://127.0.0.1:4101/backtest",
+  "clicked_href": "/reports",
+  "resulting_url": "http://127.0.0.1:4101/reports",
+  "http_status": 200,
+  "redirected": false,
+  "current_user": "page01_user_a",
+  "token_status": "valid",
+  "console_errors": 0,
+  "root_cause": "应用内自动化标签的跨路由控制限制；独立 Playwright Chromium 已证明产品路由正常。",
+  "fix_result": "无需修改导航或鉴权；已用最新生产进程完成独立浏览器验证。"
+}

@@ -19,6 +19,7 @@ def _score(total, quality=10, valuation=8, growth=8, trend=8, risk=5):
             "growth_score": growth,
             "trend_score": trend,
             "risk_score": risk,
+            "calculation_mode": "full_fundamental",
         },
     )()
 

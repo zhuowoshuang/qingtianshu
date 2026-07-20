@@ -56,9 +56,9 @@ def test_market_filter(client: TestClient, viewer_token: str):
 
 
 def test_rating_filter(client: TestClient, viewer_token: str):
-    body = _fetch(client, viewer_token, rating="BUY", page=1, page_size=10)
+    body = _fetch(client, viewer_token, rating="priority_research", page=1, page_size=10)
     for item in body["items"]:
-        assert item["rating"] == "BUY"
+        assert item["research_status"] == "priority_research"
 
 
 def test_keyword_supports_code_and_name(client: TestClient, viewer_token: str):

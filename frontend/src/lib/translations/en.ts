@@ -1,7 +1,7 @@
 const en: Record<string, string> = {
   // App
   "app.name": "QingSu",
-  "app.subtitle": "A/HK Stock Analysis",
+  "app.subtitle": "A-Share Decision Companion",
   "app.description": "A-Share & HK Stock Intelligent Analysis System",
   "app.disclaimer": "This system is for research and analysis purposes only and does not constitute investment advice.",
   "app.disclaimer.broker": "Broker research data from EastMoney.",
@@ -45,7 +45,7 @@ const en: Record<string, string> = {
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.search": "Search",
-  "common.searchPlaceholder": "Search stocks (A-share + HK)...",
+  "common.searchPlaceholder": "Search A-share stocks, sectors, or codes...",
   "common.detail": "Detail",
   "common.viewReport": "View Report",
   "common.all": "All",

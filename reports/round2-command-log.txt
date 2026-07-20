@@ -1,0 +1,16 @@
+2026-07-14 round2 credibility validation
+git status --short / git branch --show-current / git rev-parse HEAD: captured; worktree already dirty, branch main, HEAD 1c832e85beaaa75525190122561eefb9d05e19e0
+python scripts/audit/round2_classification_audit.py: PASS; 5280 score records; 21 full records; 1002 partial records; 4257 price-driven; 0 mismatches
+alembic upgrade head on isolated copied SQLite: PASS; revision 4d5e6f708192
+python -m compileall app: PASS
+python -m pytest -q: PASS; 346 passed, 2 skipped, 15 warnings
+npm run lint: PASS with 5 existing warnings
+npm run typecheck: PASS after next build generated .next types
+npm test -- --run: PASS; 2 files, 8 tests
+npm run build: PASS with existing hook/img warnings
+real browser login/register: PASS; ordinary user round2audit
+browser pages: dashboard, stocks, signals, pools, reports, backtest, three stock details, admin visited
+API consistency sample: PASS; stocks/signals/dashboard/pools/reports/backtest/details returned expected statuses
+browser screenshots: reports/round2-e2e/dashboard.png and stocks.png
+browser console: reports/round2-e2e/console-final.json
+390px mobile overflow: NOT VERIFIED by browser tool

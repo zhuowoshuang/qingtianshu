@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth";
 import {
-  getAdminStats, getAdminUsers, updateAdminUser, disableAdminUser,
+  getAdminStats, getAdminUsers, createAdminUser, updateAdminUser, disableAdminUser,
   getAdminTables, getAdminTableData,
   getApiConfigs, saveApiConfig, deleteApiConfig, testApiConfig,
   getUserQuotas, updateUserQuota,
@@ -49,10 +49,10 @@ export default function AdminPage() {
     if (tab) setActiveTab(tab);
   }, []);
 
-  const showMsg = (type: "ok" | "err", text: string) => {
+  const showMsg = useCallback((type: "ok" | "err", text: string) => {
     setMsg({ type, text });
     setTimeout(() => setMsg(null), 3000);
-  };
+  }, []);
 
   if (user && user.role !== "admin") {
     return (
@@ -1001,13 +1001,16 @@ function UsersTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) => 
   const [endDate, setEndDate] = useState("");
   const [sortBy, setSortBy] = useState<"report_count" | "downloads" | "last_login_at">("report_count");
   const [rankings, setRankings] = useState<Record<string, any[]>>({});
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newUser, setNewUser] = useState({ user_id: "", phone: "", display_name: "", password: "", role: "user" });
 
-  const fetchUsers = () => {
+  const fetchUsers = useCallback(() => {
     setLoading(true);
     getAdminUsers().then(setUsers).catch((e: any) => showMsg("err", e.message || "用户运营统计加载失败")).finally(() => setLoading(false));
-  };
+  }, [showMsg]);
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
   const filteredUsers = useMemo(() => {
     const now = Date.now();
@@ -1067,6 +1070,22 @@ function UsersTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) => 
     } catch (e: any) { showMsg("err", e.message || "Excel 导出失败"); }
   };
 
+  const handleCreateUser = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setCreating(true);
+    try {
+      await createAdminUser(newUser);
+      setNewUser({ user_id: "", phone: "", display_name: "", password: "", role: "user" });
+      setShowCreate(false);
+      fetchUsers();
+      showMsg("ok", "用户已创建，可以使用新账号登录");
+    } catch (e: any) {
+      showMsg("err", e.message || "创建用户失败");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   if (loading) return <SkeletonCard />;
 
   return (
@@ -1088,8 +1107,29 @@ function UsersTab({ showMsg }: { showMsg: (type: "ok" | "err", text: string) => 
           <option value="downloads">按下载次数</option>
           <option value="last_login_at">按最近活跃</option>
         </select>
+        <button onClick={() => setShowCreate((value) => !value)} className="rounded-lg bg-primary-500 px-3 py-2 text-xs font-medium text-white hover:bg-primary-600">
+          {showCreate ? "取消创建" : "创建用户"}
+        </button>
         <button onClick={handleExport} className="rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-400 border border-emerald-500/30">导出 Excel</button>
       </div>
+      {showCreate && (
+        <form onSubmit={handleCreateUser} className="mb-4 grid gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-4 md:grid-cols-2 xl:grid-cols-6">
+          <input required value={newUser.user_id} onChange={(e) => setNewUser((v) => ({ ...v, user_id: e.target.value }))} placeholder="用户ID" className="rounded-lg border border-[var(--border-default)] bg-white px-3 py-2 text-sm" />
+          <input required value={newUser.phone} onChange={(e) => setNewUser((v) => ({ ...v, phone: e.target.value }))} placeholder="手机号" inputMode="tel" className="rounded-lg border border-[var(--border-default)] bg-white px-3 py-2 text-sm" />
+          <input value={newUser.display_name} onChange={(e) => setNewUser((v) => ({ ...v, display_name: e.target.value }))} placeholder="显示名称" className="rounded-lg border border-[var(--border-default)] bg-white px-3 py-2 text-sm" />
+          <input required minLength={12} type="password" value={newUser.password} onChange={(e) => setNewUser((v) => ({ ...v, password: e.target.value }))} placeholder="初始强密码（至少12位）" autoComplete="new-password" className="rounded-lg border border-[var(--border-default)] bg-white px-3 py-2 text-sm" />
+          <select value={newUser.role} onChange={(e) => setNewUser((v) => ({ ...v, role: e.target.value }))} className="rounded-lg border border-[var(--border-default)] bg-white px-3 py-2 text-sm">
+            <option value="user">普通用户</option>
+            <option value="analyst">分析师</option>
+            <option value="guest">访客</option>
+            <option value="admin">管理员</option>
+          </select>
+          <button disabled={creating} type="submit" className="rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+            {creating ? "正在创建…" : "确认创建"}
+          </button>
+          <p className="md:col-span-2 xl:col-span-6 text-xs text-[var(--text-muted)]">初始密码不会在页面中回显。请通过安全渠道交付，并要求用户首次使用后立即修改。</p>
+        </form>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1180px] text-sm">
           <thead>

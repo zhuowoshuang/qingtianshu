@@ -1,0 +1,3 @@
+data_mode,portfolio_mode,available_replay_batches,note
+real,concentrated,0,No persisted real_market qualified candidate batches in the isolated acceptance database
+preview,concentrated,12,Frontend-only page structure and interaction fixture

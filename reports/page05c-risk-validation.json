@@ -1,0 +1,10 @@
+{
+  "tracking_id": 1,
+  "risk_id": 1,
+  "risk_type": "review_due",
+  "severity": "notice",
+  "status": "acknowledged",
+  "evidence_source": "tracking_completed",
+  "converted_to_review_task": true,
+  "contains_trading_instruction": false
+}

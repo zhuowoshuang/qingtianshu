@@ -1,18 +1,21 @@
+from __future__ import annotations
+
 from pydantic import BaseModel, Field
 
 
 class BacktestRequest(BaseModel):
-    strategy: str = "qingshu_1_short"
-    strategy_id: str | None = None
-    stock_symbol: str | None = None
-    stock_code: str | None = None
-    stock_name: str | None = None
-    market: str = "A_SHARE"
-    start_date: str = "2020-01-01"
-    end_date: str = "2025-12-31"
-    rebalance: str = "monthly"
-    rebalance_frequency: str | None = None
-    initial_capital: float = 1000000.0
+    strategy: str = Field(default="qingshu_1_short", min_length=1, max_length=80)
+    strategy_id: str | None = Field(default=None, min_length=1, max_length=80)
+    stock_symbol: str | None = Field(default=None, min_length=1, max_length=20)
+    stock_code: str | None = Field(default=None, min_length=1, max_length=20)
+    stock_name: str | None = Field(default=None, max_length=100)
+    market: str = Field(default="A_SHARE", pattern="^(A_SHARE|HK)$")
+    start_date: str = Field(default="2020-01-01", pattern=r"^\d{4}-\d{2}-\d{2}$")
+    end_date: str = Field(default="2025-12-31", pattern=r"^\d{4}-\d{2}-\d{2}$")
+    rebalance: str = Field(default="monthly", pattern="^(monthly|quarterly)$")
+    rebalance_frequency: str | None = Field(default=None, pattern="^(monthly|quarterly)$")
+    initial_capital: float = Field(default=1000000.0, gt=0, le=10_000_000_000)
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=128)
 
     @property
     def resolved_strategy_id(self) -> str:

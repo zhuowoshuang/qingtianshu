@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, HelpCircle, Info, XCircle } from "lucide-react";
 
+import dynamic from "next/dynamic";
 import TopSearch from "@/components/TopSearch";
+import DataStatusPanel from "@/components/DataStatusPanel";
 import KlineFullscreenModal from "@/components/charts/KlineFullscreenModal";
-import TradingViewKlineChart from "@/components/charts/TradingViewKlineChart";
 import StockQuoteMetricsCard from "@/components/stocks/StockQuoteMetricsCard";
 import GlassCard from "@/components/ui/GlassCard";
 import { SkeletonCard } from "@/components/ui/Skeleton";
@@ -14,30 +15,16 @@ import { mapSignalLabel, mapSourceLabel } from "@/lib/displayMappers";
 import { normalizeKlines } from "@/lib/technicalIndicators";
 import { formatPrice, formatChangePct } from "@/lib/formatters";
 import { sanitizeDisplayText } from "@/lib/utils";
+import { deriveStockDataTier, type DataTier } from "@/lib/stockDataTier";
 import { getFreeStockDetail } from "@/services/freeStockApi";
 import { getStockLatestScore } from "@/lib/api";
 import type { StockLatestScore } from "@/types";
 import type { StockDetailResponse } from "@/types/freeStock";
 
-// ── 数据状态等级 ──
-type DataTier = "real" | "partial" | "insufficient" | "demo";
-
-function deriveDataTier(data: StockDetailResponse | null): DataTier {
-  if (!data) return "insufficient";
-  const ag = data.aggregateLineage;
-  // 演示评分标记
-  if (data.scoreStatus === "unavailable_due_to_mixed_source") return "demo";
-  if (data.scoreConfidence === "low" && data.score === null) return "insufficient";
-  // 聚合可用性
-  if (ag?.usable) return "real";
-  if (ag && !ag.usable) {
-    // 部分可用但未完全满足
-    const statuses = Object.values(ag.componentStatuses || {});
-    if (statuses.some((s) => s === "tushare_live" || s === "tushare_cache" || s === "public_live")) return "partial";
-  }
-  if (data.quote && data.klines.length >= 5) return "partial";
-  return "insufficient";
-}
+const TradingViewKlineChart = dynamic(() => import("@/components/charts/TradingViewKlineChart"), {
+  loading: () => <div className="flex h-[580px] items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">K线图表加载中...</div>,
+  ssr: false,
+});
 
 const dataTierConfig: Record<DataTier, { label: string; icon: typeof CheckCircle2; tone: string; desc: string }> = {
   real: { label: "真实数据", icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700 border-emerald-200", desc: "行情、估值、财务数据完整，评分基于真实数据计算" },
@@ -46,7 +33,7 @@ const dataTierConfig: Record<DataTier, { label: string; icon: typeof CheckCircle
   demo: { label: "演示数据", icon: AlertTriangle, tone: "bg-red-50 text-red-700 border-red-200", desc: "当前评分来自演示样本，不代表真实投研结论，不构成投资建议" },
 };
 
-function DataStatusBanner({ tier, data }: { tier: DataTier; data: StockDetailResponse | null }) {
+function DataStatusBanner({ tier, data, hasFormalScore }: { tier: DataTier; data: StockDetailResponse | null; hasFormalScore: boolean }) {
   const config = dataTierConfig[tier];
   const Icon = config.icon;
 
@@ -59,7 +46,7 @@ function DataStatusBanner({ tier, data }: { tier: DataTier; data: StockDetailRes
   }
 
   const warnings: string[] = [];
-  if (data?.scoreWarnings?.length) warnings.push(...data.scoreWarnings);
+  if (!hasFormalScore && data?.scoreWarnings?.length) warnings.push(...data.scoreWarnings);
   if (data?.aggregateLineage?.reasons?.length) {
     for (const r of data.aggregateLineage.reasons) {
       if (r && !warnings.includes(r)) warnings.push(r);
@@ -205,7 +192,7 @@ export default function StockDetailPage() {
 
   const chartKlines = useMemo(() => normalizeKlines(rawKlines), [rawKlines]);
   const canRenderKline = chartKlines.length >= 5;
-  const dataTier = deriveDataTier(data);
+  const dataTier = deriveStockDataTier(data, latestScore);
 
   if (loading) {
     return (
@@ -243,7 +230,18 @@ export default function StockDetailPage() {
       <TopSearch />
 
       {/* ── 数据状态横幅 ── */}
-      <DataStatusBanner tier={dataTier} data={data} />
+      <DataStatusBanner tier={dataTier} data={data} hasFormalScore={Boolean(latestScore)} />
+      <DataStatusPanel
+        dataStatus={latestScore?.data_status || (dataTier === "real" ? "available" : dataTier === "partial" ? "partial" : "insufficient")}
+        calculationMode={latestScore?.calculation_mode || (dataTier === "real" ? "full_fundamental" : dataTier === "partial" ? "partial_fundamental" : "insufficient")}
+        asOf={latestScore?.as_of || data.scoreLineage?.updatedAt || data.quoteLineage?.updatedAt}
+        source="数据库"
+        coverage={latestScore?.completeness_score ?? null}
+        confidence={latestScore?.confidence ?? null}
+        methodVersion={latestScore?.method_version || null}
+        isStale={latestScore?.is_stale || false}
+        missingFields={latestScore?.missing_fields || data.scoreLineage?.dataQuality?.missingFields || []}
+      />
 
       {/* ── 最新评分卡：与列表同一最新 real_calculated 批次，不展示 demo ── */}
       <LatestScoreCard score={latestScore} />
@@ -413,7 +411,7 @@ function LatestScoreCard({ score }: { score: StockLatestScore | null }) {
         <div className="min-w-0">
           <p className="text-sm font-medium text-slate-700">最新评分</p>
           <p className="mt-0.5 text-xs text-slate-400">
-            评分日期 {score.score_date || "--"} · 评分来源 真实计算 · 数据完整度 {score.data_completeness ?? "--"}%
+            评分日期 {score.score_date || "--"} · 计算模式 {score.calculation_mode || "unknown"} · 数据完整度 {score.data_completeness ?? "--"}%
           </p>
         </div>
         <div className="text-right">
@@ -434,7 +432,7 @@ function LatestScoreCard({ score }: { score: StockLatestScore | null }) {
       </div>
 
       {score.reason_summary ? (
-        <p className="mt-3 text-xs leading-5 text-slate-600">{score.reason_summary}</p>
+        <p className="mt-3 text-xs leading-5 text-slate-600">{sanitizeDisplayText(score.reason_summary, "评分理由文本存在编码异常，请以结构化分项和数据状态为准。")}</p>
       ) : null}
       <p className="mt-2 text-[11px] text-slate-400">观察分用于结构化整理研究信息，不构成投资建议。</p>
     </div>

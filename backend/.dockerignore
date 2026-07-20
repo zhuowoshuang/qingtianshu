@@ -8,3 +8,9 @@ venv
 .gitignore
 *.db
 *.sqlite3
+backups
+reports
+tmp
+.pytest_cache
+tests
+test_output.pdf

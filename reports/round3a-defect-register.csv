@@ -1,0 +1,5 @@
+severity,area,defect,evidence,status,next_action
+P0,backend verification,无法执行 Alembic/pytest/SQLAlchemy runtime,command log,open,在完整 backend runtime 中运行迁移和隔离数据库测试
+P1,browser verification,未完成登录态候选/回测/报告 E2E 与 1440/1024/390 视口检查,command log,open,启动后端和生产前端后补浏览器验收
+P1,performance,候选生成和情景查询尚无真实数据耗时证据,not measured,open,对真实 A 股数据记录 SQL 数量和接口 P50/P95
+P2,frontend lint,candidates useEffect missing load dependency,lint warning,open,用 useCallback 或请求序列号收敛依赖

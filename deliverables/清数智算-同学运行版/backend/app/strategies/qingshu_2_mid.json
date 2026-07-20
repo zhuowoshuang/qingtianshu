@@ -1,0 +1,11 @@
+{
+  "name": "清算2号-中线",
+  "horizon": "mid",
+  "description": "中线平衡策略，估值与趋势并重",
+  "default_params": {
+    "lookback_days": 60,
+    "rebalance": "monthly"
+  },
+  "weights": {"quality": 0.20, "valuation": 0.25, "growth": 0.15, "trend": 0.25, "risk": 0.15},
+  "thresholds": {"enter": 19, "reduce": 11}
+}

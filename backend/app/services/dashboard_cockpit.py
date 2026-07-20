@@ -629,7 +629,7 @@ def compute_sample_observation(db: Session) -> dict[str, Any]:
     core_ready = []
     if real_ids := [s[0] for s in db.query(StockScore.stock_id).filter(StockScore.score_source == "real_calculated").distinct().all()]:
         for sid in real_ids[:10]:
-            st = db.query(Stock).get(sid)
+            st = db.get(Stock, sid)
             sc = db.query(StockScore).filter(StockScore.stock_id == sid, StockScore.score_source == "real_calculated").first()
             p = db.query(DailyPrice).filter(DailyPrice.stock_id == sid).count()
             f = db.query(FinancialMetric).filter(FinancialMetric.stock_id == sid).count()

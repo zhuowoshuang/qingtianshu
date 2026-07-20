@@ -25,6 +25,7 @@ export function mapScoreSource(value: string | null | undefined): string {
     real_calculated: "真实数据计算",
     quick_seed_demo: "演示样本",
     database: "数据库样本",
+    local_database: "本地A股日线",
     cache: "缓存样本",
     stale_cache: "历史缓存",
   };
@@ -97,6 +98,7 @@ export function mapDataStatus(value: string | null | undefined): string {
     public_live: "公开数据",
     real_calculated: "真实数据计算",
     database: "数据库样本",
+    local_database: "本地A股日线",
     unavailable: "数据待更新",
   };
   return map[value || ""] || "待确认";
@@ -106,6 +108,7 @@ export function mapSourceLabel(value: string | null | undefined): string {
   const map: Record<string, string> = {
     real_calculated: "真实数据计算",
     database: "数据库样本",
+    local_database: "本地A股日线",
     cache: "缓存数据",
     stale_cache: "历史缓存",
     public_live: "公开数据",

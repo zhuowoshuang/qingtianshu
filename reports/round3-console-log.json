@@ -1,0 +1,6 @@
+{
+  "source": "in-app browser dev.logs()",
+  "pages": ["/dashboard", "/stocks"],
+  "entries": [],
+  "interpretation": "No browser console entries were returned during the production smoke walk-through."
+}

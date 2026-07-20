@@ -1,0 +1,359 @@
+{
+  "source": "F:\\tools\\融资衔 - 副本\\backend\\tmp\\postgres-rehearsal-20260719091336\\source.snapshot.db",
+  "source_sha256": "15698e43990c9ffa45d32d731109bc68c5f6d9a0684802435ab86b0c4ab1bc67",
+  "target_dialect": "sqlite",
+  "copied": {
+    "a_share_universe_snapshots": 5529,
+    "api_call_logs": 278,
+    "api_configs": 0,
+    "candidate_batches": 4,
+    "data_pipeline_runs": 1,
+    "operation_logs": 1640,
+    "portfolios": 0,
+    "refresh_job_runs": 7,
+    "research_reports": 497,
+    "settings": 14,
+    "shareholder_structures": 0,
+    "stocks": 8429,
+    "trading_calendar_sessions": 8797,
+    "users": 23,
+    "backtest_tasks": 62,
+    "candidate_items": 15,
+    "conversations": 15,
+    "daily_context_snapshots": 0,
+    "daily_prices": 1312263,
+    "data_resource_versions": 6,
+    "financial_metrics": 1083,
+    "memory_reports": 4,
+    "portfolio_positions": 0,
+    "stock_scores": 12992,
+    "stock_status_history": 0,
+    "technical_indicators": 523650,
+    "trade_signals": 12992,
+    "user_api_configs": 0,
+    "user_api_quotas": 1,
+    "user_confirmed_patterns": 9,
+    "watchlist_items": 2,
+    "weekly_reflections": 1,
+    "conversation_messages": 30,
+    "horizon_scenarios": 130,
+    "realized_outcomes": 130,
+    "reports": 50,
+    "research_items": 11,
+    "watchlist_snapshots": 2,
+    "memory_entries": 36,
+    "report_events": 200,
+    "research_item_events": 8,
+    "research_item_source_events": 11,
+    "tracking_records": 7,
+    "reflection_sessions": 13,
+    "tracking_events": 15,
+    "tracking_review_tasks": 1,
+    "tracking_risk_alerts": 1,
+    "memory_review_tasks": 1,
+    "tracking_review_records": 0
+  },
+  "verification": {
+    "a_share_universe_snapshots": {
+      "source_rows": 5529,
+      "copied_rows": 5529,
+      "target_rows": 5529,
+      "matched": true
+    },
+    "api_call_logs": {
+      "source_rows": 278,
+      "copied_rows": 278,
+      "target_rows": 278,
+      "matched": true
+    },
+    "api_configs": {
+      "source_rows": 3,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "candidate_batches": {
+      "source_rows": 4,
+      "copied_rows": 4,
+      "target_rows": 4,
+      "matched": true
+    },
+    "data_pipeline_runs": {
+      "source_rows": 1,
+      "copied_rows": 1,
+      "target_rows": 1,
+      "matched": true
+    },
+    "operation_logs": {
+      "source_rows": 1640,
+      "copied_rows": 1640,
+      "target_rows": 1640,
+      "matched": true
+    },
+    "portfolios": {
+      "source_rows": 0,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "refresh_job_runs": {
+      "source_rows": 7,
+      "copied_rows": 7,
+      "target_rows": 7,
+      "matched": true
+    },
+    "research_reports": {
+      "source_rows": 497,
+      "copied_rows": 497,
+      "target_rows": 497,
+      "matched": true
+    },
+    "settings": {
+      "source_rows": 14,
+      "copied_rows": 14,
+      "target_rows": 14,
+      "matched": true
+    },
+    "shareholder_structures": {
+      "source_rows": 0,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "stocks": {
+      "source_rows": 8429,
+      "copied_rows": 8429,
+      "target_rows": 8429,
+      "matched": true
+    },
+    "trading_calendar_sessions": {
+      "source_rows": 8797,
+      "copied_rows": 8797,
+      "target_rows": 8797,
+      "matched": true
+    },
+    "users": {
+      "source_rows": 23,
+      "copied_rows": 23,
+      "target_rows": 23,
+      "matched": true
+    },
+    "backtest_tasks": {
+      "source_rows": 62,
+      "copied_rows": 62,
+      "target_rows": 62,
+      "matched": true
+    },
+    "candidate_items": {
+      "source_rows": 15,
+      "copied_rows": 15,
+      "target_rows": 15,
+      "matched": true
+    },
+    "conversations": {
+      "source_rows": 15,
+      "copied_rows": 15,
+      "target_rows": 15,
+      "matched": true
+    },
+    "daily_context_snapshots": {
+      "source_rows": 0,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "daily_prices": {
+      "source_rows": 1312263,
+      "copied_rows": 1312263,
+      "target_rows": 1312263,
+      "matched": true
+    },
+    "data_resource_versions": {
+      "source_rows": 6,
+      "copied_rows": 6,
+      "target_rows": 6,
+      "matched": true
+    },
+    "financial_metrics": {
+      "source_rows": 1083,
+      "copied_rows": 1083,
+      "target_rows": 1083,
+      "matched": true
+    },
+    "memory_reports": {
+      "source_rows": 4,
+      "copied_rows": 4,
+      "target_rows": 4,
+      "matched": true
+    },
+    "portfolio_positions": {
+      "source_rows": 0,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "stock_scores": {
+      "source_rows": 12992,
+      "copied_rows": 12992,
+      "target_rows": 12992,
+      "matched": true
+    },
+    "stock_status_history": {
+      "source_rows": 0,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "technical_indicators": {
+      "source_rows": 523650,
+      "copied_rows": 523650,
+      "target_rows": 523650,
+      "matched": true
+    },
+    "trade_signals": {
+      "source_rows": 12992,
+      "copied_rows": 12992,
+      "target_rows": 12992,
+      "matched": true
+    },
+    "user_api_configs": {
+      "source_rows": 4,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    },
+    "user_api_quotas": {
+      "source_rows": 1,
+      "copied_rows": 1,
+      "target_rows": 1,
+      "matched": true
+    },
+    "user_confirmed_patterns": {
+      "source_rows": 9,
+      "copied_rows": 9,
+      "target_rows": 9,
+      "matched": true
+    },
+    "watchlist_items": {
+      "source_rows": 2,
+      "copied_rows": 2,
+      "target_rows": 2,
+      "matched": true
+    },
+    "weekly_reflections": {
+      "source_rows": 1,
+      "copied_rows": 1,
+      "target_rows": 1,
+      "matched": true
+    },
+    "conversation_messages": {
+      "source_rows": 30,
+      "copied_rows": 30,
+      "target_rows": 30,
+      "matched": true
+    },
+    "horizon_scenarios": {
+      "source_rows": 130,
+      "copied_rows": 130,
+      "target_rows": 130,
+      "matched": true
+    },
+    "realized_outcomes": {
+      "source_rows": 130,
+      "copied_rows": 130,
+      "target_rows": 130,
+      "matched": true
+    },
+    "reports": {
+      "source_rows": 50,
+      "copied_rows": 50,
+      "target_rows": 50,
+      "matched": true
+    },
+    "research_items": {
+      "source_rows": 11,
+      "copied_rows": 11,
+      "target_rows": 11,
+      "matched": true
+    },
+    "watchlist_snapshots": {
+      "source_rows": 2,
+      "copied_rows": 2,
+      "target_rows": 2,
+      "matched": true
+    },
+    "memory_entries": {
+      "source_rows": 36,
+      "copied_rows": 36,
+      "target_rows": 36,
+      "matched": true
+    },
+    "report_events": {
+      "source_rows": 200,
+      "copied_rows": 200,
+      "target_rows": 200,
+      "matched": true
+    },
+    "research_item_events": {
+      "source_rows": 8,
+      "copied_rows": 8,
+      "target_rows": 8,
+      "matched": true
+    },
+    "research_item_source_events": {
+      "source_rows": 11,
+      "copied_rows": 11,
+      "target_rows": 11,
+      "matched": true
+    },
+    "tracking_records": {
+      "source_rows": 7,
+      "copied_rows": 7,
+      "target_rows": 7,
+      "matched": true
+    },
+    "reflection_sessions": {
+      "source_rows": 13,
+      "copied_rows": 13,
+      "target_rows": 13,
+      "matched": true
+    },
+    "tracking_events": {
+      "source_rows": 15,
+      "copied_rows": 15,
+      "target_rows": 15,
+      "matched": true
+    },
+    "tracking_review_tasks": {
+      "source_rows": 1,
+      "copied_rows": 1,
+      "target_rows": 1,
+      "matched": true
+    },
+    "tracking_risk_alerts": {
+      "source_rows": 1,
+      "copied_rows": 1,
+      "target_rows": 1,
+      "matched": true
+    },
+    "memory_review_tasks": {
+      "source_rows": 1,
+      "copied_rows": 1,
+      "target_rows": 1,
+      "matched": true
+    },
+    "tracking_review_records": {
+      "source_rows": 0,
+      "copied_rows": 0,
+      "target_rows": 0,
+      "matched": true
+    }
+  },
+  "total_rows": 1888960,
+  "skipped_sensitive_tables": [
+    "api_configs",
+    "user_api_configs"
+  ],
+  "imported_users_activated": false,
+  "completed_at": "2026-07-19T09:14:45.440801+08:00"
+}

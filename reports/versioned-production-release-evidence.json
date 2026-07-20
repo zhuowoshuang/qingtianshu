@@ -1,0 +1,82 @@
+{
+  "status": "partially_completed",
+  "validated_at": "2026-07-19T11:07:00+08:00",
+  "scope": "versioned_container_release_and_application_rollback",
+  "database_migration_added": false,
+  "business_data_modified": false,
+  "docker_available_on_validation_host": false,
+  "contracts": {
+    "immutable_release_version": true,
+    "versioned_backend_and_frontend_images": true,
+    "pre_deploy_verified_backup": true,
+    "atomic_release_ledger": true,
+    "single_host_release_lock": true,
+    "automatic_application_rollback": true,
+    "manual_application_rollback_confirmation": true,
+    "automatic_database_downgrade": false,
+    "secret_fields_in_release_ledger": 0,
+    "only_caddy_publishes_ports": true
+  },
+  "tests": {
+    "initial_tdd": {
+      "passed": 9,
+      "failed": 5
+    },
+    "deployment_contract_final": {
+      "passed": 15,
+      "failed": 0
+    },
+    "backend_full": {
+      "passed": 469,
+      "failed": 0,
+      "skipped": 2,
+      "warnings": 2,
+      "duration_seconds": 191.24
+    },
+    "frontend": {
+      "test_files": 17,
+      "tests_passed": 53,
+      "typecheck_exit_code": 0,
+      "lint_exit_code": 0,
+      "build_exit_code": 0,
+      "audit_vulnerabilities": 0
+    },
+    "posix_shell_scripts_syntax_checked": 7
+  },
+  "runtime": {
+    "frontend_url": "http://127.0.0.1:4101",
+    "frontend_pid": 28052,
+    "backend_url": "http://127.0.0.1:8001",
+    "backend_pid": 14004,
+    "login_http_status": 200,
+    "browser_console_errors": 0,
+    "health_status": "degraded",
+    "ready_http_status": 503,
+    "ready": false,
+    "market_data_latest_successful_session": "2026-07-15",
+    "market_data_target_session": "2026-07-17",
+    "ready_blockers": [
+      "redis_unavailable",
+      "async_backtest_disabled",
+      "durable_worker_missing",
+      "data_pipeline_scheduler_missing",
+      "market_data_not_ready"
+    ]
+  },
+  "release_ledger_sample": {
+    "release_version": "2026.07.19.2",
+    "previous_release_version": "2026.07.19.1",
+    "status": "deployed",
+    "backup_file": "qingshu_20260719_120000.dump",
+    "secret_fields": 0,
+    "is_contract_test_data": true
+  },
+  "not_executed": [
+    "docker compose config",
+    "docker image build",
+    "postgres production backup",
+    "linux container readiness gate",
+    "automatic rollback failure drill",
+    "off-host restore drill"
+  ]
+}

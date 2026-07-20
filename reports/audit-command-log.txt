@@ -1,0 +1,64 @@
+清数智算生产级现状审计命令日志
+审计日期：2026-07-14
+工作目录：F:\tools\融资衔 - 副本
+原则：只读审计；未修改业务代码、数据库数据、Schema或索引。
+
+[通过] git status --short; git branch --show-current; git log -1 --oneline; git rev-parse HEAD
+结果：分支 main；HEAD 1c832e85beaaa75525190122561eefb9d05e19e0；工作区存在此前大量修改和新增文件，未回退。
+
+[通过] python --version; pytest --version; node --version; npm --version
+结果：Python 3.12.10；pytest 9.1.1；Node v24.18.0；npm 11.16.0。
+
+[通过] python -c "sqlite3 PRAGMA integrity_check"
+结果：ok。
+
+[失败，已修正] python scripts/audit/production_state_audit.py（第一次运行）
+错误：sqlite3.OperationalError: no such column: snapshot_date。
+处理：读取真实表结构，确认使用 is_latest、pe_ratio、pb_ratio，修正审计脚本后重跑。
+
+[通过] python scripts/audit/production_state_audit.py（修正后）
+结果：生成 reports/audit-data-summary.csv、audit-function-matrix.csv、audit-risk-register.csv；metrics=15，routes=13，risks=10。
+
+[通过] pytest --collect-only -q
+结果：收集344项；存在Starlette/httpx、Pydantic配置等警告。
+
+[通过] pytest -q
+结果：342 passed, 2 skipped, 15 warnings, 141.50s。
+
+[通过] npm test -- --run
+结果：2个测试文件，8 passed。
+
+[通过但有警告] npm run lint
+结果：通过；admin/page.tsx、backtest/page.tsx存在依赖数组警告；reports/[id]、Sidebar存在原生img警告。
+
+[通过但有警告] npm run build
+结果：Next.js 14.2.5；15个路由生成成功；重复出现lint警告。
+
+[失败] npm run typecheck
+错误：Missing script: typecheck。
+处理：未新增脚本；作为工程基线缺口记录。
+
+[失败] docker compose config
+错误：Docker CLI不可用（docker不是可识别命令）。
+处理：未改部署文件；作为生产部署未验证项记录。
+
+[环境检查] Get-NetTCPConnection -State Listen -LocalPort 4101,8000,8001
+结果：初始检查无监听服务。
+
+[部分通过] 后端启动探测：python -m uvicorn app.main:app --host 127.0.0.1 --port 8000；GET /health
+结果：进程可启动，但 /health 返回404，说明当前没有该健康路由证据；已停止本次探测进程。
+
+[通过] 后端启动探测；GET /、/docs、/openapi.json
+结果：三者均返回200；已停止本次探测进程。未进行真实登录态和完整业务流程验收。
+
+[通过] python scripts/audit/build_audit_report.py
+结果：生成 reports/清数智算网站现状诚实诊断报告.docx。
+
+[通过] DOCX结构检查：ZipFile.testzip、静态目录、A4页面尺寸、页码字段
+结果：testzip=None；包含目录文字；页面设置为A4；footer包含PAGE字段。
+
+[失败/环境限制] render_docx.py --emit_pdf
+错误：环境缺少LibreOffice/soffice，无法执行分页渲染。
+处理：未伪造渲染结果；报告中标记视觉渲染待验证。
+
+未执行：真实浏览器点击、输入、截图、Network/Console检查。当前工具环境无浏览器控制能力，且此前无运行中的前端服务；因此不宣称完成真实用户走查。

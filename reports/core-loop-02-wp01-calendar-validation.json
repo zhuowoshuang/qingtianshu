@@ -1,0 +1,13 @@
+{
+  "market": "A_SHARE",
+  "signal_date": "2026-07-10",
+  "targets": {
+    "T+1": "2026-07-13",
+    "T+3": "2026-07-15",
+    "T+5": "2026-07-17",
+    "T+10": "2026-07-24"
+  },
+  "calendar_source": "akshare.tool_trade_date_hist_sina",
+  "open_sessions_persisted": 8797,
+  "weekend_or_weekday_inference_used": false
+}

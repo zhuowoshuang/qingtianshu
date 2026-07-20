@@ -28,6 +28,117 @@ REPORT_STATUS_PARTIAL_NO_VALUATION = "partial_real_no_valuation"
 REPORT_STATUS_DEMO = "demo_backed"
 REPORT_STATUS_INSUFFICIENT = "data_insufficient"
 
+CALCULATION_MODES = {"full_fundamental", "partial_fundamental", "price_driven", "insufficient", "demo", "unknown"}
+RESEARCH_SIGNAL_SCOPE = "research_only"
+REQUIRED_FUNDAMENTAL_FIELDS = ("roe", "operating_cashflow", "gross_margin", "debt_ratio", "revenue_yoy", "net_profit_yoy")
+RESEARCH_LABELS = {
+    "BUY": "重点研究",
+    "ADD": "重点研究",
+    "WATCH": "持续观察",
+    "REDUCE": "风险观察",
+    "SELL": "风险观察",
+    "DATA_INSUFFICIENT": "数据不足",
+}
+RESEARCH_STATUS_LABELS = {
+    "priority_research": "重点研究",
+    "observe": "持续观察",
+    "risk_review": "风险观察",
+    "data_limited": "数据不足",
+    "not_available": "暂不可用",
+}
+
+
+def research_display_label(value: str | None) -> str:
+    return RESEARCH_LABELS.get(value or "", "数据不足")
+
+
+def research_status_for_signal(value: str | None) -> str:
+    if value in {"BUY", "ADD"}:
+        return "priority_research"
+    if value == "WATCH":
+        return "observe"
+    if value in {"REDUCE", "SELL"}:
+        return "risk_review"
+    return "data_limited"
+
+
+def research_status_label(value: str | None) -> str:
+    return RESEARCH_STATUS_LABELS.get(value or "", "暂不可用")
+
+
+def classify_calculation_mode(*, score_source: str | None, has_price: bool, has_financial: bool,
+                              has_technical: bool, has_valuation: bool = False,
+                              has_complete_fundamental: bool = False,
+                              missing_financial_fields: list[str] | None = None) -> tuple[str, float | None, list[str]]:
+    """Classify from persisted evidence only; missing fundamentals are never zero-filled."""
+    if score_source == DEMO_SCORE_SOURCE:
+        return "demo", 0.0, ["source"]
+    if score_source != REAL_SCORE_SOURCE:
+        return "unknown", None, ["score_source"]
+    missing: list[str] = []
+    if not has_price:
+        missing.append("price")
+    if not has_financial:
+        missing.append("financial")
+    if not has_technical:
+        missing.append("technical")
+    if not has_valuation:
+        missing.append("valuation")
+    if not has_price:
+        return "insufficient", 0.0, missing
+    if has_complete_fundamental and has_technical and has_valuation:
+        return "full_fundamental", 1.0, []
+    if has_financial:
+        missing = [f"financial.{field}" for field in (missing_financial_fields or [])] + missing
+        return "partial_fundamental", round(max(0.1, (4 - len(missing)) / 4), 2), missing
+    return "price_driven", round((4 - len(missing)) / 4, 2), missing
+
+
+def state_payload(*, calculation_mode: str | None, as_of: Any = None, batch_id: str | None = None,
+                  source: str | None = None, missing_fields: list[str] | None = None,
+                  completeness_score: float | None = None, method_version: str | None = None,
+                  error: bool = False) -> dict[str, Any]:
+    mode = calculation_mode or "unknown"
+    if error:
+        status = "unavailable"
+    elif mode in {"unknown", "insufficient"}:
+        status = "insufficient"
+    elif mode in {"price_driven", "partial_fundamental", "demo"}:
+        status = "partial"
+    else:
+        status = "complete"
+    return {
+        "data_status": status,
+        "calculation_mode": mode,
+        "as_of": str(as_of) if as_of else None,
+        "batch_id": batch_id,
+        "source": source or "database",
+        "coverage": completeness_score,
+        "missing_fields": missing_fields or [],
+        "is_stale": False,
+        "method_version": method_version,
+        # Completeness is a data-quality ratio, not statistical confidence.
+        "confidence": None,
+    }
+
+
+def apply_score_credibility(score: Any, *, has_price: bool, has_financial: bool,
+                            has_technical: bool, has_valuation: bool = False,
+                            has_complete_fundamental: bool = False,
+                            missing_financial_fields: list[str] | None = None) -> Any:
+    mode, completeness, missing = classify_calculation_mode(
+        score_source=getattr(score, "score_source", None), has_price=has_price,
+        has_financial=has_financial, has_technical=has_technical, has_valuation=has_valuation,
+        has_complete_fundamental=has_complete_fundamental,
+        missing_financial_fields=missing_financial_fields,
+    )
+    score.calculation_mode = mode
+    score.completeness_score = completeness
+    score.missing_fields = missing
+    score.batch_id = f"score-{score.score_date}" if getattr(score, "score_date", None) else None
+    score.as_of = getattr(score, "score_date", None)
+    return score
+
 
 def include_demo_enabled(value: str | bool | None) -> bool:
     if isinstance(value, bool):

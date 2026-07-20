@@ -1,0 +1,9 @@
+{
+  "status": "verified_by_api_tests",
+  "model": "ReflectionSession",
+  "draft_endpoint": "/api/reflections/draft",
+  "confirmation_endpoint": "/api/reflections/{id}/confirm",
+  "delete_endpoint": "/api/reflections/{id}",
+  "ai_output_requires_confirmation": true,
+  "automatic_psychological_labels": false
+}

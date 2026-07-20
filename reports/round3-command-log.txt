@@ -1,0 +1,16 @@
+python -m compileall app                                  PASS
+python -m alembic current                                 PASS (4d5e6f708192)
+python -m alembic upgrade head                            PASS
+python scripts/audit/audit_universe_availability.py       PASS
+python scripts/audit/audit_batch_consistency.py           PASS
+python scripts/audit/check_public_research_semantics.py   PASS
+npm run clean                                             PASS
+npm run typecheck                                         PASS
+npm test -- --run                                        PASS (8 tests)
+npm run lint                                              PASS with 5 existing warnings
+npm run build:production                                 PASS
+python -m pytest -q                                       345 passed, 2 skipped, 1 failed before test expectation fix
+targeted failed backend test after fix                  PASS (1 passed)
+production browser smoke                                 PASS for /dashboard and /stocks at default viewport
+responsive 1440/1024/768/390                             NOT VERIFIED (viewport API unavailable)
+HAR export                                                NOT VERIFIED (network API unavailable)

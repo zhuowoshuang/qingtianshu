@@ -1,0 +1,10 @@
+{
+  "database": "F:\\tools\\融资衔 - 副本\\backend\\stock_agent.db",
+  "command": "python -m app.commands.migrate_memory_review_legacy",
+  "runs": 2,
+  "legacy_candidates": 0,
+  "created_review_tasks": 0,
+  "source_text_modified": 0,
+  "idempotent": true,
+  "rollback": "删除本迁移创建且带有明确 legacy_key 的派生任务；原记忆文本从未修改"
+}

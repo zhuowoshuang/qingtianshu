@@ -1,0 +1,281 @@
+{
+  "selected_backend": "built-in image tool",
+  "sample_generation_method": {
+    "backend_used": "built-in image tool",
+    "tool_name": "image_gen",
+    "mode": "generate"
+  },
+  "slides": [
+    {
+      "slide_id": "slide_01",
+      "status": "recorded",
+      "job": "prompts/slide_01.json",
+      "out": "origin_image/slide_01.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_01",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_01.json",
+        "prompt_sha256": "730198f97d56776f59513e6b49e143a60a0c367b676e98c50fc15353cb73f5dd",
+        "dispatched_at": "2026-07-18T10:32:17Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_01",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_01.png",
+        "selected_source_sha256": "cf66a5c4d1db0f91cee1cc188580e57a35bbc65e5a13609656180edeb787b08e",
+        "final_image": "origin_image/slide_01.png",
+        "final_image_sha256": "cf66a5c4d1db0f91cee1cc188580e57a35bbc65e5a13609656180edeb787b08e",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:19Z"
+      }
+    },
+    {
+      "slide_id": "slide_02",
+      "status": "recorded",
+      "job": "prompts/slide_02.json",
+      "out": "origin_image/slide_02.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_02",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_02.json",
+        "prompt_sha256": "c7c22ce4fd7fde8d352ceed2ab6fdbbfca0ca3011c1f0ea8e4614314b76a64c8",
+        "dispatched_at": "2026-07-18T10:32:17Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_02",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_02.png",
+        "selected_source_sha256": "6230aab7e31a4ac20d931dd8ab4f940c876029d83bdd4adc5296a0c23ea47317",
+        "final_image": "origin_image/slide_02.png",
+        "final_image_sha256": "6230aab7e31a4ac20d931dd8ab4f940c876029d83bdd4adc5296a0c23ea47317",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:20Z"
+      }
+    },
+    {
+      "slide_id": "slide_03",
+      "status": "recorded",
+      "job": "prompts/slide_03.json",
+      "out": "origin_image/slide_03.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_03",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_03.json",
+        "prompt_sha256": "a1ea21dc6bbfc81447fba0d148af825bdeb82eec4b155d655a91720188b06513",
+        "dispatched_at": "2026-07-18T10:32:17Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_03",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_03.png",
+        "selected_source_sha256": "4feda9969f882079041e872507eb7418eb1565111fcd4736f9da205544fc646d",
+        "final_image": "origin_image/slide_03.png",
+        "final_image_sha256": "4feda9969f882079041e872507eb7418eb1565111fcd4736f9da205544fc646d",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:20Z"
+      }
+    },
+    {
+      "slide_id": "slide_04",
+      "status": "accepted",
+      "job": "prompts/slide_04.json",
+      "out": "origin_image/slide_04.png",
+      "backend": "built-in image tool",
+      "path": "origin_image/slide_04.png"
+    },
+    {
+      "slide_id": "slide_05",
+      "status": "recorded",
+      "job": "prompts/slide_05.json",
+      "out": "origin_image/slide_05.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_05",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_05.json",
+        "prompt_sha256": "b5e9782819f7fa9b6242c967f51ab716ee0f2daf04ddef0baf0925395d6b423d",
+        "dispatched_at": "2026-07-18T10:32:18Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_05",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_05.png",
+        "selected_source_sha256": "af082dd5c6a4ca40faf3255cf18c92b8558c54f60efb822540088f020e153d4d",
+        "final_image": "origin_image/slide_05.png",
+        "final_image_sha256": "af082dd5c6a4ca40faf3255cf18c92b8558c54f60efb822540088f020e153d4d",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:20Z"
+      }
+    },
+    {
+      "slide_id": "slide_06",
+      "status": "recorded",
+      "job": "prompts/slide_06.json",
+      "out": "origin_image/slide_06.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_06",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_06.json",
+        "prompt_sha256": "0caf82ce74d2b2b04d888d32864f488e57a3bd3eec685985ec36b044e88af262",
+        "dispatched_at": "2026-07-18T10:32:18Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_06",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_06.png",
+        "selected_source_sha256": "292fdb0d2e8cc36553002ef852f1f6570767156c2dd52409ba209c9f2b50f5d5",
+        "final_image": "origin_image/slide_06.png",
+        "final_image_sha256": "292fdb0d2e8cc36553002ef852f1f6570767156c2dd52409ba209c9f2b50f5d5",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:20Z"
+      }
+    },
+    {
+      "slide_id": "slide_07",
+      "status": "recorded",
+      "job": "prompts/slide_07.json",
+      "out": "origin_image/slide_07.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_07",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_07.json",
+        "prompt_sha256": "7eebd5328e3c3199649e88ae4eea7cfc943ae952b49beb2b656725bd83747a4d",
+        "dispatched_at": "2026-07-18T10:32:18Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_07",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_07.png",
+        "selected_source_sha256": "07f9592318ffd63c9a0e18fd4736233f0d40e03477c7c349942969afb4a8ed58",
+        "final_image": "origin_image/slide_07.png",
+        "final_image_sha256": "07f9592318ffd63c9a0e18fd4736233f0d40e03477c7c349942969afb4a8ed58",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:20Z"
+      }
+    },
+    {
+      "slide_id": "slide_08",
+      "status": "recorded",
+      "job": "prompts/slide_08.json",
+      "out": "origin_image/slide_08.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_08",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_08.json",
+        "prompt_sha256": "2d2a2728fe3a03f15742fc748c9766fb6823e6a8a311d07c6a49ed7f04010ec2",
+        "dispatched_at": "2026-07-18T10:32:19Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_08",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_08.png",
+        "selected_source_sha256": "bc6f18b9f2304335d76ee29ffd6d6ab483525e4e4adf5e9243127696fe460300",
+        "final_image": "origin_image/slide_08.png",
+        "final_image_sha256": "bc6f18b9f2304335d76ee29ffd6d6ab483525e4e4adf5e9243127696fe460300",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:21Z"
+      }
+    },
+    {
+      "slide_id": "slide_09",
+      "status": "recorded",
+      "job": "prompts/slide_09.json",
+      "out": "origin_image/slide_09.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_09",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_09.json",
+        "prompt_sha256": "cae52eaf24763dcc8f3048ffd8996683de844e7c7d653d8d5732044835c79f1a",
+        "dispatched_at": "2026-07-18T10:32:19Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_09",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_09.png",
+        "selected_source_sha256": "e980141211761a9036de49a3422fe66f87b3be5884336aaf816ab9fd92fe653c",
+        "final_image": "origin_image/slide_09.png",
+        "final_image_sha256": "e980141211761a9036de49a3422fe66f87b3be5884336aaf816ab9fd92fe653c",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:21Z"
+      }
+    },
+    {
+      "slide_id": "slide_10",
+      "status": "recorded",
+      "job": "prompts/slide_10.json",
+      "out": "origin_image/slide_10.png",
+      "dispatch": {
+        "agent_id": "codex-imagegen-slide_10",
+        "agent_nickname": "Codex built-in image generation",
+        "prompt": "prompts/slide_10.json",
+        "prompt_sha256": "ceb6d92c0b0d237895776d4cac038777947945180385593e5a24fa31425142af",
+        "dispatched_at": "2026-07-18T10:32:19Z"
+      },
+      "result": {
+        "agent_id": "codex-imagegen-slide_10",
+        "backend_used": "built-in image tool",
+        "selected_source": "F:\\tools\\融资衔 - 副本\\reports\\qingshu-roadshow-pitch\\origin_image\\slide_10.png",
+        "selected_source_sha256": "92606420543f561ead3e76f43103a8934747676dae8a39d06181f6073cc50de5",
+        "final_image": "origin_image/slide_10.png",
+        "final_image_sha256": "92606420543f561ead3e76f43103a8934747676dae8a39d06181f6073cc50de5",
+        "expected_backend": "built-in image tool",
+        "expected_backend_labels": [
+          "built-in image tool",
+          "image_gen"
+        ],
+        "sample_generation_method_matched": true,
+        "qa_note": "逐页检查通过：中文清晰，截图作为严格输入证据，未发现严重截断、重绘或布局重叠。",
+        "recorded_at": "2026-07-18T10:32:21Z"
+      }
+    }
+  ],
+  "updated_at": "2026-07-18T10:32:21Z",
+  "run_status": "slides_recorded"
+}

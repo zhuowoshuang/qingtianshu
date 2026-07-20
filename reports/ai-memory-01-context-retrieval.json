@@ -1,0 +1,10 @@
+{
+  "status": "implemented_without_live_provider_verification",
+  "retrieval_order": ["company_profile", "latest_stock_daily", "latest_deep_memory", "recent_5_quick_memories", "latest_reflection", "confirmed_patterns", "recent_8_conversation_messages"],
+  "user_scoped": true,
+  "latest_complete_trade_date": "2026-07-15",
+  "realtime_claimed": false,
+  "audit_fields": ["context_ids", "tool_calls", "data_as_of", "truncated", "model", "prompt_version", "request_id"],
+  "audit_endpoint": "/api/conversations/{conversation_id}/context-audit",
+  "write_tools_create_drafts_only": true
+}

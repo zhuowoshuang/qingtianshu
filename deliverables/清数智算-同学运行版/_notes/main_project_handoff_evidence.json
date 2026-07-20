@@ -1,0 +1,143 @@
+{
+  "project_type": "main_project",
+  "generated_at": "2026-07-07T15:30:00",
+  "path": "F:\\tools\\融资衔 - 副本",
+  "project_name": "清数智算",
+  "project_brand": "清数智算 - 智能投研工作台",
+  "git": {
+    "branch": "main",
+    "commit": "3fd72efec1796a8769906e011c398bff2ab00bd0",
+    "commit_message": "M11 投资人演示版发布",
+    "dirty_files_count": 105,
+    "untracked_files_count": 22,
+    "key_modified_files": [
+      "backend/app/main.py",
+      "backend/app/api/dashboard.py",
+      "backend/app/api/stocks.py",
+      "backend/app/api/reports.py",
+      "backend/app/services/ai_service.py",
+      "backend/app/services/financial_normalizer.py",
+      "frontend/src/app/stocks/[symbol]/page.tsx",
+      "frontend/src/app/dashboard/page.tsx",
+      "frontend/src/components/stocks/StockQuoteMetricsCard.tsx",
+      "frontend/src/lib/api.ts"
+    ]
+  },
+  "stack": {
+    "frontend": "Next.js 14.2.5 (App Router) + TypeScript 5 + Tailwind CSS 3.4",
+    "frontend_charts": "lightweight-charts 5.2, recharts 2.12",
+    "backend": "FastAPI (Python 3.12)",
+    "orm": "SQLAlchemy 2.0 + Alembic",
+    "database": "SQLite (default), PostgreSQL/MySQL supported",
+    "cache": "Redis (optional) + in-memory dict fallback",
+    "scheduler": "APScheduler (process-level BackgroundScheduler)",
+    "ai_model": "DeepSeek Chat (deepseek-chat) via urllib HTTP call + ThreadPoolExecutor",
+    "data_sources_primary": "Tushare proxy, iFinD MCP, BaoStock",
+    "data_sources_legacy": "EastMoney, Yahoo Finance, Xueqiu (DEPRECATED)",
+    "file_cache": "JSON file-based (stock_cache.py)",
+    "build_tool": "next build (frontend)",
+    "test_tool": "pytest (backend)"
+  },
+  "routes": [
+    { "page": "投研驾驶舱", "route": "/dashboard", "file": "frontend/src/app/dashboard/page.tsx", "risk": "高", "note": "策略总结100%前端模板推导; 短线排行全空" },
+    { "page": "股票库", "route": "/stocks", "file": "frontend/src/app/stocks/page.tsx", "risk": "高", "note": "评分91%演示; PE/PB/ROE有值但市值缺失" },
+    { "page": "个股详情", "route": "/stocks/[symbol]", "file": "frontend/src/app/stocks/[symbol]/page.tsx", "risk": "高", "note": "AI分析需配置Key; 评分可能有误导" },
+    { "page": "策略观察池", "route": "/pools", "file": "frontend/src/app/pools/page.tsx", "risk": "中", "note": "混合真实评分和公开降级源" },
+    { "page": "信号中心", "route": "/signals", "file": "frontend/src/app/signals/page.tsx", "risk": "中", "note": "67真/337演示信号" },
+    { "page": "报告中心", "route": "/reports", "file": "frontend/src/app/reports/page.tsx", "risk": "高", "note": "报告可能基于演示评分" },
+    { "page": "回测中心", "route": "/backtest", "file": "frontend/src/app/backtest/page.tsx", "risk": "中", "note": "回测引擎真实可用" },
+    { "page": "数据中心", "route": "/free-stocks", "file": "frontend/src/app/free-stocks/page.tsx", "risk": "低", "note": "调试页面" },
+    { "page": "管理后台", "route": "/admin", "file": "frontend/src/app/admin/page.tsx", "risk": "中", "note": "完整管理功能" }
+  ],
+  "apis": [
+    { "method": "GET", "path": "/api/dashboard/cockpit", "file": "backend/app/api/dashboard.py", "risk": "mock_demo", "note": "67真+337演示信号混存" },
+    { "method": "GET", "path": "/api/stocks", "file": "backend/app/api/stocks.py", "risk": "mock_demo", "note": "700条demo评分(91%)" },
+    { "method": "GET", "path": "/api/signals", "file": "backend/app/api/signals.py", "risk": "mock_demo", "note": "337条demo信号" },
+    { "method": "GET", "path": "/api/reports/generate", "file": "backend/app/api/reports.py", "risk": "ai_unconfigured", "note": "AI Key未配置时静默失败" },
+    { "method": "GET", "path": "/api/free-stocks/stock/{code}", "file": "backend/app/api/free_stocks.py", "risk": "scoring_conflict", "note": "使用simplified_score(非正式评分)" }
+  ],
+  "database": {
+    "type": "SQLite",
+    "identifier": "backend/stock_agent.db",
+    "size_bytes": 434393088,
+    "size_mb": 414,
+    "tables": [
+      { "name": "stocks", "rows": 8390, "pk": ["id"], "demo_risk": false, "key_fields": ["symbol", "name", "market", "exchange", "industry"] },
+      { "name": "daily_prices", "rows": 231486, "pk": ["id"], "demo_risk": false, "key_fields": ["trade_date", "open", "close", "volume", "pe", "pb"], "null_fields": ["market_cap", "dividend_yield", "turnover"] },
+      { "name": "financial_metrics", "rows": 555, "pk": ["id"], "demo_risk": "mixed_format", "key_fields": ["report_period", "roe", "eps", "revenue", "net_profit"], "note": "ROE双格式混存(百分比vs小数)" },
+      { "name": "stock_scores", "rows": 767, "pk": ["id"], "demo_risk": "high_700_demo", "key_fields": ["total_score", "rating", "score_source"], "real_count": 67, "demo_count": 700 },
+      { "name": "trade_signals", "rows": 404, "pk": ["id"], "demo_risk": "high_337_demo", "key_fields": ["signal_type", "signal_strength", "signal_source"], "real_count": 67, "demo_count": 337 },
+      { "name": "technical_indicators", "rows": 522, "pk": ["id"], "demo_risk": false, "key_fields": ["ma20", "ma60", "macd", "rsi14"] },
+      { "name": "valuation_snapshots", "rows": 1863, "pk": ["id"], "demo_risk": false, "key_fields": ["pe_ttm", "pb_mrq", "ps_ttm", "market_cap", "source", "provider", "confidence"], "null_fields": ["market_cap"] },
+      { "name": "research_reports", "rows": 310, "pk": ["id"], "demo_risk": false, "key_fields": ["stock_code", "org_name", "rating", "publish_date"], "note": "真实机构研报(东财来源)" },
+      { "name": "stock_industry_snapshots", "rows": 5532, "pk": ["id"], "demo_risk": false, "key_fields": ["symbol", "industry", "industry_code", "provider"] },
+      { "name": "reports", "rows": 12, "pk": ["id"], "demo_risk": "possible", "key_fields": ["report_type", "title", "content_markdown"] },
+      { "name": "backtest_tasks", "rows": 34, "pk": ["id"], "demo_risk": false, "key_fields": ["stock_code", "market", "strategy"] },
+      { "name": "market_index_snapshots", "rows": 84, "pk": ["id"], "demo_risk": false, "key_fields": ["index_code", "index_name", "close", "change_pct"] },
+      { "name": "api_configs", "rows": 3, "pk": ["id"], "demo_risk": false, "key_fields": ["provider", "api_key(encrypted)"] },
+      { "name": "users", "rows": 19, "pk": ["id"], "demo_risk": false, "key_fields": ["username", "role"] },
+      { "name": "operation_logs", "rows": 709, "pk": ["id"], "demo_risk": false },
+      { "name": "api_call_logs", "rows": 231, "pk": ["id"], "demo_risk": false },
+      { "name": "data_source_runs", "rows": 9, "pk": ["id"], "demo_risk": false, "key_fields": ["provider", "task_name", "status"] },
+      { "name": "market_breadth_snapshots", "rows": 0, "pk": ["id"], "demo_risk": false, "note": "空表" },
+      { "name": "shareholder_structures", "rows": 0, "pk": ["id"], "demo_risk": false, "note": "空表" },
+      { "name": "stock_status_history", "rows": 0, "pk": ["id"], "demo_risk": false, "note": "空表" }
+    ]
+  },
+  "field_formats": {
+    "a_share_code": { "format": "6-digit number", "example": "600519", "prefix": "none", "suffix": "none" },
+    "hk_code": { "format": "5-digit number", "example": "00700", "prefix": "none", "suffix": "none" },
+    "market": { "format": "VARCHAR", "values": ["A_SHARE", "HK"] },
+    "exchange": { "format": "VARCHAR", "values": ["SH", "SZ", "HK"] },
+    "trade_date": { "format": "DATE ISO", "example": "2026-07-03" },
+    "close_price": { "format": "FLOAT", "unit": "CNY/HKD", "example": 1194.45 },
+    "volume": { "format": "FLOAT", "unit": "shares(股)", "example": 3426755.0, "note": "不是手, 3426755股≈34267手" },
+    "amount_unit": "NULL_UNCONFIRMED",
+    "market_cap_unit": "NULL_UNCONFIRMED",
+    "pe": { "format": "FLOAT", "unit": "倍数", "example": 18.05 },
+    "pb": { "format": "FLOAT", "unit": "倍数", "example": 5.51 },
+    "roe": { "format": "FLOAT", "unit": "MIXED", "examples": ["10.57(百分比)", "0.105687(小数)"], "risk": "HIGH" },
+    "revenue_unit": "UNIT_UNCONFIRMED",
+    "net_profit_unit": "UNIT_UNCONFIRMED",
+    "report_period": { "format": "VARCHAR", "examples": ["2026一季报", "2026Q1"], "risk": "MIXED_FORMATS" }
+  },
+  "mock_demo_risks": [
+    { "keyword": "quick_seed_demo", "location": "stock_scores.score_source", "count": 700, "is_production_path": true, "risk": "high", "note": "91%评分是演示数据" },
+    { "keyword": "quick_seed_demo", "location": "trade_signals.signal_source", "count": 337, "is_production_path": true, "risk": "high", "note": "83%信号是演示数据" },
+    { "keyword": "MockProvider", "location": "backend/app/data_providers/mock_provider.py", "is_production_path": true, "risk": "medium", "note": "15只股票假数据, MOCK_DATA=true时启用" },
+    { "keyword": "MOCK_DATA", "location": "backend/app/main.py:141", "is_production_path": true, "risk": "medium", "note": "默认false(已修复), 仍可通过环境变量启用" },
+    { "keyword": "STRATEGY_COPY_MAP", "location": "frontend/.../PriorityStocksPanel.tsx", "is_production_path": true, "risk": "medium", "note": "指定股票硬编码观察理由文案" },
+    { "keyword": "deriveMarketView", "location": "frontend/.../TodayStrategySummary.tsx", "is_production_path": true, "risk": "medium", "note": "策略总结100%前端模板推导" }
+  ],
+  "migration_receptacles": [
+    { "content": "kline", "receptacle": "daily_prices", "ready": true, "risk": "极低" },
+    { "content": "PE/PB", "receptacle": "daily_prices.pe/pb", "ready": true, "risk": "低" },
+    { "content": "PE(TTM)/PB(MRQ)", "receptacle": "valuation_snapshots", "ready": true, "risk": "低" },
+    { "content": "valuation scores", "receptacle": "stock_scores", "ready": true, "risk": "⚠️ 需标记score_source区分来源" },
+    { "content": "readiness badge", "receptacle": "stocks API返回data_readiness", "ready": true, "risk": "低" },
+    { "content": "data_quality", "receptacle": "stocks API返回coverage_level/blocking_reasons", "ready": true, "risk": "低" },
+    { "content": "missing_fields", "receptacle": "stocks API返回missing_fields", "ready": true, "risk": "低" },
+    { "content": "market_cap", "receptacle": "daily_prices.market_cap (当前全NULL)", "ready": false, "risk": "高", "note": "需确认AKShare能否稳定返回市值" },
+    { "content": "dividend_yield", "receptacle": "daily_prices.dividend_yield (当前全NULL)", "ready": false, "risk": "高" },
+    { "content": "turnover(成交额)", "receptacle": "daily_prices.turnover (当前全NULL)", "ready": false, "risk": "高" },
+    { "content": "行业概念标签", "receptacle": "stock_industry_snapshots (已有5532条)", "ready": true, "risk": "低" }
+  ],
+  "content_risks": [
+    { "content": "AI报告", "exists": true, "real_data": false, "action": "降级", "suggested_text": "AI分析暂不可用，请在管理后台配置DeepSeek密钥" },
+    { "content": "自动信号(SELL)", "exists": true, "real_data": "67条真实但全为SELL", "action": "标注", "suggested_text": "基于当前评分口径，多数样本处于风险观察区" },
+    { "content": "回测", "exists": true, "real_data": true, "action": "保留" },
+    { "content": "财务分析", "exists": true, "real_data": "部分(555条,双格式)", "action": "修复数据后再展示" },
+    { "content": "研报总结", "exists": true, "real_data": "310条真实研报", "action": "保留" },
+    { "content": "新闻分析", "exists": false, "action": "不新增" },
+    { "content": "公告分析", "exists": false, "action": "不新增" },
+    { "content": "港股PB分析", "exists": false, "action": "不新增" },
+    { "content": "全市场覆盖", "exists": true, "real_data": "仅9%覆盖", "action": "降级", "suggested_text": "当前覆盖767只股票的评分(核心池67只真实评分)" }
+  ],
+  "blocking_issues": [
+    "market_cap / dividend_yield / turnover 全部为NULL — 迁移前必须确认lab能补齐",
+    "ROE双格式混存 — 迁移后需运行normalizer统一单位",
+    "91%评分是demo数据 — 迁移真实评分后需清理或标记",
+    "两套评分系统并存 — 迁移后需统一评分入口"
+  ],
+  "recommended_first_migration": "market_cap + dividend_yield 补齐 → ROE格式统一 → 核心池真实评分覆盖"
+}

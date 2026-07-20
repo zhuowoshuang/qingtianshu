@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 import json
+import hashlib
 import logging
 import math
 import os
@@ -40,6 +41,8 @@ from app.services.data_credibility import (
 from app.services.financial_periods import normalize_report_date, normalize_report_period_to_date
 from app.services.pipeline_lock import pipeline_lock
 from app.services.scoring import (
+    SCORE_METHOD_VERSION,
+    _score_input_data_version,
     _compute_industry_stats,
     _latest_financial_for_stock,
     _previous_financial_for_stock,
@@ -49,8 +52,9 @@ from app.services.scoring import (
     calculate_trend_score,
     calculate_valuation_score,
     get_rating,
+    score_all_stocks,
 )
-from app.services.signal import generate_signal_for_stock
+from app.services.signal import generate_signal_for_stock, generate_all_signals
 
 logger = logging.getLogger(__name__)
 
@@ -510,8 +514,6 @@ def sync_core_stock_prices(
         "failure_reasons": failure_reasons,
         "details": details,
     }
-
-
 def snapshot_real_pipeline_state(db: Session) -> dict[str, Any]:
     real_score_count = db.query(StockScore).filter(StockScore.score_source == REAL_SCORE_SOURCE).count()
     real_signal_count = db.query(TradeSignal).filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE).count()
@@ -538,7 +540,10 @@ def snapshot_real_pipeline_state(db: Session) -> dict[str, Any]:
 
 def _fetch_financial_worker(provider, symbol: str) -> tuple[str, list[dict[str, Any]] | None, str | None]:
     try:
-        df = fetch_financial_metrics_via_router(symbol)
+        # Respect the provider selected by the caller.  Falling through to the
+        # global router here used to turn an explicit provider failure into a
+        # false success from an unrelated fallback source.
+        df = provider.fetch_financial_metrics(symbol)
     except Exception as exc:
         return symbol, None, str(exc)
     if df is None or getattr(df, "empty", True):
@@ -548,7 +553,9 @@ def _fetch_financial_worker(provider, symbol: str) -> tuple[str, list[dict[str, 
         report_period = str(row.get("report_period") or "").strip()
         if not report_period:
             continue
-        rows.append(dict(row))
+        payload = dict(row)
+        payload["_provider"] = getattr(provider, "provider_name", None) or provider.__class__.__name__
+        rows.append(payload)
     if not rows:
         return symbol, None, "no_report_period_rows"
     return symbol, rows, None
@@ -600,7 +607,17 @@ def refresh_financial_metrics_for_stocks(
             report_period = str(row.get("report_period") or "").strip()
             if not report_period:
                 continue
-            report_date = _normalize_trade_date(row.get("report_date")) or _normalize_report_date(report_period)
+            period_end = _normalize_report_date(report_period)
+            announcement_date = _normalize_trade_date(
+                row.get("announcement_date") or row.get("ann_date") or row.get("publish_date")
+            )
+            collected_at = datetime.now()
+            available_at = (
+                datetime.combine(announcement_date, datetime.min.time())
+                if announcement_date
+                else collected_at
+            )
+            provider_name = str(row.get("_provider") or "unknown")[:50]
             existing = (
                 db.query(FinancialMetric)
                 .filter(
@@ -610,7 +627,15 @@ def refresh_financial_metrics_for_stocks(
                 .first()
             )
             payload = {
-                "report_date": report_date,
+                # report_date remains as a compatibility alias only when an
+                # actual announcement date was supplied by the provider.
+                "report_date": announcement_date,
+                "period_end": period_end,
+                "announcement_date": announcement_date,
+                "available_at": available_at,
+                "provider": provider_name,
+                "availability_confidence": "reported" if announcement_date else "collected",
+                "collected_at": collected_at,
                 "revenue": _safe_float(row.get("revenue")),
                 "revenue_yoy": _safe_float(row.get("revenue_yoy")),
                 "net_profit": _safe_float(row.get("net_profit")),
@@ -625,6 +650,14 @@ def refresh_financial_metrics_for_stocks(
                 "eps": _safe_float(row.get("eps")),
                 "book_value_per_share": _safe_float(row.get("book_value_per_share")),
             }
+            version_payload = {
+                key: value.isoformat() if hasattr(value, "isoformat") else value
+                for key, value in payload.items()
+                if key not in {"collected_at", "available_at", "data_version"}
+            }
+            payload["data_version"] = hashlib.sha256(
+                json.dumps(version_payload, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+            ).hexdigest()[:32]
             if existing:
                 changed = False
                 for key, value in payload.items():
@@ -691,7 +724,7 @@ def backfill_latest_valuation_ratios(
                 valuation_missing_count += 1
                 continue
 
-            latest_financial = _latest_financial_for_stock(db, sample.stock_id, score_date or latest_price.trade_date)
+            latest_financial = _latest_financial_for_stock(db, sample.stock_id, date.today())
             has_valid_close = latest_price.close is not None and latest_price.close > 0
             if not has_valid_close:
                 skipped_no_close += 1
@@ -956,7 +989,7 @@ def generate_real_scores_for_stocks(
                 .order_by(DailyPrice.trade_date.desc())
                 .first()
             )
-            financial = _latest_financial_for_stock(db, sample.stock_id, latest_price_date)
+            financial = _latest_financial_for_stock(db, sample.stock_id, date.today())
             tech = (
                 db.query(TechnicalIndicator)
                 .filter(TechnicalIndicator.stock_id == sample.stock_id, TechnicalIndicator.trade_date <= latest_price_date)
@@ -1010,6 +1043,15 @@ def generate_real_scores_for_stocks(
                 quality_details + valuation_details + growth_details + trend_details + risk_details
             )
 
+            # Once a stock has a formal score, remove every historical demo
+            # score for that stock so downstream "latest" queries cannot pick a
+            # stale demo row from another date.
+            db.query(StockScore).filter(
+                StockScore.stock_id == sample.stock_id,
+                StockScore.score_source == DEMO_SCORE_SOURCE,
+            ).delete(synchronize_session=False)
+            db.flush()
+
             existing = (
                 db.query(StockScore)
                 .filter(
@@ -1037,6 +1079,8 @@ def generate_real_scores_for_stocks(
                 existing.rating = rating
                 existing.reason_summary = reason_summary
                 existing.score_source = REAL_SCORE_SOURCE
+                existing.method_version = SCORE_METHOD_VERSION
+                existing.input_data_version = _score_input_data_version(price, financial, tech)
                 updated += 1
             else:
                 db.add(
@@ -1052,6 +1096,8 @@ def generate_real_scores_for_stocks(
                         rating=rating,
                         reason_summary=reason_summary,
                         score_source=REAL_SCORE_SOURCE,
+                        method_version=SCORE_METHOD_VERSION,
+                        input_data_version=_score_input_data_version(price, financial, tech),
                     )
                 )
                 created += 1
@@ -1158,17 +1204,10 @@ def generate_real_signals_for_stocks(
             continue
 
         try:
-            demo_signals = (
-                db.query(TradeSignal)
-                .filter(
-                    TradeSignal.stock_id == sample.stock_id,
-                    TradeSignal.signal_date == latest_signal_date,
-                    TradeSignal.signal_source == DEMO_SIGNAL_SOURCE,
-                )
-                .all()
-            )
-            for item in demo_signals:
-                db.delete(item)
+            db.query(TradeSignal).filter(
+                TradeSignal.stock_id == sample.stock_id,
+                TradeSignal.signal_source == DEMO_SIGNAL_SOURCE,
+            ).delete(synchronize_session=False)
             db.flush()
 
             signal = generate_signal_for_stock(db, sample.stock_id, latest_signal_date, commit=False)
@@ -1464,3 +1503,215 @@ def real_pipeline_status(db: Session) -> str:
     if snapshot["prices"] > 0:
         return "not_started"
     return "not_started"
+
+
+def backfill_missing_prices(
+    db: Session,
+    *,
+    markets: tuple[str, ...] = ("HK",),
+    limit: int = 500,
+    max_days: int = 180,
+) -> dict[str, Any]:
+    """给指定市场缺行情的股票补抓近 max_days 日日线（港股常 priced=0）。
+
+    独立入口：用户可手动跑一次把港股行情补满，之后每次启动的
+    bootstrap_full_scores_and_signals 就能算港股评分/信号，不必每次启动都爬。
+    链路：港股走 eastmoney provider._fetch_hk_daily（腾讯 -> akshare 回退），
+    A股走 fetch_daily_prices_via_router（tushare/public）。Router 的 tushare 链路对港股代码返回空，
+    故港股必须直接调 eastmoney provider，否则 priced 永远为 0。
+    """
+    provider = get_provider()
+    eastmoney_provider = None
+    try:
+        from app.data_providers.eastmoney_provider import EastMoneyProvider
+        eastmoney_provider = EastMoneyProvider()  # 仅用于港股日线，不替换主 provider
+    except Exception:
+        # 退路：CompositeProvider.fetch_daily_prices 也会按代码长度分流到 _fetch_hk_daily
+        eastmoney_provider = provider
+    today = date.today()
+    backfill_start = today - timedelta(days=max_days)
+
+    target_stocks = (
+        db.query(Stock)
+        .filter(Stock.status == "ACTIVE", Stock.market.in_(markets))
+        .all()
+    )
+    priced_ids = set(
+        r[0] for r in db.query(DailyPrice.stock_id).filter(
+            DailyPrice.stock_id.in_([s.id for s in target_stocks])
+        ).distinct().all()
+    )
+    unpriced = [s for s in target_stocks if s.id not in priced_ids]
+    if limit and limit > 0:
+        unpriced = unpriced[:limit]
+
+    summary: dict[str, Any] = {
+        "markets": list(markets), "attempted": len(unpriced),
+        "success": 0, "failed": 0, "rows": 0,
+    }
+    if not unpriced:
+        logger.info("backfill_missing_prices: no unpriced stocks for markets=%s", markets)
+        return summary
+
+    logger.info(
+        "backfill_missing_prices: %d unpriced stocks for markets=%s (limit=%s, max_days=%d)",
+        len(unpriced), markets, limit, max_days,
+    )
+    import time as _time
+    for idx, stock in enumerate(unpriced):
+        try:
+            # 港股直接走 eastmoney provider（腾讯 -> akshare），router 的 tushare 链路对港股返回空
+            if stock.market == "HK" and eastmoney_provider is not None:
+                df = eastmoney_provider.fetch_daily_prices(stock.symbol, backfill_start, today)
+            else:
+                df = fetch_daily_prices_via_router(stock.symbol, backfill_start, today)
+            if df is None or getattr(df, "empty", True):
+                summary["failed"] += 1
+                continue
+            rows_written = 0
+            for _, row in df.iterrows():
+                trade_date = row["trade_date"]
+                if hasattr(trade_date, "date"):
+                    trade_date = trade_date.date()
+                existing = (
+                    db.query(DailyPrice)
+                    .filter(DailyPrice.stock_id == stock.id, DailyPrice.trade_date == trade_date)
+                    .first()
+                )
+                payload = {
+                    "open": round(float(row["open"]), 2) if row.get("open") is not None else None,
+                    "high": round(float(row["high"]), 2) if row.get("high") is not None else None,
+                    "low": round(float(row["low"]), 2) if row.get("low") is not None else None,
+                    "close": round(float(row["close"]), 2) if row.get("close") is not None else None,
+                    "pre_close": round(float(row["pre_close"]), 2) if row.get("pre_close") not in (None, "") else None,
+                    "volume": round(float(row["volume"]), 0) if row.get("volume") not in (None, "") else 0,
+                    "turnover": round(float(row["turnover"]), 0) if row.get("turnover") not in (None, "") else 0,
+                    "turnover_rate": round(float(row["turnover_rate"]), 2) if row.get("turnover_rate") not in (None, "") else None,
+                    "market_cap": round(float(row["market_cap"]), 0) if row.get("market_cap") not in (None, "") else None,
+                    "pe": round(float(row["pe"]), 2) if row.get("pe") not in (None, "") else None,
+                    "pb": round(float(row["pb"]), 2) if row.get("pb") not in (None, "") else None,
+                    "dividend_yield": round(float(row["dividend_yield"]), 2) if row.get("dividend_yield") not in (None, "") else None,
+                }
+                if existing:
+                    for key, value in payload.items():
+                        setattr(existing, key, value)
+                else:
+                    db.add(DailyPrice(stock_id=stock.id, trade_date=trade_date, **payload))
+                rows_written += 1
+            db.commit()
+            summary["success"] += 1
+            summary["rows"] += rows_written
+        except Exception as exc:
+            db.rollback()
+            summary["failed"] += 1
+            if idx < 5:
+                logger.debug("backfill %s failed: %s", stock.symbol, exc)
+        # 公开数据源限流兜底，港股腾讯链路较快，仍给一个小停顿
+        if idx > 0 and idx % 50 == 0:
+            _time.sleep(0.3)
+    logger.info("backfill_missing_prices done: %s", summary)
+    return summary
+
+
+def bootstrap_full_scores_and_signals(
+    db: Session,
+    *,
+    markets: tuple[str, ...] = ("A_SHARE", "HK"),
+    limit: int | None = None,
+    as_of_date: date | None = None,
+) -> dict[str, Any]:
+    """启动期全量评分+信号生成 — 不走采样器（采样器排除港股且默认限 300），
+
+    直接对指定市场（默认 A股+港股）的全部 ACTIVE 且有行情的股票评分并落信号。
+    与 refresh_daily 的 300 限流水线解耦：启动时保证评分库与研究信号"满"，
+    日常流水线仍做增量刷新。
+
+    缺财务/技术指标的股票（港股常缺财务）仍可基于行情落评分，
+    信号服务的 DATA_INSUFFICIENT gate 会兜住覆盖不足的样本，不误判 SELL。
+    """
+    logger.info("bootstrap full scores/signals for markets=%s starting", markets)
+
+    latest_price_date = db.query(func.max(DailyPrice.trade_date)).scalar()
+    if not latest_price_date:
+        logger.warning("bootstrap skipped: no price data in db")
+        return {"status": "skipped_no_price", "markets": list(markets)}
+
+    target_stocks = (
+        db.query(Stock)
+        .filter(Stock.status == "ACTIVE", Stock.market.in_(markets))
+        .all()
+    )
+    all_stock_map = {s.id: s for s in target_stocks}
+    target_ids = [s.id for s in target_stocks]
+    priced_ids = set(
+        r[0] for r in db.query(DailyPrice.stock_id).filter(DailyPrice.stock_id.in_(target_ids)).distinct().all()
+    )
+    target_priced = [s for s in target_stocks if s.id in priced_ids]
+    logger.info(
+        "bootstrap universe: %d stocks (%d with price) for markets=%s",
+        len(target_stocks), len(target_priced), markets,
+    )
+
+    # ── 启动期行情补抓（默认关闭，避免每次启动都爬全量港股）──
+    # 港股常 priced=0（历史 seed 没跑港股行情）：用户可设 STARTUP_PRICE_BACKFILL_LIMIT>0
+    # 在启动期限量补抓，或单独调 backfill_missing_prices() 一次性把港股行情补满。
+    backfill_limit = int(os.environ.get("STARTUP_PRICE_BACKFILL_LIMIT", "0"))
+    price_backfill_summary = {"attempted": 0, "success": 0, "failed": 0, "rows": 0}
+    if backfill_limit > 0:
+        price_backfill_summary = backfill_missing_prices(
+            db, markets=markets, limit=backfill_limit,
+        )
+        # 重算 latest_price_date 与 priced_ids，让后续评分能纳入新补的行情
+        latest_price_date = db.query(func.max(DailyPrice.trade_date)).scalar()
+        priced_ids = set(
+            r[0] for r in db.query(DailyPrice.stock_id).filter(DailyPrice.stock_id.in_(target_ids)).distinct().all()
+        )
+        target_priced = [s for s in target_stocks if s.id in priced_ids]
+
+    # ── 全量评分（复用 score_all_stocks，它对全量 ACTIVE 评分，不限 market；
+    #     缺财务的港股现在也可基于行情落分）──
+    effective_as_of = as_of_date or latest_price_date
+    if effective_as_of > latest_price_date:
+        raise ValueError("score as_of_date cannot be after the latest available price date")
+    scores = score_all_stocks(
+        db,
+        latest_price_date,
+        financial_as_of_date=effective_as_of,
+        markets=markets,
+        limit=limit,
+    )
+
+    # 按 market 分桶评分覆盖（全库 stock_map，避免逐 score 查库与错分桶）
+    all_stock_map = {s.id: s for s in db.query(Stock).filter(Stock.status == "ACTIVE").all()}
+    score_by_market: dict[str, int] = {}
+    for sc in scores:
+        stock = all_stock_map.get(sc.stock_id)
+        mkt = stock.market if stock else "UNKNOWN"
+        score_by_market[mkt] = score_by_market.get(mkt, 0) + 1
+
+    # ── 全量信号（复用 generate_all_signals，它对当日有评分的股票落信号；
+    #     DATA_INSUFFICIENT 数据质量 gate 兜住覆盖不足的样本）──
+    signals = generate_all_signals(db, latest_price_date, stock_ids=[score.stock_id for score in scores])
+
+    signal_by_market: dict[str, int] = {}
+    for sig in signals:
+        stock = all_stock_map.get(sig.stock_id)
+        mkt = stock.market if stock else "UNKNOWN"
+        signal_by_market[mkt] = signal_by_market.get(mkt, 0) + 1
+
+    logger.info(
+        "bootstrap done: %d scores (%s), %d signals (%s) on score_date=%s",
+        len(scores), score_by_market, len(signals), signal_by_market, latest_price_date,
+    )
+
+    return {
+        "status": "success",
+        "markets": list(markets),
+        "score_date": latest_price_date.isoformat(),
+        "as_of_date": effective_as_of.isoformat(),
+        "score_total": len(scores),
+        "score_by_market": score_by_market,
+        "signal_total": len(signals),
+        "signal_by_market": signal_by_market,
+        "price_backfill": price_backfill_summary,
+    }

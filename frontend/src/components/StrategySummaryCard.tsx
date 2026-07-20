@@ -32,9 +32,8 @@ export default function StrategySummaryCard({ summary }: Props) {
         <p className={`text-2xl font-bold mt-1 ${config.color}`}>{t(config.labelKey)}</p>
       </div>
 
-      <div className="mb-5">
-        <span className="text-caption">{t("strategy.suggestedPosition")}</span>
-        <p className="text-3xl font-bold text-primary-600 mt-1 font-mono">{summary.suggested_position}</p>
+      <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+        正式用户路径仅提供研究观察，不形成建议仓位或交易指令。
       </div>
 
       <div className="mb-5 flex-1">

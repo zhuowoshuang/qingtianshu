@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { TopSignal } from "@/types";
-import { signalTypeLabel, signalTypeClass, renderStars, formatPercent, getChangeColor, marketLabel, sanitizeSignalNarrative } from "@/lib/utils";
+import { signalTypeClass, renderStars, formatPercent, getChangeColor, marketLabel, sanitizeSignalNarrative } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 import GlassCard from "@/components/ui/GlassCard";
 import EmptyState from "@/components/ui/EmptyState";
@@ -29,7 +29,7 @@ export default function SignalTable({ signals }: Props) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-white/[0.06]">
-              {[t("signals.code"), t("signals.name"), t("signals.market"), t("signals.signal"), t("signals.strength"), t("signals.position"), t("stock.signalLogic"), t("stock.riskWarning"), t("signals.latestPrice"), t("stocks.change"), t("common.viewReport")].map((h) => (
+              {[t("signals.code"), t("signals.name"), t("signals.market"), t("signals.signal"), t("signals.strength"), t("stock.signalLogic"), t("stock.riskWarning"), t("signals.latestPrice"), t("stocks.change"), t("common.viewReport")].map((h) => (
                 <th key={h} className="text-left py-3 px-2 text-dark-muted font-medium text-xs">{h}</th>
               ))}
             </tr>
@@ -47,10 +47,9 @@ export default function SignalTable({ signals }: Props) {
                   </span>
                 </td>
                 <td className="py-3 px-2">
-                  <span className={signalTypeClass(s.signal_type)}>{signalTypeLabel(s.signal_type)}</span>
+                  <span className={signalTypeClass(s.research_status || "data_limited")}>{s.research_status_label || "数据不足"}</span>
                 </td>
                 <td className="py-3 px-2 star text-sm">{renderStars(s.signal_strength)}</td>
-                <td className="py-3 px-2 font-mono text-dark-text">{s.suggested_position > 0 ? `${s.suggested_position}%` : "-"}</td>
                 <td className="py-3 px-2 text-xs text-dark-muted max-w-[200px] truncate">
                   {sanitizeSignalNarrative(s.logic)
                     .replace("建议研究关注", "研究关注")

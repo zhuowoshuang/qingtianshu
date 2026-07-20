@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
+# This is a production service module whose public function retains a legacy
+# `test_` prefix. Prevent pytest from treating it as a fixture-based test.
+__test__ = False
+
 
 LLM_PROVIDERS = {"deepseek", "openai", "custom_llm", "llm"}
 DATA_PROVIDERS = {"eastmoney", "akshare", "yahoo", "baostock"}

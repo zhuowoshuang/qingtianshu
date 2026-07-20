@@ -1,7 +1,7 @@
 const zh: Record<string, string> = {
   // App
   "app.name": "清数智算",
-  "app.subtitle": "智能投研工作台",
+  "app.subtitle": "A股决策陪伴工作台",
   "app.description": "A股港股研究辅助系统",
   "app.disclaimer": "本系统仅用于研究和辅助分析，不构成任何投资建议。",
   "app.disclaimer.broker": "券商研报数据来自公开数据源。",
@@ -45,7 +45,7 @@ const zh: Record<string, string> = {
   "common.save": "保存",
   "common.cancel": "取消",
   "common.search": "搜索",
-  "common.searchPlaceholder": "搜索股票、板块、代码（A股+港股）",
+  "common.searchPlaceholder": "搜索A股股票、板块或代码",
   "common.detail": "详情",
   "common.viewReport": "查看报告",
   "common.all": "全部",

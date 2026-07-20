@@ -1,0 +1,134 @@
+﻿file,line,term,user_reachable,decision,evidence
+frontend\src\app\reports\[id]\page.tsx,17,BUY,True,REVIEW,// 数据清洗：None/BUY/WATCH/旧投顾表述 → 中文研究口径
+frontend\src\app\reports\[id]\page.tsx,17,WATCH,True,REVIEW,// 数据清洗：None/BUY/WATCH/旧投顾表述 → 中文研究口径
+frontend\src\app\reports\[id]\page.tsx,22,BUY,True,REVIEW,"BUY: ""高关注"", ADD: ""增强关注"", WATCH: ""观察"", REDUCE: ""风险升高"", SELL: ""回避观察"","
+frontend\src\app\reports\[id]\page.tsx,22,ADD,True,REVIEW,"BUY: ""高关注"", ADD: ""增强关注"", WATCH: ""观察"", REDUCE: ""风险升高"", SELL: ""回避观察"","
+frontend\src\app\reports\[id]\page.tsx,22,WATCH,True,REVIEW,"BUY: ""高关注"", ADD: ""增强关注"", WATCH: ""观察"", REDUCE: ""风险升高"", SELL: ""回避观察"","
+frontend\src\app\reports\[id]\page.tsx,22,REDUCE,True,REVIEW,"BUY: ""高关注"", ADD: ""增强关注"", WATCH: ""观察"", REDUCE: ""风险升高"", SELL: ""回避观察"","
+frontend\src\app\reports\[id]\page.tsx,22,SELL,True,REVIEW,"BUY: ""高关注"", ADD: ""增强关注"", WATCH: ""观察"", REDUCE: ""风险升高"", SELL: ""回避观察"","
+frontend\src\components\SignalDistributionChart.tsx,13,BUY,True,REVIEW,"BUY: ""#10B981"","
+frontend\src\components\SignalDistributionChart.tsx,14,ADD,True,REVIEW,"ADD: ""#3B82F6"","
+frontend\src\components\SignalDistributionChart.tsx,15,WATCH,True,REVIEW,"WATCH: ""#F59E0B"","
+frontend\src\components\SignalDistributionChart.tsx,16,REDUCE,True,REVIEW,"REDUCE: ""#F97316"","
+frontend\src\components\SignalDistributionChart.tsx,17,SELL,True,REVIEW,"SELL: ""#EF4444"","
+frontend\src\components\SignalDistributionChart.tsx,24,BUY,True,REVIEW,"BUY: t(""signal.BUY""),"
+frontend\src\components\SignalDistributionChart.tsx,25,ADD,True,REVIEW,"ADD: t(""signal.ADD""),"
+frontend\src\components\SignalDistributionChart.tsx,26,WATCH,True,REVIEW,"WATCH: t(""signal.WATCH""),"
+frontend\src\components\SignalDistributionChart.tsx,27,REDUCE,True,REVIEW,"REDUCE: t(""signal.REDUCE""),"
+frontend\src\components\SignalDistributionChart.tsx,28,SELL,True,REVIEW,"SELL: t(""signal.SELL""),"
+frontend\src\components\ui\SignalBadge.tsx,10,BUY,True,REVIEW,"BUY: ""shadow-[0_0_8px_rgba(16,185,129,0.3)]"","
+frontend\src\components\ui\SignalBadge.tsx,11,ADD,True,REVIEW,"ADD: ""shadow-[0_0_8px_rgba(59,130,246,0.3)]"","
+frontend\src\components\ui\SignalBadge.tsx,12,WATCH,True,REVIEW,"WATCH: ""shadow-[0_0_8px_rgba(245,158,11,0.3)]"","
+frontend\src\components\ui\SignalBadge.tsx,13,REDUCE,True,REVIEW,"REDUCE: ""shadow-[0_0_8px_rgba(249,115,22,0.3)]"","
+frontend\src\components\ui\SignalBadge.tsx,14,SELL,True,REVIEW,"SELL: ""shadow-[0_0_8px_rgba(239,68,68,0.3)]"","
+backend\app\api\admin.py,695,买入,True,REVIEW,"return False, ""无模拟买入权限"""
+backend\app\api\admin.py,893,suggested_position,True,REVIEW,suggested_position: Optional[float] = None
+backend\app\api\admin.py,894,entry_price,True,REVIEW,entry_price: Optional[float] = None
+backend\app\api\admin.py,895,target_price,True,REVIEW,target_price: Optional[float] = None
+backend\app\api\admin.py,896,stop_loss_price,True,REVIEW,stop_loss_price: Optional[float] = None
+backend\app\api\admin.py,897,holding_period,True,REVIEW,holding_period: Optional[str] = None
+backend\app\api\admin.py,932,suggested_position,True,REVIEW,"""suggested_position"": sig.suggested_position,"
+backend\app\api\admin.py,933,entry_price,True,REVIEW,"""entry_price"": sig.entry_price, ""target_price"": sig.target_price,"
+backend\app\api\admin.py,933,target_price,True,REVIEW,"""entry_price"": sig.entry_price, ""target_price"": sig.target_price,"
+backend\app\api\admin.py,934,stop_loss_price,True,REVIEW,"""stop_loss_price"": sig.stop_loss_price, ""holding_period"": sig.holding_period,"
+backend\app\api\admin.py,934,holding_period,True,REVIEW,"""stop_loss_price"": sig.stop_loss_price, ""holding_period"": sig.holding_period,"
+backend\app\api\admin.py,950,suggested_position,True,REVIEW,"""signal_type"", ""signal_strength"", ""suggested_position"", ""entry_price"","
+backend\app\api\admin.py,950,entry_price,True,REVIEW,"""signal_type"", ""signal_strength"", ""suggested_position"", ""entry_price"","
+backend\app\api\admin.py,951,target_price,True,REVIEW,"""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\admin.py,951,stop_loss_price,True,REVIEW,"""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\admin.py,951,holding_period,True,REVIEW,"""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\admin.py,970,suggested_position,True,REVIEW,if req.suggested_position is not None:
+backend\app\api\admin.py,971,suggested_position,True,REVIEW,sig.suggested_position = req.suggested_position
+backend\app\api\admin.py,972,entry_price,True,REVIEW,if req.entry_price is not None:
+backend\app\api\admin.py,973,entry_price,True,REVIEW,sig.entry_price = req.entry_price
+backend\app\api\admin.py,974,target_price,True,REVIEW,if req.target_price is not None:
+backend\app\api\admin.py,975,target_price,True,REVIEW,sig.target_price = req.target_price
+backend\app\api\admin.py,976,stop_loss_price,True,REVIEW,if req.stop_loss_price is not None:
+backend\app\api\admin.py,977,stop_loss_price,True,REVIEW,sig.stop_loss_price = req.stop_loss_price
+backend\app\api\admin.py,978,holding_period,True,REVIEW,if req.holding_period is not None:
+backend\app\api\admin.py,979,holding_period,True,REVIEW,sig.holding_period = req.holding_period
+backend\app\api\reports.py,38,BUY,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,ADD,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,REDUCE,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,SELL,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,买入,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,加仓,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,卖出,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,38,减仓,True,REVIEW,"""BUY"", ""ADD"", ""REDUCE"", ""SELL"", ""买入"", ""加仓"", ""减仓"", ""卖出"","
+backend\app\api\reports.py,39,suggested_position,True,REVIEW,"""建议仓位"", ""入场价"", ""目标价"", ""止损价"", ""持有周期"", ""suggested_position"","
+backend\app\api\reports.py,40,entry_price,True,REVIEW,"""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\reports.py,40,target_price,True,REVIEW,"""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\reports.py,40,stop_loss_price,True,REVIEW,"""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\reports.py,40,holding_period,True,REVIEW,"""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"","
+backend\app\api\reports.py,60,suggested_position,True,REVIEW,"if key not in {""suggested_position"", ""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"", ""signal_type""}"
+backend\app\api\reports.py,60,entry_price,True,REVIEW,"if key not in {""suggested_position"", ""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"", ""signal_type""}"
+backend\app\api\reports.py,60,target_price,True,REVIEW,"if key not in {""suggested_position"", ""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"", ""signal_type""}"
+backend\app\api\reports.py,60,stop_loss_price,True,REVIEW,"if key not in {""suggested_position"", ""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"", ""signal_type""}"
+backend\app\api\reports.py,60,holding_period,True,REVIEW,"if key not in {""suggested_position"", ""entry_price"", ""target_price"", ""stop_loss_price"", ""holding_period"", ""signal_type""}"
+backend\app\api\signals.py,28,BUY,True,REVIEW,"# 正式研究信号（formal）契约：signal_source=real_calculated 且 signal_type ∈ {BUY,ADD,WATCH}"
+backend\app\api\signals.py,28,ADD,True,REVIEW,"# 正式研究信号（formal）契约：signal_source=real_calculated 且 signal_type ∈ {BUY,ADD,WATCH}"
+backend\app\api\signals.py,28,WATCH,True,REVIEW,"# 正式研究信号（formal）契约：signal_source=real_calculated 且 signal_type ∈ {BUY,ADD,WATCH}"
+backend\app\api\signals.py,29,REDUCE,True,REVIEW,"# 风险观察样本（risk）契约：signal_type ∈ {SELL,REDUCE,DATA_INSUFFICIENT} 或 total_score<55"
+backend\app\api\signals.py,29,SELL,True,REVIEW,"# 风险观察样本（risk）契约：signal_type ∈ {SELL,REDUCE,DATA_INSUFFICIENT} 或 total_score<55"
+backend\app\api\signals.py,29,DATA_INSUFFICIENT,True,REVIEW,"# 风险观察样本（risk）契约：signal_type ∈ {SELL,REDUCE,DATA_INSUFFICIENT} 或 total_score<55"
+backend\app\api\signals.py,30,BUY,True,REVIEW,"FORMAL_TYPES = (""BUY"", ""ADD"", ""WATCH"")"
+backend\app\api\signals.py,30,ADD,True,REVIEW,"FORMAL_TYPES = (""BUY"", ""ADD"", ""WATCH"")"
+backend\app\api\signals.py,30,WATCH,True,REVIEW,"FORMAL_TYPES = (""BUY"", ""ADD"", ""WATCH"")"
+backend\app\api\signals.py,31,REDUCE,True,REVIEW,"RISK_TYPES = (""SELL"", ""REDUCE"", ""DATA_INSUFFICIENT"")"
+backend\app\api\signals.py,31,SELL,True,REVIEW,"RISK_TYPES = (""SELL"", ""REDUCE"", ""DATA_INSUFFICIENT"")"
+backend\app\api\signals.py,31,DATA_INSUFFICIENT,True,REVIEW,"RISK_TYPES = (""SELL"", ""REDUCE"", ""DATA_INSUFFICIENT"")"
+backend\app\api\signals.py,33,BUY,True,REVIEW,# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+backend\app\api\signals.py,33,ADD,True,REVIEW,# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+backend\app\api\signals.py,33,WATCH,True,REVIEW,# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+backend\app\api\signals.py,33,REDUCE,True,REVIEW,# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+backend\app\api\signals.py,33,SELL,True,REVIEW,# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+backend\app\api\signals.py,33,DATA_INSUFFICIENT,True,REVIEW,# 全局优先级排序键（越小越靠前）：formal=BUY→ADD→WATCH，risk=SELL→REDUCE→DATA_INSUFFICIENT
+backend\app\api\signals.py,34,BUY,True,REVIEW,"_FORMAL_RANK = {""BUY"": 0, ""ADD"": 1, ""WATCH"": 2}"
+backend\app\api\signals.py,34,ADD,True,REVIEW,"_FORMAL_RANK = {""BUY"": 0, ""ADD"": 1, ""WATCH"": 2}"
+backend\app\api\signals.py,34,WATCH,True,REVIEW,"_FORMAL_RANK = {""BUY"": 0, ""ADD"": 1, ""WATCH"": 2}"
+backend\app\api\signals.py,35,REDUCE,True,REVIEW,"_RISK_RANK = {""SELL"": 0, ""REDUCE"": 1, ""DATA_INSUFFICIENT"": 2}"
+backend\app\api\signals.py,35,SELL,True,REVIEW,"_RISK_RANK = {""SELL"": 0, ""REDUCE"": 1, ""DATA_INSUFFICIENT"": 2}"
+backend\app\api\signals.py,35,DATA_INSUFFICIENT,True,REVIEW,"_RISK_RANK = {""SELL"": 0, ""REDUCE"": 1, ""DATA_INSUFFICIENT"": 2}"
+backend\app\api\signals.py,90,BUY,True,REVIEW,"signal_type: str = Query(None, description=""信号类型: BUY/ADD/WATCH/REDUCE/SELL""),"
+backend\app\api\signals.py,90,ADD,True,REVIEW,"signal_type: str = Query(None, description=""信号类型: BUY/ADD/WATCH/REDUCE/SELL""),"
+backend\app\api\signals.py,90,WATCH,True,REVIEW,"signal_type: str = Query(None, description=""信号类型: BUY/ADD/WATCH/REDUCE/SELL""),"
+backend\app\api\signals.py,90,REDUCE,True,REVIEW,"signal_type: str = Query(None, description=""信号类型: BUY/ADD/WATCH/REDUCE/SELL""),"
+backend\app\api\signals.py,90,SELL,True,REVIEW,"signal_type: str = Query(None, description=""信号类型: BUY/ADD/WATCH/REDUCE/SELL""),"
+backend\app\api\signals.py,104,BUY,True,REVIEW,formal 分区默认按 BUY→ADD→WATCH 优先级，同类按 signal_strength DESC。
+backend\app\api\signals.py,104,ADD,True,REVIEW,formal 分区默认按 BUY→ADD→WATCH 优先级，同类按 signal_strength DESC。
+backend\app\api\signals.py,104,WATCH,True,REVIEW,formal 分区默认按 BUY→ADD→WATCH 优先级，同类按 signal_strength DESC。
+backend\app\api\signals.py,105,REDUCE,True,REVIEW,risk 分区默认按 SELL→REDUCE→DATA_INSUFFICIENT 优先级。
+backend\app\api\signals.py,105,SELL,True,REVIEW,risk 分区默认按 SELL→REDUCE→DATA_INSUFFICIENT 优先级。
+backend\app\api\signals.py,105,DATA_INSUFFICIENT,True,REVIEW,risk 分区默认按 SELL→REDUCE→DATA_INSUFFICIENT 优先级。
+backend\app\api\signals.py,243,REDUCE,True,REVIEW,"TradeSignal.signal_type == ""REDUCE"","
+backend\app\api\signals.py,253,SELL,True,REVIEW,"TradeSignal.signal_type == ""SELL"","
+backend\app\api\signals.py,263,REDUCE,True,REVIEW,"if signal_type_value not in {""REDUCE"", ""SELL""}:"
+backend\app\api\signals.py,263,SELL,True,REVIEW,"if signal_type_value not in {""REDUCE"", ""SELL""}:"
+backend\app\api\signals.py,279,SELL,True,REVIEW,"key=lambda item: (0 if item.get(""signal_type"") == ""SELL"" else 1, item.get(""score"") or 999, item.get(""symbol"") or """"),"
+backend\app\api\stocks.py,57,REDUCE,True,REVIEW,"_RISK_ELEVATED_TYPES = (""REDUCE"", ""SELL"")"
+backend\app\api\stocks.py,57,SELL,True,REVIEW,"_RISK_ELEVATED_TYPES = (""REDUCE"", ""SELL"")"
+backend\app\api\stocks.py,58,REDUCE,True,REVIEW,"_REAL_OBSERVATION_SIGNAL_TYPES = (""REDUCE"", ""SELL"", ""DATA_INSUFFICIENT"")"
+backend\app\api\stocks.py,58,SELL,True,REVIEW,"_REAL_OBSERVATION_SIGNAL_TYPES = (""REDUCE"", ""SELL"", ""DATA_INSUFFICIENT"")"
+backend\app\api\stocks.py,58,DATA_INSUFFICIENT,True,REVIEW,"_REAL_OBSERVATION_SIGNAL_TYPES = (""REDUCE"", ""SELL"", ""DATA_INSUFFICIENT"")"
+backend\app\api\stocks.py,335,BUY,True,REVIEW,"rating: str | None = Query(None, description=""研究评级: BUY / ADD / WATCH / REDUCE / SELL""),"
+backend\app\api\stocks.py,335,ADD,True,REVIEW,"rating: str | None = Query(None, description=""研究评级: BUY / ADD / WATCH / REDUCE / SELL""),"
+backend\app\api\stocks.py,335,WATCH,True,REVIEW,"rating: str | None = Query(None, description=""研究评级: BUY / ADD / WATCH / REDUCE / SELL""),"
+backend\app\api\stocks.py,335,REDUCE,True,REVIEW,"rating: str | None = Query(None, description=""研究评级: BUY / ADD / WATCH / REDUCE / SELL""),"
+backend\app\api\stocks.py,335,SELL,True,REVIEW,"rating: str | None = Query(None, description=""研究评级: BUY / ADD / WATCH / REDUCE / SELL""),"
+backend\app\api\stocks.py,357,BUY,True,REVIEW,"""priority_research"": ""BUY"","
+backend\app\api\stocks.py,358,WATCH,True,REVIEW,"""observe"": ""WATCH"","
+backend\app\api\stocks.py,359,REDUCE,True,REVIEW,"""risk_review"": ""REDUCE"","
+backend\app\api\stocks.py,360,DATA_INSUFFICIENT,True,REVIEW,"""data_limited"": ""DATA_INSUFFICIENT"","
+backend\app\api\stocks.py,850,REDUCE,True,REVIEW,"if tsig in (""REDUCE"", ""SELL""):"
+backend\app\api\stocks.py,850,SELL,True,REVIEW,"if tsig in (""REDUCE"", ""SELL""):"
+backend\app\api\stocks.py,1549,BUY,True,REVIEW,"holding_map = {""BUY"": ""3-6个月"", ""ADD"": ""2-4个月"", ""WATCH"": ""-"", ""REDUCE"": ""逐步减仓"", ""SELL"": ""立即""}"
+backend\app\api\stocks.py,1549,ADD,True,REVIEW,"holding_map = {""BUY"": ""3-6个月"", ""ADD"": ""2-4个月"", ""WATCH"": ""-"", ""REDUCE"": ""逐步减仓"", ""SELL"": ""立即""}"
+backend\app\api\stocks.py,1549,WATCH,True,REVIEW,"holding_map = {""BUY"": ""3-6个月"", ""ADD"": ""2-4个月"", ""WATCH"": ""-"", ""REDUCE"": ""逐步减仓"", ""SELL"": ""立即""}"
+backend\app\api\stocks.py,1549,REDUCE,True,REVIEW,"holding_map = {""BUY"": ""3-6个月"", ""ADD"": ""2-4个月"", ""WATCH"": ""-"", ""REDUCE"": ""逐步减仓"", ""SELL"": ""立即""}"
+backend\app\api\stocks.py,1549,SELL,True,REVIEW,"holding_map = {""BUY"": ""3-6个月"", ""ADD"": ""2-4个月"", ""WATCH"": ""-"", ""REDUCE"": ""逐步减仓"", ""SELL"": ""立即""}"
+backend\app\api\stocks.py,1549,减仓,True,REVIEW,"holding_map = {""BUY"": ""3-6个月"", ""ADD"": ""2-4个月"", ""WATCH"": ""-"", ""REDUCE"": ""逐步减仓"", ""SELL"": ""立即""}"
+backend\app\api\stocks.py,1560,suggested_position,True,REVIEW,"suggested_position=position,"
+backend\app\api\stocks.py,1561,entry_price,True,REVIEW,"entry_price=entry,"
+backend\app\api\stocks.py,1562,target_price,True,REVIEW,"target_price=target,"
+backend\app\api\stocks.py,1563,stop_loss_price,True,REVIEW,"stop_loss_price=stop_loss,"
+backend\app\api\stocks.py,1564,holding_period,True,REVIEW,"holding_period=holding_map.get(sig_type, ""-""),"

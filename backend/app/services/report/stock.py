@@ -2,6 +2,8 @@
 个股深度分析报告生成模块 — 清数智算量化分析系统
 从20年华尔街投资专家视角生成专业级个股研究报告
 """
+from __future__ import annotations
+
 from datetime import date, datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -20,7 +22,7 @@ from app.services.report.utils import (
     quality_comment, valuation_comment, growth_comment,
     trend_comment, risk_comment,
 )
-from app.services.scoring import _latest_financial_for_stock
+from app.services.scoring import _financial_sort_date, _latest_financial_for_stock
 
 
 # ==================== 个股深度分析报告（8000+字专业版）====================
@@ -37,7 +39,8 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
     ).first()
     if not score:
         score = db.query(StockScore).filter(
-            StockScore.stock_id == stock_id
+            StockScore.stock_id == stock_id,
+            StockScore.score_date <= report_date,
         ).order_by(StockScore.score_date.desc()).first()
 
     signal = db.query(TradeSignal).filter(
@@ -45,29 +48,36 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
     ).first()
     if not signal:
         signal = db.query(TradeSignal).filter(
-            TradeSignal.stock_id == stock_id
+            TradeSignal.stock_id == stock_id,
+            TradeSignal.signal_date <= report_date,
         ).order_by(TradeSignal.signal_date.desc()).first()
 
     latest_price = db.query(DailyPrice).filter(
-        DailyPrice.stock_id == stock_id
+        DailyPrice.stock_id == stock_id,
+        DailyPrice.trade_date <= report_date,
     ).order_by(DailyPrice.trade_date.desc()).first()
 
     prices_20 = db.query(DailyPrice).filter(
-        DailyPrice.stock_id == stock_id
+        DailyPrice.stock_id == stock_id,
+        DailyPrice.trade_date <= report_date,
     ).order_by(DailyPrice.trade_date.desc()).limit(20).all()
 
     prices_60 = db.query(DailyPrice).filter(
-        DailyPrice.stock_id == stock_id
+        DailyPrice.stock_id == stock_id,
+        DailyPrice.trade_date <= report_date,
     ).order_by(DailyPrice.trade_date.desc()).limit(60).all()
 
-    financials = sorted(
-        db.query(FinancialMetric).filter(FinancialMetric.stock_id == stock_id).all(),
-        key=lambda item: ((item.report_date or date.min), item.id or 0),
-        reverse=True,
-    )[:4]
+    financials = [
+        item
+        for item in db.query(FinancialMetric).filter(FinancialMetric.stock_id == stock_id).all()
+        if _financial_sort_date(item) is not None and _financial_sort_date(item) <= report_date
+    ]
+    financials.sort(key=lambda item: (_financial_sort_date(item), item.id or 0), reverse=True)
+    financials = financials[:4]
 
     tech = db.query(TechnicalIndicator).filter(
-        TechnicalIndicator.stock_id == stock_id
+        TechnicalIndicator.stock_id == stock_id,
+        TechnicalIndicator.trade_date <= report_date,
     ).order_by(TechnicalIndicator.trade_date.desc()).first()
 
     peers = db.query(Stock).filter(
@@ -81,7 +91,7 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
         from sqlalchemy import func as sqlfunc
         latest_score_sq = db.query(
             StockScore.stock_id, sqlfunc.max(StockScore.score_date).label("max_date")
-        ).filter(StockScore.stock_id.in_(peer_ids)).group_by(StockScore.stock_id).subquery()
+        ).filter(StockScore.stock_id.in_(peer_ids), StockScore.score_date <= report_date).group_by(StockScore.stock_id).subquery()
         peer_score_records = db.query(StockScore).join(
             latest_score_sq,
             (StockScore.stock_id == latest_score_sq.c.stock_id) &
@@ -91,7 +101,7 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
         # 批量查询同行最新价格（消除 N+1）
         latest_price_sq = db.query(
             DailyPrice.stock_id, sqlfunc.max(DailyPrice.trade_date).label("max_date")
-        ).filter(DailyPrice.stock_id.in_(peer_ids)).group_by(DailyPrice.stock_id).subquery()
+        ).filter(DailyPrice.stock_id.in_(peer_ids), DailyPrice.trade_date <= report_date).group_by(DailyPrice.stock_id).subquery()
         peer_price_records = db.query(DailyPrice).join(
             latest_price_sq,
             (DailyPrice.stock_id == latest_price_sq.c.stock_id) &
@@ -147,7 +157,7 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
 
 ### 1.1 公司简介
 
-**{stock.name}**（{stock.symbol}.{stock.exchange}）是一家在{stock.exchange}上市的{stock.industry}行业龙头企业，隶属于{stock.sector}板块。作为{market_label}市场的重要标的，{stock.name}在{stock.industry}领域具有显著的市场影响力和竞争优势。
+**{stock.name}**（{stock.symbol}.{stock.exchange}）是在{stock.exchange}上市的{stock.industry or '未分类'}行业公司，当前数据库板块标记为{stock.sector or '未分类'}。本报告不依据模板预设其行业地位，竞争力结论仅基于后续可追溯指标。
 
 ### 1.2 行业地位分析
 
@@ -158,7 +168,7 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
         total_peers = len(peer_scores) + 1
         md += f"在同行业 {total_peers} 家可比公司中，{stock.name}综合评分排名第 **{rank}** 位"
         if rank == 1:
-            md += "，为行业内最优标的，具备绝对的竞争优势。"
+            md += "，在当前可比样本的量化评分中居首；该排名不等同于市场份额或竞争壁垒结论。"
         elif rank <= total_peers * 0.3:
             md += "，处于行业前列，具备较强的竞争力和市场话语权。"
         elif rank <= total_peers * 0.6:
@@ -535,7 +545,7 @@ def generate_stock_report(db: Session, stock_id: int, report_date: date) -> Repo
         md += f"\n### 7.2 竞争力评估\n\n"
         md += f"在 {len(all_peers)} 家同行业公司中，{stock.name}综合评分排名第 **{rank}** 位。"
         if rank == 1:
-            md += "作为行业龙头，具备绝对的竞争优势和定价权。"
+            md += "当前可比样本评分居前，但是否具备竞争优势和定价权仍需由市场份额、客户结构与毛利率等证据验证。"
         elif rank <= len(all_peers) * 0.3:
             md += "处于行业前列，具备较强的竞争力和成长潜力。"
         elif rank <= len(all_peers) * 0.6:

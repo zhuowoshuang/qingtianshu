@@ -1,0 +1,10 @@
+{
+  "pattern_id": 1,
+  "user_id": 3,
+  "user_confirmed": true,
+  "evidence_reflection_ids": [1],
+  "original_text": "价格发生明显变化时，我需要先确认公司事实是否发生变化。",
+  "disabled": true,
+  "use_in_future_context": false,
+  "excluded_from_ai_context": true
+}

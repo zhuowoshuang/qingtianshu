@@ -1,0 +1,14 @@
+{
+  "mode": "preview",
+  "allowed_environments": ["isolated_acceptance", "development", "test"],
+  "production_behavior": "Preview is disabled. The URL parameter preview=1 is ignored because NEXT_PUBLIC_APP_ENV resolves to production.",
+  "storage": "browser session only; no API write and no database write",
+  "records": [
+    {"symbol":"300308","stock_name":"中际旭创","source":"system_candidate","status":"priority_research"},
+    {"symbol":"300059","stock_name":"东方财富","source":"system_candidate","status":"priority_research"},
+    {"symbol":"601138","stock_name":"工业富联","source":"system_candidate","status":"pending_review"},
+    {"symbol":"002142","stock_name":"宁波银行","source":"user_added","status":"observe"},
+    {"symbol":"601881","stock_name":"中国银河","source":"system_candidate+user_added","status":"priority_research"},
+    {"symbol":"000333","stock_name":"美的集团","source":"risk_change","status":"risk_review"}
+  ]
+}

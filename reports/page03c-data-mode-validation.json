@@ -1,0 +1,12 @@
+{
+  "formal_path": "/backtest",
+  "preview_path": "/backtest?preview=1",
+  "formal_data_mode": "empty",
+  "formal_preview_marker": false,
+  "formal_fixture_fallback": false,
+  "preview_data_mode": "preview",
+  "preview_marker": true,
+  "preview_allowed_environments": ["isolated_acceptance", "development", "test"],
+  "production_preview_enabled": false,
+  "formal_query_filters": ["A_SHARE", "real_market", "system_candidate", "qualified_candidate", "current_strategy_version", "research_date >= 2026-07-10"]
+}

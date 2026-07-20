@@ -3,6 +3,8 @@ A 股 + 港股核心股票池
 涵盖各行业龙头、高关注度标的，共 300+ 只
 用于种子数据初始化和搜索扩展
 """
+from __future__ import annotations
+
 
 A_SHARE_STOCKS = [
     # ===== 白酒 =====

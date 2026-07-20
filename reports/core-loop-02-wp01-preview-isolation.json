@@ -1,0 +1,11 @@
+{
+  "formal_routes_fallback_to_preview": false,
+  "preview_requires_explicit_query": "preview=1",
+  "preview_allowed_environments": [
+    "development",
+    "isolated_acceptance"
+  ],
+  "production_preview_allowed": false,
+  "frontend_contract_module": "frontend/src/lib/researchPreviewMode.ts",
+  "verified_by": "backend/tests/test_wp01_preview_isolation.py and frontend researchPreviewMode.test.ts"
+}

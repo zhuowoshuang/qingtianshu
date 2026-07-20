@@ -11,9 +11,9 @@ if settings.DATABASE_URL.startswith("sqlite"):
 else:
     # PostgreSQL/MySQL 生产级连接池配置
     engine_kwargs = {
-        "pool_size": 10,          # 常驻连接数
-        "max_overflow": 20,       # 溢出连接数（pool_size + max_overflow = 最大并发）
-        "pool_timeout": 30,       # 获取连接的超时时间（秒）
+        "pool_size": settings.DB_POOL_SIZE,
+        "max_overflow": settings.DB_MAX_OVERFLOW,
+        "pool_timeout": settings.DB_POOL_TIMEOUT_SECONDS,
         "pool_recycle": 1800,     # 连接回收时间（秒），防止数据库侧断开
         "pool_pre_ping": True,    # 每次取连接前先 ping，剔除失效连接
     }

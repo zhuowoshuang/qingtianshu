@@ -1,0 +1,14 @@
+{
+  "user_id": 3,
+  "user": "Analyst",
+  "confirmed_memories": 1,
+  "pending_review_tasks": 0,
+  "completed_reflections": 1,
+  "confirmed_patterns": 1,
+  "enabled_patterns": 0,
+  "weekly_reflections": 1,
+  "data_as_of": "2026-07-15",
+  "expected_latest_completed_session": "2026-07-17",
+  "data_state": "stale",
+  "message": "数据更新滞后，当前使用最近一次可用快照。"
+}

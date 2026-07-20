@@ -12,6 +12,7 @@ class TestSignalType:
             "total_score": 88.0, "quality_score": 26.0,
             "valuation_score": 18.0, "growth_score": 18.0,
             "trend_score": 18.0, "risk_score": 8.0,
+            "calculation_mode": "full_fundamental",
         })()
         sig_type, strength, logic = determine_signal_type(score)
         assert sig_type == "BUY"
@@ -24,6 +25,7 @@ class TestSignalType:
             "total_score": 20.0, "quality_score": 5.0,
             "valuation_score": 5.0, "growth_score": 3.0,
             "trend_score": 3.0, "risk_score": 4.0,
+            "calculation_mode": "full_fundamental",
         })()
         sig_type, strength, logic = determine_signal_type(score)
         assert sig_type == "SELL"
@@ -34,6 +36,7 @@ class TestSignalType:
             "total_score": 30.0, "quality_score": 15.0,
             "valuation_score": 10.0, "growth_score": 10.0,
             "trend_score": 3.0, "risk_score": 5.0,
+            "calculation_mode": "full_fundamental",
         })()
         sig_type, strength, logic = determine_signal_type(score)
         assert sig_type == "WATCH"

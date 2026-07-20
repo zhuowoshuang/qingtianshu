@@ -9,7 +9,7 @@ export interface MarketIndex {
 export interface StrategySummary {
   market_status: string;
   market_status_label?: string;
-  suggested_position: string;
+  suggested_position?: string;
   core_strategy: string;
   judgement_basis?: string[];
   risk_warning: string;
@@ -21,7 +21,9 @@ export interface TopSignal {
   market: string;
   signal_type: string;
   signal_strength: number;
-  suggested_position: number;
+  suggested_position?: number;
+  research_status?: "priority_research" | "observe" | "risk_review" | "data_limited" | "not_available";
+  research_status_label?: string;
   logic: string;
   risk: string[];
   latest_close: number | null;
@@ -259,6 +261,16 @@ export interface SignalListResponse {
   section?: string;
   sort?: string;
   items: SignalItem[];
+  data_status?: "available" | "partial" | "insufficient" | "stale" | "failed" | "not_ready";
+  calculation_mode?: string;
+  as_of?: string | null;
+  batch_id?: string | null;
+  source?: string | null;
+  coverage?: number | null;
+  missing_fields?: string[];
+  is_stale?: boolean;
+  method_version?: string | null;
+  confidence?: number | null;
   message?: string | null;
   risk_observation_count?: number;
   risk_observation_summary?: {
@@ -328,6 +340,8 @@ export interface StockLibraryItem {
   signal_type?: string | null;
   signal_label?: string | null;
   signal_strength?: number | null;
+  research_status?: "priority_research" | "observe" | "risk_review" | "data_limited" | "not_available";
+  research_status_label?: string | null;
   total_score: number | null;
   quality_score: number | null;
   valuation_score: number | null;
@@ -349,6 +363,14 @@ export interface StockLibraryItem {
   display_tier_label?: string;
   primary_low_score_reason?: string | null;
   blocking_reasons?: string[];
+  data_status?: string;
+  calculation_mode?: string;
+  completeness_score?: number | null;
+  missing_fields?: string[];
+  method_version?: string | null;
+  batch_id?: string | null;
+  as_of?: string | null;
+  signal_scope?: string;
 }
 
 export interface StockLibraryResponse {
@@ -360,6 +382,16 @@ export interface StockLibraryResponse {
   sort?: string;
   real_calculated_count?: number;
   items: StockLibraryItem[];
+  data_status?: string;
+  calculation_mode?: string;
+  as_of?: string | null;
+  batch_id?: string | null;
+  source?: string | null;
+  coverage?: number | null;
+  missing_fields?: string[];
+  is_stale?: boolean;
+  method_version?: string | null;
+  confidence?: number | null;
   summary: {
     rated_stocks: number;
     rated_records_total?: number;
@@ -478,6 +510,13 @@ export interface ReportItem {
   created_at: string;
   report_data_status?: string;
   score_source_used?: string | null;
+  category?: "daily_candidate" | "stock_research" | "strategy_validation";
+  data_as_of?: string | null;
+  source_batch_id?: number | null;
+  candidate_item_id?: number | null;
+  generation_status?: "completed" | "partial" | "failed";
+  is_archived?: boolean;
+  archived_at?: string | null;
 }
 
 export interface ResearchReportItem {
@@ -658,6 +697,170 @@ export interface BacktestResult {
   };
 }
 
+export interface BacktestTaskResponse {
+  task_id: string;
+  request_id?: string | null;
+  status: "pending" | "running" | "partially_completed" | "completed" | "failed" | "cancelled" | "expired";
+  current_step?: string | null;
+  queued?: boolean;
+  queue_name?: string | null;
+  worker_id?: string | null;
+  cancel_requested?: boolean;
+  error?: string | null;
+  result?: BacktestResult;
+  idempotent_reuse?: boolean;
+  queue_position_upper_bound?: number;
+}
+
+export interface CandidateScenario {
+  horizon: string;
+  sample_size: number;
+  return_p20: number | null;
+  return_p50: number | null;
+  return_p80: number | null;
+  up_ratio: number | null;
+  down_ratio: number | null;
+  benchmark_outperform_ratio: number | null;
+  industry_outperform_ratio: number | null;
+  sample_start: string | null;
+  sample_end: string | null;
+  result_status: string;
+}
+
+export interface CandidateItem {
+  id: number;
+  symbol: string;
+  name: string;
+  sector: string | null;
+  rank: number;
+  role: string;
+  total_score: number | null;
+  factor_breakdown: Record<string, number | null> | null;
+  positive_reasons: string[];
+  risk_reasons: string[];
+  avg_amount_20d: number | null;
+  liquidity_percentile_20d: number | null;
+  calculation_mode: string | null;
+  data_status: string;
+  qualification_status?: string;
+  detail: Record<string, unknown>;
+  scenarios: CandidateScenario[];
+  realized_outcomes: Array<{ horizon: string; entry_method: string; entry_price: number | null; exit_price: number | null; actual_return: number | null; benchmark_return: number | null; industry_return: number | null; result_status: string }>;
+}
+
+export interface CandidateBatchResponse {
+  id: number;
+  research_date: string;
+  generated_at: string | null;
+  data_as_of: string | null;
+  batch_type: string;
+  strategy_version: string;
+  portfolio_mode: "concentrated" | "diversified";
+  status: string;
+  reason: string | null;
+  candidate_count?: number;
+  failure_reason?: string | null;
+  source_scope?: string;
+  display_mode?: "current" | "latest_available" | "historical_replay" | "not_generated" | "no_qualified_candidates" | "failed";
+  expected_signal_date?: string | null;
+  actual_signal_date?: string | null;
+  target_open_date?: string | null;
+  fallback_reason?: string | null;
+  environment_mode?: string;
+  data_nature?: string;
+  data_source_name?: string | null;
+  is_test_sample?: boolean;
+  items: CandidateItem[];
+}
+
+export interface CandidateBacktestSummary {
+  data_status: string;
+  strategy_version: string;
+  start_date: string | null;
+  end_date: string | null;
+  benchmark: string;
+  batch_count: number;
+  candidate_count: number;
+  total_return: number | null;
+  benchmark_return: number | null;
+  excess_return: number | null;
+  max_drawdown: number | null;
+  annualized_volatility: number | null;
+  sharpe_ratio: number | null;
+  win_rate: number | null;
+  profit_loss_ratio: number | null;
+  horizons: Record<string, { count: number; average_return: number | null; median_return: number | null }>;
+  execution_methods: Record<string, string>;
+}
+
+export interface StrategyValidationPeriodStatistic {
+  status: "available" | "sample_insufficient" | string;
+  sample_size: number;
+  return_p20: number | null;
+  return_p50: number | null;
+  return_p80: number | null;
+  positive_ratio: number | null;
+}
+
+export interface StrategyValidationSummary {
+  status: "ready" | "partial" | "not_ready" | string;
+  data_mode: "real" | "preview" | "empty" | "partial" | "failed" | string;
+  validation_stage: "batch_replay_only" | "cross_batch_statistics" | string;
+  metadata: {
+    strategy_version: string;
+    validation_start: string | null;
+    validation_end: string | null;
+    portfolio_mode: "concentrated" | "diversified" | string;
+    data_as_of: string | null;
+    data_nature: string;
+    price_basis: string;
+    minimum_distribution_sample: number;
+    formal_data_only: boolean;
+  };
+  batch_summary: { batch_count: number; candidate_count: number; completed_batch_count: number; completed_outcome_count: number; latest_batch_date: string | null };
+  outcome_completion: Record<"next_open" | "holding_3d" | "holding_5d" | "holding_10d", number>;
+  statistics_readiness: Record<"next_open" | "holding_3d" | "holding_5d" | "holding_10d", { sample_size: number; minimum_required: number; is_ready: boolean }>;
+  period_statistics: Record<"next_open" | "holding_3d" | "holding_5d" | "holding_10d", StrategyValidationPeriodStatistic>;
+  maturity: Record<"next_open" | "holding_3d" | "holding_5d" | "holding_10d", {
+    available_outcome_count: number;
+    remaining_to_distribution: number;
+    distribution_ready: boolean;
+  }>;
+  unavailable_metrics: string[];
+}
+
+export interface StrategyValidationReplayOption {
+  batch_id: number;
+  research_date: string;
+  portfolio_mode: "concentrated" | "diversified" | string;
+  status: string;
+  candidate_count: number;
+  completed_outcome_count: number;
+  data_as_of: string | null;
+  data_nature: string;
+}
+
+export interface StrategyValidationReplayItem {
+  candidate_item_id: number;
+  symbol: string;
+  stock_name: string;
+  sector: string | null;
+  signal_date: string;
+  target_open_date: string | null;
+  portfolio_mode: string;
+  reasons: string[];
+  recent_three_closes: number[] | null;
+  scenarios: Record<string, StrategyValidationPeriodStatistic>;
+  outcomes: Record<string, { status: string; actual_return: number | null; result_position: string }>;
+  data_status: string;
+  price_basis: string;
+}
+
+export interface StrategyValidationReplay {
+  batch: Omit<StrategyValidationReplayOption, "candidate_count" | "completed_outcome_count"> & { strategy_version: string };
+  items: StrategyValidationReplayItem[];
+}
+
 export interface SimulateHolding {
   symbol: string;
   buy_date: string;
@@ -816,6 +1019,10 @@ export interface StrategyPoolResponse {
 export interface ReportListResponse {
   items: ReportItem[];
   total: number;
+  page?: number;
+  page_size?: number;
+  total_pages?: number;
+  data_as_of?: string | null;
 }
 
 export interface ResearchReportListResponse {
@@ -1011,6 +1218,17 @@ export interface StockLatestScore {
   risk_score?: number | null;
   reason_summary?: string | null;
   data_completeness?: number;
+  completeness_score?: number | null;
+  calculation_mode?: string | null;
+  data_status?: string | null;
+  as_of?: string | null;
+  batch_id?: string | null;
+  source?: string | null;
+  missing_fields?: string[];
+  is_stale?: boolean;
+  method_version?: string | null;
+  confidence?: number | null;
+  signal_scope?: string | null;
   note?: string;
   message?: string;
 }
@@ -1396,6 +1614,9 @@ export interface DashboardFourBoardsResponse {
     generatedAt: string;
     scoringAsOf: string | null;
     dataStatus: "ready" | "partial";
+    readiness?: "ready" | "partial_ready" | "cross_date" | "stale" | "insufficient" | "failed";
+    batchId?: string | null;
+    methodVersion?: string | null;
     notes: string[];
     cacheHit?: boolean;
     cacheTtlSeconds?: number;
@@ -1460,6 +1681,9 @@ export interface DashboardFourBoardsResponse {
     valuationCoverage: number;
     scoreCoverage: number;
     industryCoverage: number;
+    coverageDefinitions?: Record<string, { numerator: number; denominator: number; asOf: string | null }>;
+    crossDate?: boolean;
+    readiness?: string;
     note: string;
     warnings: string[];
   };

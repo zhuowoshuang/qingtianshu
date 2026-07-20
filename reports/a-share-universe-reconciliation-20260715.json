@@ -1,0 +1,15 @@
+{
+  "database": "F:\\tools\\融资衔 - 副本\\backend\\stock_agent.db",
+  "cutoff": "2026-07-15",
+  "official_source": "akshare.stock_info_a_code_name",
+  "official_active_count": 5529,
+  "active_before": 5529,
+  "to_add": 0,
+  "to_reactivate": 0,
+  "to_deactivate": 0,
+  "write_enabled": true,
+  "active_after": 5521,
+  "pending_after_cutoff": 8,
+  "industry_covered_after": 5521,
+  "known_backup": "F:\\tools\\融资衔 - 副本\\backend\\backups\\stock_agent_before_a_share_cutoff_20260716_102207.db"
+}

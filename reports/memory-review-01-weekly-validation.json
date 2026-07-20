@@ -1,0 +1,19 @@
+{
+  "weekly_reflection_id": 1,
+  "user_id": 3,
+  "period_start": "2026-07-12",
+  "period_end": "2026-07-18",
+  "data_as_of": "2026-07-15",
+  "status": "confirmed",
+  "user_confirmed": true,
+  "counts": {
+    "new_memories": 1,
+    "completed_reflections": 1,
+    "judgment_changes": 1,
+    "focus_stocks": 1,
+    "unresolved_questions": 0
+  },
+  "sample_state": "insufficient",
+  "fake_pattern_generated": false,
+  "trading_advice_present": false
+}

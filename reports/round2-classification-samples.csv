@@ -1,0 +1,82 @@
+﻿score_id,symbol,score_date,stored_mode,expected_mode,classification_match,completeness_score,missing_fields,financial_rows,financial_required_missing,valuation_missing,technical_rows,price_rows_as_of,as_of,batch_id,rating,score_source
+741,000001,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,4,163,2026-07-01,score-2026-07-01,SELL,real_calculated
+742,000002,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""pe\""]""",8,,pe,4,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+743,000006,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+744,000007,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+745,000008,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+746,000009,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+747,000011,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+748,000012,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+749,000014,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+750,000017,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+751,000019,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+752,000020,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+753,000021,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,118,2026-07-01,score-2026-07-01,REDUCE,real_calculated
+754,000025,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+755,000026,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+756,000027,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+757,000028,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+758,000029,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+759,000030,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+760,000031,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+761,000032,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+762,000034,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+763,000035,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+764,000036,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+765,000037,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+766,000039,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+776,000776,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,4,163,2026-07-01,score-2026-07-01,REDUCE,real_calculated
+782,001239,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\""]""",8,gross_margin,,4,116,2026-07-01,score-2026-07-01,SELL,real_calculated
+783,001280,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""financial.revenue_yoy\"", \""financial.net_profit_yoy\""]""",8,gross_margin,,2,116,2026-07-01,score-2026-07-01,SELL,real_calculated
+785,001330,2026-07-01,partial_fundamental,partial_fundamental,True,0.5,"""[\""financial.gross_margin\"", \""pe\""]""",8,gross_margin,pe,4,116,2026-07-01,score-2026-07-01,SELL,real_calculated
+767,000063,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+768,000089,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+769,000333,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+770,000538,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+771,000568,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,118,2026-07-01,score-2026-07-01,SELL,real_calculated
+772,000596,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+773,000625,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+774,000651,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+775,000661,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+777,000786,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+778,000799,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,2,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+779,000858,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,115,2026-07-01,score-2026-07-01,REDUCE,real_calculated
+780,000888,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,1,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+781,000895,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,1,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+784,001298,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+787,001979,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,1,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+788,002001,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,1,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+789,002007,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,1,115,2026-07-01,score-2026-07-01,SELL,real_calculated
+807,603173,2026-07-01,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,140,2026-07-01,score-2026-07-01,SELL,real_calculated
+1451,000858,2026-07-08,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,118,2026-07-08,score-2026-07-08,ADD,real_calculated
+6208,000858,2026-07-09,full_fundamental,full_fundamental,True,1.0,"""[]""",8,,,4,119,2026-07-09,score-2026-07-09,SELL,real_calculated
+1766,002108,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,99,117,2026-07-08,score-2026-07-08,WATCH,real_calculated
+1904,002252,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,99,118,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3152,300566,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,3,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3204,300619,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,3,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3278,300695,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,3,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3301,300720,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,3,167,2026-07-08,score-2026-07-08,REDUCE,real_calculated
+3313,300733,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3314,300735,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3320,300741,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3321,300743,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3323,300746,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3324,300747,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,REDUCE,real_calculated
+3325,300748,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3328,300751,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,REDUCE,real_calculated
+3329,300752,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3332,300756,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3334,300758,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,REDUCE,real_calculated
+3337,300761,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3339,300763,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3347,300772,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3348,300773,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3349,300774,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3350,300775,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3354,300779,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3358,300783,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3359,300784,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3360,300785,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3362,300787,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3363,300788,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\"", \""pb\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",pb,149,167,2026-07-08,score-2026-07-08,WATCH,real_calculated
+3773,301234,2026-07-08,price_driven,price_driven,True,0.25,"""[\""financial\""]""",0,"roe,operating_cashflow,gross_margin,debt_ratio,revenue_yoy,net_profit_yoy",,147,166,2026-07-08,score-2026-07-08,WATCH,real_calculated

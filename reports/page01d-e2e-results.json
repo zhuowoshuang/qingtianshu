@@ -1,0 +1,171 @@
+{
+  "results": [
+    {
+      "name": "ready",
+      "width": 1440,
+      "height": 900,
+      "overflow": true
+    },
+    {
+      "name": "desktop1024",
+      "width": 1024,
+      "height": 768,
+      "overflow": true
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "height": 1024,
+      "overflow": true
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844,
+      "overflow": true
+    }
+  ],
+  "page_checks": {
+    "todayCandidateHeadings": 1,
+    "aShareSearchBoxes": 1,
+    "hongKongCopyOnCandidateSurface": false,
+    "candidateCards": 5,
+    "nextOpenScenarioCount": 5
+  },
+  "api_requests": [
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=diversified",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/replay?research_date=2026-07-10&portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/research-list?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/tracking?page_size=100",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/candidates/today?portfolio_mode=concentrated",
+      "status": 500
+    }
+  ],
+  "injected_failure_console_errors": 1,
+  "unexpected_console_error_count": 0
+}

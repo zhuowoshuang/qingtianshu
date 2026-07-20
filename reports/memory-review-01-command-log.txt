@@ -1,0 +1,40 @@
+MEMORY-REVIEW-01 command log
+
+[migration isolated copy]
+alembic upgrade head -> first run failed: ValueError Constraint must have a name
+root cause: SQLite batch migration added cyclic unnamed FK
+fix: review_task_id columns changed to indexed plain integer; ownership and consistency enforced in service
+alembic upgrade head -> exit 0
+alembic downgrade e5f6a7b8c9d0 -> exit 0
+alembic upgrade head -> exit 0
+
+[real migration]
+alembic upgrade head -> exit 0, revision f6a7b8c9d0e1
+python -m app.commands.migrate_memory_review_legacy (run twice) -> exit 0, 0 candidates, 0 creates, source text changes 0
+
+[backend]
+python -m compileall -q app -> exit 0
+python -m pytest -q tests/test_memory_review_workbench.py tests/test_memory_review_migration.py -> exit 0, 7 passed, 0 failed, 0 skipped, 2 warnings, 9.34s
+python -m pytest -q (first full run) -> timed out at 124s; failure retained
+python -m pytest -q (rerun) -> exit 0, 418 passed, 0 failed, 2 skipped, 17 warnings, 249.48s
+
+[frontend]
+npm run typecheck -> exit 0
+npm test -- --run src/app/memories/__tests__/page.test.tsx -> exit 0, 5 passed
+npm test -- --run -> exit 0, 9 files / 28 passed, 0 failed, 5.38s
+npm run lint -> exit 0, 0 errors, 2 existing no-img-element warnings
+node scripts/next-production.mjs build -> exit 0, /memories 11.4 kB
+
+[git]
+git diff --check -> exit 0; only pre-existing CRLF conversion warnings
+git diff -- frontend/src/app/dashboard/page.tsx -> no output
+
+[runtime]
+backend 127.0.0.1:8001 PID 3880; /api/health degraded: database ok, redis unavailable
+frontend 127.0.0.1:4101 PID 31164; HTTP 200
+frontend final command: node scripts/next-production.mjs start -p 4101
+
+[browser]
+independent Chromium attempt -> failed because bundled headless browser executable missing
+in-app browser viewport validation -> 1024 passed; 768 first failed at 806/768 then passed 768/768; 390 passed
+browser viewport service later timed out twice; exact-size evidence gap retained

@@ -1,0 +1,26 @@
+{
+  "database": "F:\\tools\\融资衔 - 副本\\backend\\stock_agent.db",
+  "market": "A_SHARE",
+  "start": "2026-07-16",
+  "cutoff": "2026-07-17",
+  "stocks": 3725,
+  "write_enabled": true,
+  "requested_provider": "baostock",
+  "missing_only": true,
+  "universe_rule": "market=A_SHARE,status=ACTIVE,six_digit_numeric_symbol",
+  "backup": "F:\\tools\\融资衔 - 副本\\backend\\backups\\stock_agent_before_a_share_cutoff_20260719_161510.db",
+  "completed": 3725,
+  "failed": 0,
+  "empty": 4,
+  "fetched_rows": 7438,
+  "inserted_rows": 7434,
+  "enriched_rows": 4,
+  "providers": {
+    "baostock_qfq": 3400,
+    "empty": 4,
+    "sina_daily": 321
+  },
+  "max_trade_date": "2026-07-17",
+  "cutoff_stock_coverage": 5514,
+  "failure_samples": []
+}

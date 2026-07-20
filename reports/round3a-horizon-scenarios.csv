@@ -1,0 +1,4 @@
+research_date,symbol,horizon,sample_size,return_p20,return_p50,return_p80,up_ratio,benchmark_outperform_ratio,result_status
+NOT_VERIFIED,,T+3,,,,,,,runtime_dependencies_unavailable
+NOT_VERIFIED,,T+5,,,,,,,runtime_dependencies_unavailable
+NOT_VERIFIED,,T+10,,,,,,,runtime_dependencies_unavailable

@@ -1,0 +1,20 @@
+{
+  "status": "slides_recorded",
+  "backend": "built-in image tool",
+  "sample": "origin_image/slide_04.png",
+  "history": [
+    {
+      "from": "sample_approved_full_generation_in_progress",
+      "to": "slides_dispatched",
+      "at": "2026-07-18T10:32:19Z",
+      "note": "all slide jobs dispatched"
+    },
+    {
+      "from": "slides_dispatched",
+      "to": "slides_recorded",
+      "at": "2026-07-18T10:32:21Z",
+      "note": "all slide images recorded"
+    }
+  ],
+  "updated_at": "2026-07-18T10:32:21Z"
+}

@@ -1,4 +1,6 @@
 """股票相关 API"""
+from __future__ import annotations
+
 from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import and_, case, func, or_
@@ -29,6 +31,9 @@ from app.services.data_credibility import (
     build_data_readiness,
     score_is_real,
     score_label,
+    research_display_label,
+    research_status_for_signal,
+    research_status_label,
 )
 from app.services.company_news_service import get_company_news_summary
 from app.services.earnings_signal_service import get_earnings_signal
@@ -41,6 +46,7 @@ from app.services.scoring import (
     calculate_trend_score_v2,
 )
 from app.services.score_diagnostics import diagnose_real_scores, diagnose_single_stock_score
+from app.services.data_availability import build_availability_ledger
 
 router = APIRouter(prefix="/api/stocks", tags=["股票"])
 
@@ -70,6 +76,123 @@ _READINESS_LABELS = {
     "demo_only": "仅演示评分",
     "mixed_partial": "部分数据就绪",
 }
+
+
+@router.get("/presets")
+def stock_presets(
+    db: Session = Depends(get_db),
+    user=Depends(get_member_user),
+):
+    """快速预设接口：返回前10只评分最高的股票（仅数据库查询，无外部API）。
+
+    用于首屏秒加载。使用两步查询策略：先取 top 10 ID，再批量查价格，避免 130 万行 window function。
+    """
+    latest_date = (
+        db.query(func.max(StockScore.score_date))
+        .filter(StockScore.score_source == REAL_SCORE_SOURCE)
+        .scalar()
+    )
+    if not latest_date:
+        return {"items": [], "source": "presets", "batch_date": None}
+
+    # Step 1: 取评分最高的前10只股票的 ID（快速索引扫描）
+    top_ids = [
+        row[0]
+        for row in db.query(Stock.id)
+        .join(StockScore, StockScore.stock_id == Stock.id)
+        .filter(
+            StockScore.score_source == REAL_SCORE_SOURCE,
+            StockScore.score_date == latest_date,
+            Stock.status != "DELETED",
+        )
+        .order_by(StockScore.total_score.desc())
+        .limit(10)
+        .all()
+    ]
+
+    if not top_ids:
+        return {"items": [], "source": "presets", "batch_date": str(latest_date)}
+
+    # Step 2: 批量获取最新行情（前10最小数据集）
+    price_rows = (
+        db.query(DailyPrice)
+        .filter(DailyPrice.stock_id.in_(top_ids))
+        .order_by(DailyPrice.stock_id, DailyPrice.trade_date.desc())
+        .all()
+    )
+    price_map: dict[int, DailyPrice] = {}
+    for p in price_rows:
+        if p.stock_id not in price_map or p.trade_date > price_map[p.stock_id].trade_date:
+            price_map[p.stock_id] = p
+
+    # Step 3: 批量获取股票和评分
+    stock_rows = {s.id: s for s in db.query(Stock).filter(Stock.id.in_(top_ids)).all()}
+    score_rows = {
+        s.stock_id: s
+        for s in db.query(StockScore).filter(
+            StockScore.stock_id.in_(top_ids),
+            StockScore.score_source == REAL_SCORE_SOURCE,
+            StockScore.score_date == latest_date,
+        ).all()
+    }
+
+    items = []
+    for stock_id in top_ids:
+        stock = stock_rows.get(stock_id)
+        score = score_rows.get(stock_id)
+        price = price_map.get(stock_id)
+        if not stock or not score:
+            continue
+        items.append({
+            "stock_id": stock.id,
+            "symbol": stock.symbol,
+            "name": stock.name,
+            "market": stock.market,
+            "exchange": stock.exchange,
+            "industry": stock.industry,
+            "total_score": score.total_score,
+            "quality_score": score.quality_score,
+            "valuation_score": score.valuation_score,
+            "growth_score": score.growth_score,
+            "trend_score": score.trend_score,
+            "risk_score": score.risk_score,
+            "rating": score.rating,
+            "rating_label": research_status_label(research_status_for_signal(score.rating)),
+            "research_status": research_status_for_signal(score.rating),
+            "research_status_label": research_status_label(research_status_for_signal(score.rating)),
+            "latest_close": price.close if price else None,
+            "change_pct": None,
+            "pe": price.pe if price else None,
+            "pb": price.pb if price else None,
+            "score_date": str(score.score_date) if score.score_date else None,
+            "score_source": score.score_source,
+            "completeness_score": score.completeness_score,
+            "calculation_mode": score.calculation_mode,
+            "batch_id": score.batch_id,
+            "as_of": str(score.as_of) if score.as_of else None,
+            "method_version": score.method_version,
+            "reason_summary": sanitize_research_text(score.reason_summary) if score.reason_summary else None,
+            "missing_fields": score.missing_fields or [],
+            "display_tier": "formal_real",
+            "display_tier_label": "正式真实",
+        })
+
+    count = (
+        db.query(func.count(StockScore.id))
+        .filter(
+            StockScore.score_source == REAL_SCORE_SOURCE,
+            StockScore.score_date == latest_date,
+        )
+        .scalar()
+    )
+
+    return {
+        "items": items,
+        "source": "presets",
+        "batch_date": str(latest_date) if latest_date else None,
+        "total_scored": count or 0,
+        "disclaimer": "预设热门标的，仅研究观察，不构成投资建议。",
+    }
 
 
 def _latest_signal_id_subquery(db: Session, *, real_only: bool, name: str):
@@ -347,6 +470,14 @@ def list_stocks(
     分页在过滤与排序后执行。返回真实 total 与 totalPages。
     """
     include_demo = include_demo_enabled(include_demo)
+    # Formal callers use research statuses; legacy rating values remain an
+    # internal compatibility adapter at the API boundary.
+    rating = {
+        "priority_research": "BUY",
+        "observe": "WATCH",
+        "risk_review": "REDUCE",
+        "data_limited": "DATA_INSUFFICIENT",
+    }.get(rating, rating)
     latest_real_score_date = (
         db.query(func.max(StockScore.score_date))
         .filter(StockScore.score_source == REAL_SCORE_SOURCE)
@@ -447,6 +578,12 @@ def list_stocks(
                 StockScore.risk_score,
                 StockScore.rating,
                 StockScore.score_source,
+                StockScore.calculation_mode,
+                StockScore.completeness_score,
+                StockScore.missing_fields,
+                StockScore.batch_id,
+                StockScore.as_of,
+                StockScore.method_version,
                 StockScore.score_date,
                 StockScore.reason_summary,
                 TradeSignal.signal_type,
@@ -505,6 +642,12 @@ def list_stocks(
                 StockScore.risk_score,
                 StockScore.rating,
                 StockScore.score_source,
+                StockScore.calculation_mode,
+                StockScore.completeness_score,
+                StockScore.missing_fields,
+                StockScore.batch_id,
+                StockScore.as_of,
+                StockScore.method_version,
                 StockScore.score_date,
                 StockScore.reason_summary,
                 TradeSignal.signal_type,
@@ -683,6 +826,35 @@ def list_stocks(
             .group_by(DailyPrice.stock_id)
             .subquery("page_latest_price")
         )
+        previous_page_trade_date_subquery = (
+            db.query(
+                DailyPrice.stock_id.label("stock_id"),
+                func.max(DailyPrice.trade_date).label("previous_trade_date"),
+            )
+            .join(
+                latest_page_trade_date_subquery,
+                and_(
+                    DailyPrice.stock_id == latest_page_trade_date_subquery.c.stock_id,
+                    DailyPrice.trade_date < latest_page_trade_date_subquery.c.latest_trade_date,
+                ),
+            )
+            .group_by(DailyPrice.stock_id)
+            .subquery("page_previous_trade_date")
+        )
+        previous_page_price_subquery = (
+            db.query(
+                DailyPrice.stock_id.label("stock_id"),
+                DailyPrice.close.label("previous_close"),
+            )
+            .join(
+                previous_page_trade_date_subquery,
+                and_(
+                    DailyPrice.stock_id == previous_page_trade_date_subquery.c.stock_id,
+                    DailyPrice.trade_date == previous_page_trade_date_subquery.c.previous_trade_date,
+                ),
+            )
+            .subquery("page_previous_price")
+        )
         page_price_count_subquery = (
             db.query(
                 DailyPrice.stock_id.label("stock_id"),
@@ -700,10 +872,12 @@ def list_stocks(
                 DailyPrice.pb.label("pb"),
                 DailyPrice.trade_date.label("trade_date"),
                 DailyPrice.turnover_rate.label("turnover_rate"),
+                previous_page_price_subquery.c.previous_close,
                 func.coalesce(page_price_count_subquery.c.price_count, 0).label("price_count"),
             )
             .select_from(latest_page_price_subquery)
             .join(DailyPrice, DailyPrice.id == latest_page_price_subquery.c.latest_price_id)
+            .outerjoin(previous_page_price_subquery, previous_page_price_subquery.c.stock_id == DailyPrice.stock_id)
             .outerjoin(page_price_count_subquery, page_price_count_subquery.c.stock_id == DailyPrice.stock_id)
             .all()
         )
@@ -714,6 +888,7 @@ def list_stocks(
                 "pb": row.pb,
                 "trade_date": row.trade_date,
                 "turnover_rate": row.turnover_rate,
+                "previous_close": row.previous_close,
                 "price_count": int(row.price_count or 0),
             }
             for row in page_price_rows
@@ -729,6 +904,7 @@ def list_stocks(
                 "pb": getattr(row, "pb", None),
                 "trade_date": getattr(row, "trade_date", None),
                 "turnover_rate": getattr(row, "turnover_rate", None),
+                "previous_close": getattr(row, "previous_close", None),
                 "price_count": int(getattr(row, "price_count", 0) or 0),
             },
         )
@@ -743,11 +919,17 @@ def list_stocks(
         tscore = getattr(row, "total_score", None)
         vs = getattr(row, "valuation_score", None)
         ssrc = getattr(row, "score_source", None)
+        calculation_mode = getattr(row, "calculation_mode", None) or "unknown"
+        completeness_score = getattr(row, "completeness_score", None)
+        missing_fields = getattr(row, "missing_fields", None) or []
+        score_batch_id = getattr(row, "batch_id", None)
         fin_cnt = getattr(row, "financial_count", 0) or 0
         tech_cnt = getattr(row, "technical_count", 0) or 0
         demo_cnt = getattr(row, "has_demo_score", 0) or 0
         reason = getattr(row, "reason_summary", None)
         sdate = getattr(row, "score_date", None)
+        score_as_of = getattr(row, "as_of", None) or sdate
+        method_version = getattr(row, "method_version", None)
         sigdate = getattr(row, "signal_date", None)
         rating = getattr(row, "rating", None)
         sigstrength = getattr(row, "signal_strength", None)
@@ -757,6 +939,11 @@ def list_stocks(
             raw_change = logic_json.get("change_pct")
             if isinstance(raw_change, (int, float)):
                 price_change = raw_change
+        if price_change is None:
+            latest_close = price_payload.get("latest_close")
+            previous_close = price_payload.get("previous_close")
+            if isinstance(latest_close, (int, float)) and isinstance(previous_close, (int, float)) and previous_close != 0:
+                price_change = round((latest_close / previous_close - 1) * 100, 4)
 
         risk_flags = []
         stock_name = row.name or ""
@@ -817,11 +1004,10 @@ def list_stocks(
                 "market": getattr(row, "market", None),
                 "exchange": getattr(row, "exchange", None),
                 "industry": sanitize_research_text(getattr(row, "industry", None)) if getattr(row, "industry", None) else None,
-                "rating": rating,
-                "rating_label": signal_display_label(rating) if rating and ssrc == REAL_SCORE_SOURCE else score_label(ssrc),
-                "signal_type": tsig,
-                "signal_label": signal_display_label(tsig) if tsig else None,
-                "signal_strength": sigstrength,
+                "rating_label": research_status_label(research_status_for_signal(rating or tsig)) if ssrc == REAL_SCORE_SOURCE else score_label(ssrc),
+                "research_status": research_status_for_signal(rating or tsig),
+                "research_status_label": research_status_label(research_status_for_signal(rating or tsig)),
+                "signal_label": research_status_label(research_status_for_signal(tsig)) if tsig else None,
                 "total_score": tscore if ssrc == REAL_SCORE_SOURCE else None,
                 "quality_score": qs if ssrc == REAL_SCORE_SOURCE else None,
                 "valuation_score": vs if ssrc == REAL_SCORE_SOURCE else None,
@@ -836,6 +1022,14 @@ def list_stocks(
                 "reason_summary": "该股票暂无真实评分，数据待补齐" if ssrc != REAL_SCORE_SOURCE else sanitize_research_text(reason),
                 "score_source": ssrc or UNKNOWN_SCORE_SOURCE,
                 "score_label": score_label(ssrc),
+                "calculation_mode": calculation_mode,
+                "completeness_score": completeness_score,
+                "missing_fields": missing_fields,
+                "method_version": method_version,
+                "batch_id": score_batch_id,
+                "as_of": str(score_as_of) if score_as_of else None,
+                "data_status": "available" if calculation_mode == "full_fundamental" else "partial" if calculation_mode in {"partial_fundamental", "price_driven"} else "insufficient",
+                "signal_scope": "research_only",
                 "valuation_status": valuation_readiness(price_payload["pe"], price_payload["pb"]),
                 "risk_flags": risk_flags[:3],
                 "coverage_level": coverage_level,
@@ -886,7 +1080,27 @@ def list_stocks(
             "real_highest_score": round(float(diagnostics_summary_row.real_highest_score or 0), 1) if diagnostics_summary_row.real_highest_score else 0,
             "include_demo": include_demo,
         },
+        "data_status": "available" if items and all(item.get("calculation_mode") == "full_fundamental" for item in items) else "partial" if items else "insufficient",
+        "calculation_mode": "mixed" if len({item.get("calculation_mode") for item in items}) > 1 else (items[0].get("calculation_mode") if items else "insufficient"),
+        "as_of": str(latest_real_score_date) if latest_real_score_date else None,
+        "batch_id": f"score-{latest_real_score_date}" if latest_real_score_date else None,
+        "source": "database",
+        "coverage": (sum((item.get("completeness_score") or 0) for item in items) / len(items)) if items else 0,
+        "missing_fields": sorted({field for item in items for field in (item.get("missing_fields") or [])}),
+        "is_stale": False,
+        "method_version": next((item.get("method_version") for item in items if item.get("method_version")), None),
+        "confidence": (sum((item.get("completeness_score") or 0) for item in items) / len(items)) if items else 0,
     }
+
+
+@router.get("/availability")
+def stock_availability(
+    include_items: bool = Query(True, description="是否返回逐证券 availability 明细"),
+    db: Session = Depends(get_db),
+    user=Depends(get_member_user),
+):
+    """Return the read-only all-universe availability ledger for research users."""
+    return build_availability_ledger(db, include_items=include_items)
 
 
 @router.get("/search")
@@ -1639,6 +1853,15 @@ def get_stock_detail(symbol: str, db: Session = Depends(get_db)):
         has_score=score is not None,
         score_source=getattr(score, "score_source", None),
     )
+    score_mode = getattr(score, "calculation_mode", None) or "unknown"
+    readiness["calculation_mode"] = score_mode
+    if latest_price is not None:
+        if score_mode == "full_fundamental":
+            readiness["readiness_level"] = "ready_full"
+        elif score_mode in {"partial_fundamental", "price_driven"}:
+            readiness["readiness_level"] = score_mode
+        elif score is not None:
+            readiness["readiness_level"] = "insufficient"
     data_coverage = get_stock_data_coverage(db, symbol)
     diagnostics = diagnose_single_stock_score(db, symbol)
 
@@ -1673,6 +1896,16 @@ def get_stock_detail(symbol: str, db: Session = Depends(get_db)):
         "coverage_level": data_coverage.get("coverage_level"),
         "readiness_label": data_coverage.get("readiness_label"),
         "blocking_reasons": data_coverage.get("blocking_reasons", []),
+        "data_status": "available" if score_mode == "full_fundamental" else "partial" if score_mode in {"partial_fundamental", "price_driven"} else "insufficient",
+        "calculation_mode": score_mode,
+        "as_of": _as_str(getattr(score, "as_of", None) or getattr(score, "score_date", None)),
+        "batch_id": getattr(score, "batch_id", None),
+        "source": "database",
+        "coverage": getattr(score, "completeness_score", None),
+        "missing_fields": getattr(score, "missing_fields", None) or data_coverage.get("blocking_reasons", []),
+        "is_stale": False,
+        "method_version": getattr(score, "method_version", None),
+        "confidence": getattr(score, "completeness_score", None),
         "diagnostics": diagnostics,
         "trace": score_trace,
         "latest_price": {
@@ -1752,8 +1985,8 @@ def get_stock_detail(symbol: str, db: Session = Depends(get_db)):
             "trend": score.trend_score,
             "trend_v2": trend_score_v2,
             "risk": score.risk_score,
-            "rating": score.rating,
-            "rating_label": signal_display_label(score.rating) if score_is_real(score.score_source) else score_label(score.score_source),
+        "research_status": research_status_for_signal(score.rating),
+        "research_status_label": research_status_label(research_status_for_signal(score.rating)),
             "reason": sanitize_research_text(score.reason_summary) if score_is_real(score.score_source) else "当前评分来源为演示评分，正式结果待真实评分生成。",
             "date": _as_str(score.score_date),
             "score_source": getattr(score, "score_source", UNKNOWN_SCORE_SOURCE),
@@ -1761,14 +1994,9 @@ def get_stock_detail(symbol: str, db: Session = Depends(get_db)):
             "trace": score_trace,
         } if score else None,
         "signal": {
-            "type": signal.signal_type,
-            "type_label": signal_display_label(signal.signal_type),
-            "strength": signal.signal_strength,
-            "position": signal.suggested_position,
-            "entry_price": signal.entry_price,
-            "target_price": signal.target_price,
-            "stop_loss": signal.stop_loss_price,
-            "holding_period": signal.holding_period,
+            "research_status": research_status_for_signal(signal.signal_type),
+            "research_status_label": research_status_label(research_status_for_signal(signal.signal_type)),
+            "signal_scope": "research_only",
             "logic": sanitize_nested_payload(signal.logic_json),
             "risk": sanitize_nested_payload(signal.risk_json),
             "date": _as_str(signal.signal_date),
@@ -1856,8 +2084,8 @@ def get_stock_latest_score(
         "industry": stock.industry,
         "unavailable": False,
         "total_score": score.total_score,
-        "rating": score.rating,
-        "rating_label": signal_display_label(score.rating) if score.rating else None,
+        "research_status": research_status_for_signal(score.rating),
+        "research_status_label": research_status_label(research_status_for_signal(score.rating)),
         "score_date": str(score.score_date),
         "score_source": score.score_source,
         "valuation_score": score.valuation_score,
@@ -1866,6 +2094,17 @@ def get_stock_latest_score(
         "trend_score": score.trend_score,
         "risk_score": score.risk_score,
         "reason_summary": sanitize_research_text(score.reason_summary),
-        "data_completeness": completeness,
+        "data_completeness": round((score.completeness_score or 0) * 100, 1),
+        "completeness_score": score.completeness_score,
+        "calculation_mode": score.calculation_mode or "unknown",
+        "data_status": "available" if score.calculation_mode == "full_fundamental" else "partial" if score.calculation_mode in {"partial_fundamental", "price_driven"} else "insufficient",
+        "as_of": str(score.as_of or score.score_date) if (score.as_of or score.score_date) else None,
+        "batch_id": score.batch_id,
+        "source": "database",
+        "missing_fields": score.missing_fields or [],
+        "is_stale": False,
+        "method_version": score.method_version,
+        "confidence": score.completeness_score,
+        "signal_scope": "research_only",
         "note": "观察分用于结构化整理研究信息，不构成投资建议。",
     }

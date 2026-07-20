@@ -224,7 +224,7 @@ def test_stock_library_summary_respects_filters_and_excludes_demo():
 
     rating_body = _fetch(client, token, rating="ADD", page=1, page_size=20, sort="score_desc")
     assert rating_body["total"] == 2
-    assert all(item["rating"] == "ADD" for item in rating_body["items"])
+    assert all(item["research_status"] == "priority_research" for item in rating_body["items"])
 
     score_body = _fetch(client, token, min_score=55, max_score=76, page=1, page_size=20, sort="score_desc")
     assert score_body["total"] == 4

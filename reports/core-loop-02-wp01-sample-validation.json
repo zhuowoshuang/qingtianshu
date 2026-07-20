@@ -1,0 +1,55 @@
+{
+  "sample_protocol_version": "rolling_window_v2",
+  "minimum_required": 30,
+  "sample_type": "same_stock_rolling_window",
+  "condition_matching": false,
+  "overlap_disclosed": true,
+  "independent_strategy_batch_count_is_not_stock_count": true,
+  "by_horizon": [
+    {
+      "horizon": "NEXT_OPEN",
+      "scenario_count": 15,
+      "min_valid": 184,
+      "max_valid": 185,
+      "mature_count": 15,
+      "overlapping_count": 0,
+      "max_independent_batches": 0
+    },
+    {
+      "horizon": "T+10",
+      "scenario_count": 15,
+      "min_valid": 175,
+      "max_valid": 176,
+      "mature_count": 15,
+      "overlapping_count": 2380,
+      "max_independent_batches": 0
+    },
+    {
+      "horizon": "T+1_INTRADAY",
+      "scenario_count": 15,
+      "min_valid": 184,
+      "max_valid": 185,
+      "mature_count": 15,
+      "overlapping_count": 0,
+      "max_independent_batches": 0
+    },
+    {
+      "horizon": "T+3",
+      "scenario_count": 15,
+      "min_valid": 182,
+      "max_valid": 183,
+      "mature_count": 15,
+      "overlapping_count": 1830,
+      "max_independent_batches": 0
+    },
+    {
+      "horizon": "T+5",
+      "scenario_count": 15,
+      "min_valid": 180,
+      "max_valid": 181,
+      "mature_count": 15,
+      "overlapping_count": 2170,
+      "max_independent_batches": 0
+    }
+  ]
+}

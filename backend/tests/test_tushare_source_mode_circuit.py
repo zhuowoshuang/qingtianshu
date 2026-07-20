@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -86,6 +87,51 @@ def test_snapshot_includes_source_mode_fields():
     assert "sourceMode" in snap
     assert "endpointHost" in snap
     assert "apiName" in snap
+
+
+def test_snapshot_all_does_not_deadlock():
+    """Reading all circuit states must never block the status endpoint."""
+    from app.services.data_provider import proxy_circuit_breaker as cb
+
+    key = cb.build_circuit_key("official", "api.tushare.pro", "daily")
+    cb.record_success(key=key, duration_ms=12)
+    result: list[dict] = []
+
+    worker = threading.Thread(target=lambda: result.append(cb.snapshot_all()), daemon=True)
+    worker.start()
+    worker.join(timeout=1)
+
+    assert not worker.is_alive(), "snapshot_all deadlocked while re-entering the circuit lock"
+    assert result and result[0][key]["status"] == "closed"
+
+
+def test_repeated_empty_responses_open_a_bounded_cooldown():
+    from app.services.data_provider import proxy_circuit_breaker as cb
+
+    key = cb.build_circuit_key("official", "api.tushare.pro", "daily")
+    cb.record_empty(key=key)
+    cb.record_empty(key=key)
+    assert cb.allow_request(key=key) is True
+
+    cb.record_empty(key=key)
+    snap = cb.snapshot(key=key)
+
+    assert snap["status"] == "open"
+    assert snap["consecutiveEmptyCount"] == 3
+    assert cb.allow_request(key=key) is False
+
+
+def test_success_resets_consecutive_empty_responses():
+    from app.services.data_provider import proxy_circuit_breaker as cb
+
+    key = cb.build_circuit_key("official", "api.tushare.pro", "daily")
+    cb.record_empty(key=key)
+    cb.record_empty(key=key)
+    cb.record_success(key=key)
+
+    snap = cb.snapshot(key=key)
+    assert snap["status"] == "closed"
+    assert snap["consecutiveEmptyCount"] == 0
 
 
 def test_legacy_state_migration_no_delete(tmp_path, monkeypatch):

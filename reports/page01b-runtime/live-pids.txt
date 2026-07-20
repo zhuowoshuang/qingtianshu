@@ -1,0 +1,3 @@
+backend=10268
+frontend=26560
+backup=F:\tools\ÈÚ×ÊÏÎ - ¸±±¾\backend\backups\stock_agent_before_page01c_live_20260715_091518.db

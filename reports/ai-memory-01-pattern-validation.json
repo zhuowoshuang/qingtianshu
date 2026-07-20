@@ -1,0 +1,9 @@
+{
+  "status": "verified_by_api_tests",
+  "model": "UserConfirmedPattern",
+  "requires_user_confirmation": true,
+  "requires_owned_confirmed_evidence": true,
+  "revocable": true,
+  "psychological_diagnosis": false,
+  "user_isolation_test": "passed"
+}

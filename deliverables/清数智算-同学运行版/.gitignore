@@ -1,0 +1,77 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+.env.production
+.jwt_secret
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node.js
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript 增量构建产物（tsc --incremental）
+*.tsbuildinfo
+next-env.d.ts
+
+# Database
+*.db
+*.db.*
+*.sqlite
+backend/backups/
+
+# Logs
+*.log
+
+# PDF test files
+*.pdf
+
+# Docker
+pgdata/
+
+# iFinD Skill (contains auth tokens)
+ifind-finance-data/
+ifind-finance-data-1.3.0/
+**/mcp_config.json
+
+# Local data cache
+backend/data_cache/
+backend/app/data_cache/
+
+# Temp files
+*.out.log
+*.err.log
+tmp-*.png
+
+# Test cache
+.pytest_cache/
+
+# Office docs
+*.docx
+*.db-wal
+*.db-shm

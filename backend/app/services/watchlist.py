@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from datetime import date, datetime
 
@@ -54,6 +56,20 @@ def build_watch_snapshot_payload(db: Session, stock_code: str) -> dict:
     shareholder_signal = get_shareholder_signal(db, stock.symbol)
     earnings_signal = get_earnings_signal(financial)
     volatility_signal = get_volatility_signal(closes)
+    change_pct = None
+    if latest_price and latest_price.close is not None:
+        # Keep the watchlist quote consistent with the stock library and
+        # dashboard: compare against the previous valid stored close. Use the
+        # provider pre_close only when no earlier daily row exists.
+        previous = (
+            db.query(DailyPrice)
+            .filter(DailyPrice.stock_id == stock.id, DailyPrice.trade_date < latest_price.trade_date, DailyPrice.close.isnot(None))
+            .order_by(DailyPrice.trade_date.desc())
+            .first()
+        )
+        reference_close = previous.close if previous else latest_price.pre_close
+        if reference_close not in (None, 0):
+            change_pct = (float(latest_price.close) / float(reference_close) - 1) * 100
 
     risk_flags = []
     if score and score.risk_score is not None and score.risk_score < 4:
@@ -66,7 +82,7 @@ def build_watch_snapshot_payload(db: Session, stock_code: str) -> dict:
         "stock_name": stock.name,
         "snapshot_date": date.today(),
         "price": str(latest_price.close) if latest_price and latest_price.close is not None else None,
-        "change_pct": None,
+        "change_pct": str(round(change_pct, 4)) if change_pct is not None else None,
         "market": stock.market,
         "industry": stock.industry,
         "sector": stock.sector,

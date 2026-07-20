@@ -1,0 +1,14 @@
+{
+  "cache_key": "2026-07-15:include_demo=false:financial_data_as_of=2026-07-10|market_data_as_of=2026-07-15|score_data_as_of=2026-07-15|valuation_data_as_of=2026-07-07|alignment=partially_aligned",
+  "cache_fact_signature": {
+    "market_data_as_of": "2026-07-15",
+    "financial_data_as_of": "2026-07-10",
+    "valuation_data_as_of": "2026-07-07",
+    "score_data_as_of": "2026-07-15",
+    "snapshot_alignment_status": "partially_aligned"
+  },
+  "contains_selected_date": true,
+  "contains_all_fact_dates": true,
+  "contains_alignment_status": true,
+  "invalidation_rule": "a changed database fact date changes the key; stale entries are not reused across data versions"
+}

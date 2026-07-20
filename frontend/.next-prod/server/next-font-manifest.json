@@ -1,0 +1,28 @@
+{
+  "app": {
+    "[project]/src/app/_not-found/page": [],
+    "[project]/src/app/admin/page": [],
+    "[project]/src/app/assistant/page": [],
+    "[project]/src/app/backtest/page": [],
+    "[project]/src/app/candidates/page": [],
+    "[project]/src/app/dashboard/page": [],
+    "[project]/src/app/free-stocks/[code]/page": [],
+    "[project]/src/app/free-stocks/page": [],
+    "[project]/src/app/login/page": [],
+    "[project]/src/app/memories/page": [],
+    "[project]/src/app/page": [],
+    "[project]/src/app/pools/page": [],
+    "[project]/src/app/profile/page": [],
+    "[project]/src/app/reports/[id]/page": [],
+    "[project]/src/app/reports/page": [],
+    "[project]/src/app/research-list/page": [],
+    "[project]/src/app/settings/page": [],
+    "[project]/src/app/signals/page": [],
+    "[project]/src/app/stocks/[symbol]/page": [],
+    "[project]/src/app/stocks/page": [],
+    "[project]/src/app/tracking/page": []
+  },
+  "appUsingSizeAdjust": true,
+  "pages": {},
+  "pagesUsingSizeAdjust": false
+}

@@ -1,0 +1,11 @@
+{
+  "tracking_records": 2,
+  "active": 0,
+  "completed": 1,
+  "archived": 1,
+  "events": 6,
+  "risk_alerts": 1,
+  "review_tasks": 1,
+  "review_records": 1,
+  "source": "isolated SQLite after browser acceptance"
+}

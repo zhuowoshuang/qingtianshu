@@ -1,0 +1,7 @@
+severity,area,defect,reproduction,root_cause,status,evidence
+P1,stock-detail,"详情页旧 free-stocks 请求未携带登录 token","登录后从股票库打开 /stocks/000063，首次返回 401","freeStockApi.fetchJson 未复用现有 localStorage token","fixed","frontend/src/services/freeStockApi.ts; browser detail recheck 200"
+P1,score-display,"详情页用子评分数量显示 100% 完整度","打开 000063，后端评分缺少字段但旧卡片显示 100%","前端忽略 StockScore.completeness_score","fixed","backend/app/api/stocks.py; frontend/src/app/stocks/[symbol]/page.tsx"
+P1,signal-semantics,"非完整模式曾可生成方向性信号","扫描 trade_signals 与 signal service","价格驱动/部分模式未统一拦截","fixed","migration 4d5e6f708192; API signals data_status=insufficient"
+P2,runtime,"生产 build 与 dev server 共用 .next 导致 Server Error","build 运行后继续使用 dev server 访问详情页","Next.js 生成目录被两种运行模式同时读写","environment-fixed","删除并重建 .next 后 dev server 正常"
+P2,telemetry,"浏览器曾记录 Statsig 外部网络超时","真实页面走查控制台","外部 telemetry 请求超时，不是本地业务 API","open-external","browser console evidence from round2 run"
+P2,verification,"390px 横向溢出未完成工具级验证","浏览器工具未暴露可用 viewport API","当前验收工具能力限制","not_verified","must verify manually in real browser"

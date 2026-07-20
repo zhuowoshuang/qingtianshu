@@ -1,0 +1,8 @@
+{
+  "user_a": {"completed": 1, "archived": 1},
+  "user_b": {"all_tracking_records": 0},
+  "cross_user_detail_status": 404,
+  "cross_user_archive_status": 404,
+  "browser_user_b_visible_rows": 0,
+  "isolated": true
+}

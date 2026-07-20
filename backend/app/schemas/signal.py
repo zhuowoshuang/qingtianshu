@@ -18,6 +18,13 @@ class TradeSignalResponse(BaseModel):
     risk_json: Optional[dict] = None
     status: str = "ACTIVE"
     created_at: Optional[datetime] = None
+    calculation_mode: str = "unknown"
+    completeness_score: Optional[float] = None
+    missing_fields: Optional[list[str]] = None
+    batch_id: Optional[str] = None
+    as_of: Optional[date] = None
+    display_label: Optional[str] = None
+    signal_scope: str = "research_only"
 
     class Config:
         from_attributes = True

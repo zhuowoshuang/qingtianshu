@@ -1,359 +1,377 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Download, Eye, FileText, ImageDown, Loader2, Search } from "lucide-react";
-
-import EmptyState from "@/components/ui/EmptyState";
-import SimulatedDataNotice from "@/components/ui/SimulatedDataNotice";
-import { SkeletonCard } from "@/components/ui/Skeleton";
-import { showToast } from "@/components/ui/Toast";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
-  downloadReportPdf,
-  downloadReportPng,
-  generateReport,
+  Archive,
+  BookOpen,
+  Brain,
+  CalendarDays,
+  CheckCircle2,
+  FileText,
+  Lightbulb,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Target,
+  TrendingUp,
+  Trash2,
+  X,
+  Zap,
+} from "lucide-react";
+
+import PageShell from "@/components/layout/PageShell";
+import { showToast } from "@/components/ui/Toast";
+import { ReportCenterView, type ReportDetail } from "@/features/reports/ReportCenterView";
+import {
+  deleteMemoryReport,
+  generateMemoryReport,
+  getMemoryReport,
+  getMemoryReports,
+  getReport,
   getReports,
-  getResearchReports,
-  getRuntimeInfo,
-  searchStocks,
 } from "@/lib/api";
-import { marketLabel, reportTypeLabel, sanitizeDisplayText } from "@/lib/utils";
-import type { ReportItem, ResearchReportItem, RuntimeInfo, StockSearchResult } from "@/types";
+import type { ReportItem } from "@/types";
+import { useResourceAutoRefresh } from "@/lib/useResourceAutoRefresh";
 
-type TabKey = "system" | "broker";
-type Step = 1 | 2 | 3;
+type WorkspaceView = "memory" | "research";
+type MemoryReportRow = Awaited<ReturnType<typeof getMemoryReports>>["items"][number];
+type MemoryReportDetail = Awaited<ReturnType<typeof getMemoryReport>>;
+type MemoryItem = {
+  id: number;
+  memory_level?: string;
+  symbol?: string | null;
+  stock_name?: string | null;
+  occurred_on?: string | null;
+  data_as_of?: string | null;
+  original_text: string;
+  ai_summary?: string | null;
+  expectation?: string | null;
+  main_concern?: string | null;
+  validation_question?: string | null;
+  emotional_state?: string | null;
+};
+type ReflectionItem = {
+  id: number;
+  symbol?: string | null;
+  stock_name?: string | null;
+  created_at?: string | null;
+  data_as_of?: string | null;
+  original_text: string;
+  outcome_text?: string | null;
+  judgment_change?: string | null;
+  feeling_change?: string | null;
+  user_conclusion?: string | null;
+  future_reminder?: string | null;
+};
+type PatternItem = {
+  id: number;
+  symbol?: string | null;
+  pattern_type?: string | null;
+  original_text: string;
+  ai_summary?: string | null;
+  active?: boolean;
+  status?: string;
+};
+type MemoryReportContent = {
+  schema_version?: number;
+  method?: string;
+  generated_at?: string;
+  data_as_of?: string | null;
+  period?: { start?: string | null; end?: string | null };
+  notice?: string;
+  source_counts?: { memories?: number; reflections?: number; patterns?: number; active_patterns?: number; symbols?: number };
+  executive_summary?: { scope?: string; judgment_changes?: number; unresolved_questions?: number; observation?: string };
+  memories?: MemoryItem[];
+  reflections?: ReflectionItem[];
+  patterns?: PatternItem[];
+  confirmed_patterns?: Array<{ id: number; original_text: string }>;
+};
 
-const REPORT_STYLES = [
-  { key: "basic", label: "基础解读版", desc: "围绕核心财务、评分与业务质量做基础研究解读。" },
-  { key: "risk", label: "风险排查版", desc: "优先梳理估值、波动、财务和信号层面的潜在风险。" },
-  { key: "valuation", label: "估值观察版", desc: "从估值分位、盈利质量和同类比较角度观察。 " },
-  { key: "growth", label: "成长质量版", desc: "聚焦成长持续性、ROE、现金流与质量指标。" },
-  { key: "technical", label: "技术趋势版", desc: "从价格趋势、波动和技术指标节奏辅助观察。" },
-];
+const dateText = (value?: string | null) => value?.slice(0, 10) || "未记录";
 
-function reportStyleLabel(style?: string | null) {
-  return REPORT_STYLES.find((item) => item.key === style)?.label || style || "通用研究";
+function replaceReportUrl(params: Record<string, string | null>) {
+  const next = new URLSearchParams(window.location.search);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) next.set(key, value);
+    else next.delete(key);
+  });
+  window.history.replaceState(null, "", `/reports${next.size ? `?${next.toString()}` : ""}`);
 }
 
-function reportStatusLabel(status?: string | null) {
-  if (status === "real_backed") return "真实研究报告";
-  if (status === "real_observation") return "研究观察报告";
-  if (status === "data_quality_limited") return "数据质量受限报告";
-  if (status === "demo_backed") return "演示评分报告";
-  if (status === "data_insufficient") return "数据不足报告";
-  return "正式研究口径";
+function MemoryReportWorkspace() {
+  const searchParams = useSearchParams();
+  const requestedMemoryReportId = Number(searchParams.get("memory_report_id") || 0) || null;
+  const [items, setItems] = useState<MemoryReportRow[]>([]);
+  const [selected, setSelected] = useState<MemoryReportRow | null>(null);
+  const [detail, setDetail] = useState<MemoryReportDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<MemoryReportRow | null>(null);
+  const [form, setForm] = useState({ title: `决策记忆报告 · ${new Date().toLocaleDateString("zh-CN")}`, period_start: "", period_end: "" });
+
+  const load = useCallback(async (preferredId?: number) => {
+    setLoading(true); setError(null);
+    try {
+      const response = await getMemoryReports();
+      setItems(response.items);
+      const nextId = preferredId || requestedMemoryReportId;
+      setSelected((old) => response.items.find((item) => item.id === nextId) || response.items.find((item) => item.id === old?.id) || response.items[0] || null);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "记忆报告加载失败";
+      setError(message); setItems([]); setSelected(null);
+    } finally { setLoading(false); }
+  }, [requestedMemoryReportId]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!selected) { setDetail(null); replaceReportUrl({ memory_report_id: null }); return; }
+    replaceReportUrl({ memory_report_id: String(selected.id) });
+    setDetail(null);
+    getMemoryReport(selected.id).then(setDetail).catch((cause) => showToast("error", cause instanceof Error ? cause.message : "报告读取失败"));
+  }, [selected]);
+
+  useResourceAutoRefresh(() => { void load(); }, { resources: ["reports", "memories"] });
+
+  const submitGenerate = async (event: FormEvent) => {
+    event.preventDefault();
+    if (form.period_start && form.period_end && form.period_start > form.period_end) {
+      showToast("error", "开始日期不能晚于结束日期"); return;
+    }
+    setGenerating(true);
+    try {
+      const created = await generateMemoryReport({
+        title: form.title.trim() || `决策记忆报告 · ${new Date().toLocaleDateString("zh-CN")}`,
+        period_start: form.period_start || undefined,
+        period_end: form.period_end || undefined,
+        idempotency_key: crypto.randomUUID(),
+      });
+      await load(created.id);
+      setDialogOpen(false);
+      showToast("success", created.reused ? "已打开相同请求生成的报告" : "已基于已确认内容生成记忆报告");
+    } catch (cause) {
+      showToast("error", cause instanceof Error ? cause.message : "生成失败");
+    } finally { setGenerating(false); }
+  };
+
+  const remove = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteMemoryReport(deleteTarget.id);
+      setDeleteTarget(null); setDetail(null); setSelected(null);
+      await load();
+      showToast("success", "记忆报告已移入归档状态");
+    } catch (cause) { showToast("error", cause instanceof Error ? cause.message : "移除失败"); }
+  };
+
+  const content = (detail?.content || {}) as MemoryReportContent;
+  const memories = content.memories || [];
+  const reflections = content.reflections || [];
+  const patterns = content.patterns || (content.confirmed_patterns || []).map((item) => ({ ...item, active: true }));
+  const counts = { ...(content.source_counts || {}), symbols: content.source_counts?.symbols || new Set([...memories.map(m => m.symbol), ...reflections.map(r => r.symbol)].filter(Boolean)).size, memories: content.source_counts?.memories || memories.length, reflections: content.source_counts?.reflections || reflections.length, patterns: patterns.length, active_patterns: content.source_counts?.active_patterns || patterns.filter((item) => item.active !== false).length };
+
+  return <>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <div><p className="text-sm font-semibold text-slate-900">个人决策记忆档案</p><p className="mt-1 text-xs text-slate-500">只整理你已确认的原话、复盘与长期模式；旧报告不会被新数据改写。</p></div>
+      <div className="flex items-center gap-2"><button onClick={() => void load()} aria-label="刷新记忆报告" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button><button onClick={() => setDialogOpen(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-600 px-3 text-xs font-semibold text-white"><Plus className="h-4 w-4" />生成阶段报告</button></div>
+    </div>
+    <section className="grid min-h-[620px] overflow-hidden rounded-2xl border border-slate-200 bg-white lg:grid-cols-[320px_minmax(0,1fr)]">
+      <aside className="border-b border-slate-200 lg:border-b-0 lg:border-r">
+        <div className="border-b border-slate-100 p-4"><p className="text-xs font-semibold tracking-[.1em] text-primary-600">记忆报告</p><h2 className="mt-1 text-lg font-semibold text-slate-900">报告目录</h2></div>
+        {loading ? <Loader2 className="mx-auto mt-16 h-5 w-5 animate-spin text-primary-500" /> : error ? <div className="m-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-700">加载失败：{error}<button onClick={() => void load()} className="mt-2 block font-semibold underline">重试</button></div> : items.length ? <div className="divide-y divide-slate-100">{items.map((item) => <button key={item.id} onClick={() => setSelected(item)} className={`w-full p-4 text-left transition ${selected?.id === item.id ? "bg-primary-50" : "hover:bg-slate-50"}`}><div className="flex items-center justify-between gap-3"><FileText className="h-5 w-5 text-primary-500" /><span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">已生成</span></div><p className="mt-3 font-semibold text-slate-900">{item.title}</p><p className="mt-1 text-xs text-slate-500">{dateText(item.created_at)}</p></button>)}</div> : <div className="p-10 text-center"><BookOpen className="mx-auto h-10 w-10 text-slate-300" /><p className="mt-3 text-sm text-slate-500">还没有记忆报告。</p><button onClick={() => setDialogOpen(true)} className="mt-3 text-xs font-semibold text-primary-700">生成第一份阶段报告</button></div>}
+      </aside>
+      <article className="min-w-0 bg-white p-4 sm:p-8">
+        {selected ? detail ? <div className="mx-auto max-w-[860px]">
+          {/* ── Cover-style header ── */}
+          <header className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-primary-950 p-6 text-white sm:p-10">
+            <div className="absolute right-0 top-0 h-64 w-64 translate-x-1/3 -translate-y-1/3 rounded-full bg-primary-500/20 blur-3xl" />
+            <div className="relative"><p className="text-xs font-semibold tracking-[.15em] text-primary-300 uppercase">QingShu ZhiSuan · Decision Memory Report</p>
+            <h1 className="mt-4 text-2xl font-bold leading-tight sm:text-4xl">{detail.title}</h1>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs"><CalendarDays className="h-3.5 w-3.5" />{detail.period_start || content.period?.start || "全部"} — {detail.period_end || content.period?.end || "生成时"}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs"><ShieldCheck className="h-3.5 w-3.5" />市场数据截至 {content.data_as_of || "暂未确认"}</span>
+              {counts.symbols ? <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-500/30 px-3 py-1 text-xs"><Target className="h-3.5 w-3.5" />覆盖 {counts.symbols} 只标的</span> : null}
+            </div>
+            <button onClick={() => setDeleteTarget(selected)} className="absolute right-4 top-4 rounded-lg border border-white/20 p-2 text-white/60 hover:border-rose-400/60 hover:text-rose-300" aria-label="移除"><Trash2 className="h-4 w-4" /></button></div>
+          </header>
+
+          {/* ── Dashboard stats row ── */}
+          <section className="-mt-6 mx-4 grid grid-cols-2 gap-3 sm:grid-cols-4 relative z-10">
+            {[
+              { label: "确认记忆", value: counts.memories || 0, icon: BookOpen, color: "from-blue-500 to-blue-600", bg: "bg-blue-50", text: "text-blue-700" },
+              { label: "完成复盘", value: counts.reflections || 0, icon: RefreshCw, color: "from-emerald-500 to-emerald-600", bg: "bg-emerald-50", text: "text-emerald-700" },
+              { label: "有效模式", value: counts.active_patterns || 0, icon: Zap, color: "from-violet-500 to-violet-600", bg: "bg-violet-50", text: "text-violet-700" },
+              { label: "待验证问题", value: content.executive_summary?.unresolved_questions || 0, icon: Target, color: "from-amber-500 to-amber-600", bg: "bg-amber-50", text: "text-amber-700" },
+            ].map((stat) => (
+              <div key={stat.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className={`inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br ${stat.color} text-white`}>
+                  <stat.icon className="h-4 w-4" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">{stat.value}</p>
+                <p className="mt-0.5 text-xs font-medium text-slate-500">{stat.label}</p>
+              </div>
+            ))}
+          </section>
+
+          {/* ── Executive summary ── */}
+          <section className="mx-4 mt-5 rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50 to-primary-50/30 p-5">
+            <div className="flex items-center gap-2 mb-3"><Lightbulb className="h-5 w-5 text-blue-600" /><h2 className="text-base font-semibold text-slate-900">本期洞察</h2></div>
+            <p className="text-sm leading-6 text-slate-700">{content.executive_summary?.scope || `本期纳入 ${memories.length} 条已确认记忆、${reflections.length} 条复盘结论、${patterns.filter(p => p.active !== false).length} 个活跃决策模式。`}</p>
+            {content.executive_summary?.observation ? <p className="mt-2 text-xs leading-5 text-slate-500 italic">{content.executive_summary.observation}</p> : null}
+            {content.executive_summary?.judgment_changes ? <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800"><TrendingUp className="h-3 w-3" /> {content.executive_summary.judgment_changes} 处判断发生变化</div> : null}
+          </section>
+
+          {/* ── Section 1: Memories ── */}
+          <section className="mx-4 mt-8">
+            <div className="flex items-center gap-2 mb-5"><div className="h-8 w-1 rounded-full bg-blue-500" /><h2 className="text-xl font-bold text-slate-900">已确认记忆</h2><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{memories.length}条</span></div>
+            <div className="space-y-4">
+              {memories.length ? memories.map((item) => {
+                const isDeep = item.memory_level === "deep";
+                const emotionColors: Record<string, string> = { "谨慎乐观": "bg-amber-50 text-amber-700 border-amber-200", "冷静": "bg-blue-50 text-blue-700 border-blue-200", "中度乐观": "bg-emerald-50 text-emerald-700 border-emerald-200", "观望": "bg-slate-50 text-slate-600 border-slate-200", "关注": "bg-sky-50 text-sky-700 border-sky-200", "持有评估": "bg-purple-50 text-purple-700 border-purple-200", "研究追踪": "bg-teal-50 text-teal-700 border-teal-200" };
+                const emoStyle = emotionColors[item.emotional_state || ""] || "bg-slate-50 text-slate-600 border-slate-200";
+                return (
+                <div key={item.id} className={`rounded-xl border p-5 transition-shadow hover:shadow-md ${isDeep ? "border-l-4 border-l-blue-500 border-slate-200" : "border-slate-200"}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      {item.symbol ? <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">{item.symbol}</span> : null}
+                      <span className="font-semibold text-slate-900">{item.stock_name || "全局记忆"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-medium ${emoStyle}`}>{item.emotional_state || "记录"}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isDeep ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"}`}>{isDeep ? "深度" : "快速"}</span>
+                      <span className="text-[11px] text-slate-400">{dateText(item.occurred_on)}</span>
+                    </div>
+                  </div>
+                  <blockquote className="text-sm leading-6 text-slate-700">{item.original_text}</blockquote>
+                  {item.expectation || item.main_concern || item.validation_question ? (
+                    <div className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 text-xs leading-5 sm:grid-cols-3">
+                      <div><dt className="flex items-center gap-1 font-semibold text-slate-500"><Target className="h-3 w-3 text-blue-500" />当时期望</dt><dd className="mt-1.5 text-slate-700">{item.expectation || "—"}</dd></div>
+                      <div><dt className="flex items-center gap-1 font-semibold text-slate-500"><ShieldCheck className="h-3 w-3 text-amber-500" />主要担忧</dt><dd className="mt-1.5 text-slate-700">{item.main_concern || "—"}</dd></div>
+                      <div><dt className="flex items-center gap-1 font-semibold text-slate-500"><Zap className="h-3 w-3 text-emerald-500" />待验证问题</dt><dd className="mt-1.5 text-slate-700">{item.validation_question || "—"}</dd></div>
+                    </div>
+                  ) : null}
+                </div>
+              )}) : <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm text-slate-500">本期没有已确认记忆。在 AI 决策陪伴中保存更多研究判断吧。</p></div>}
+            </div>
+          </section>
+
+          {/* ── Section 2: Reflections ── */}
+          <section className="mx-4 mt-10">
+            <div className="flex items-center gap-2 mb-5"><div className="h-8 w-1 rounded-full bg-emerald-500" /><h2 className="text-xl font-bold text-slate-900">复盘结论</h2><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{reflections.length}次</span></div>
+            <div className="space-y-4">
+              {reflections.length ? reflections.map((item) => (
+                <div key={item.id} className="overflow-hidden rounded-xl border border-slate-200">
+                  <div className="border-b border-slate-100 bg-slate-50/50 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {item.symbol ? <span className="rounded-md bg-emerald-600 px-2 py-0.5 font-mono text-xs font-bold text-white">{item.symbol}</span> : null}
+                      <span className="font-semibold text-slate-900 text-sm">{item.stock_name || "全局复盘"}</span>
+                    </div>
+                    <span className="text-xs text-slate-400">{dateText(item.created_at)}</span>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-sm leading-6 text-slate-800 font-medium">{item.user_conclusion || item.original_text}</p>
+                    <div className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 text-xs leading-5 sm:grid-cols-2">
+                      <div><dt className="flex items-center gap-1 font-semibold text-emerald-600"><CheckCircle2 className="h-3 w-3" />事实结果</dt><dd className="mt-1 text-slate-700">{item.outcome_text || "—"}</dd></div>
+                      <div><dt className="flex items-center gap-1 font-semibold text-blue-600"><TrendingUp className="h-3 w-3" />判断变化</dt><dd className="mt-1 text-slate-700">{item.judgment_change || "—"}</dd></div>
+                      <div><dt className="flex items-center gap-1 font-semibold text-purple-600"><Zap className="h-3 w-3" />情绪变化</dt><dd className="mt-1 text-slate-700">{item.feeling_change || "—"}</dd></div>
+                      <div><dt className="flex items-center gap-1 font-semibold text-amber-600"><CalendarDays className="h-3 w-3" />下次提醒</dt><dd className="mt-1 text-slate-700">{item.future_reminder || "—"}</dd></div>
+                    </div>
+                  </div>
+                </div>
+              )) : <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center"><RefreshCw className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm text-slate-500">本期没有已确认复盘。在记忆管理中完成复盘后即可在此查看。</p></div>}
+            </div>
+          </section>
+
+          {/* ── Section 3: Patterns ── */}
+          <section className="mx-4 mt-10">
+            <div className="flex items-center gap-2 mb-5"><div className="h-8 w-1 rounded-full bg-violet-500" /><h2 className="text-xl font-bold text-slate-900">决策模式</h2><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{patterns.filter(p => p.active !== false).length}个活跃</span></div>
+            <div className="space-y-3">
+              {patterns.length ? patterns.map((item) => {
+                const isActive = item.active !== false;
+                return (
+                <div key={item.id} className={`flex items-start gap-4 rounded-xl border p-4 ${isActive ? "border-violet-200 bg-violet-50/40" : "border-slate-200 bg-slate-50"}`}>
+                  <div className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${isActive ? "bg-violet-600 text-white" : "bg-slate-300 text-slate-500"}`}>
+                    {isActive ? <CheckCircle2 className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm leading-6 text-slate-800">{item.original_text}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${isActive ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-500"}`}>{isActive ? "活跃 · 参与AI上下文" : "已停用"}</span>
+                      {(item as any).symbol ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">{(item as any).symbol}</span> : null}
+                      {(item as any).pattern_type === "decision_habit" ? <span className="text-[10px] text-slate-400">决策习惯</span> : <span className="text-[10px] text-slate-400">行为模式</span>}
+                    </div>
+                  </div>
+                </div>
+              )}) : <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center"><Zap className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm text-slate-500">暂无已确认的长期模式。随着记录积累，系统会帮助你发现重复的决策习惯。</p></div>}
+            </div>
+          </section>
+
+          {/* ── Footer ── */}
+          <footer className="mx-4 mt-10 mb-6 rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-xs leading-5 text-slate-500">
+            <p className="font-semibold text-slate-700">{content.notice || "只汇总用户已确认内容。"}</p>
+            <p className="mt-1">历史记录与 AI 整理仅用于个人研究复盘，不构成投资建议，不自动执行交易。</p>
+            <p className="mt-2 text-[11px]">清数智算 · 智能投研工作台 · {content.generated_at ? new Date(content.generated_at).toLocaleDateString("zh-CN") : ""}</p>
+          </footer>
+        </div> : <div className="grid h-full place-items-center"><Loader2 className="h-6 w-6 animate-spin text-primary-500" /></div> : <div className="grid min-h-[460px] place-items-center text-center"><div><BookOpen className="mx-auto h-12 w-12 text-slate-300" /><h2 className="mt-4 text-lg font-semibold text-slate-900">选择一份报告开始阅读</h2><p className="mt-2 text-sm text-slate-500">报告正文只使用已确认记忆和复盘，不补写未记录的事实。</p></div></div>}
+      </article>
+    </section>
+    {dialogOpen ? <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="dialog" aria-label="生成记忆报告"><form onSubmit={submitGenerate} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-semibold text-slate-900">生成阶段记忆报告</h2><p className="mt-1 text-xs leading-5 text-slate-500">报告只冻结当前已确认内容，不调用 AI 补写事实。</p></div><button type="button" onClick={() => setDialogOpen(false)} aria-label="关闭生成记忆报告" className="rounded-lg p-1 text-slate-400"><X className="h-5 w-5" /></button></div><label className="mt-5 block text-xs font-medium text-slate-700">报告标题<input value={form.title} onChange={(event) => setForm((old) => ({ ...old, title: event.target.value }))} maxLength={200} required className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-primary-400" /></label><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-slate-700">开始日期（可选）<input type="date" value={form.period_start} onChange={(event) => setForm((old) => ({ ...old, period_start: event.target.value }))} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" /></label><label className="text-xs font-medium text-slate-700">结束日期（可选）<input type="date" value={form.period_end} onChange={(event) => setForm((old) => ({ ...old, period_end: event.target.value }))} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" /></label></div><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setDialogOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm">取消</button><button disabled={generating} className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}确认生成</button></div></form></div> : null}
+    {deleteTarget ? <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="dialog" aria-label="确认移除记忆报告"><div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"><h2 className="text-lg font-semibold text-slate-900">移除这份记忆报告？</h2><p className="mt-2 text-sm leading-6 text-slate-600">“{deleteTarget.title}”将不再出现在当前目录，原始记忆和复盘不会被删除。</p><div className="mt-6 flex justify-end gap-2"><button onClick={() => setDeleteTarget(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm">取消</button><button onClick={() => void remove()} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white">确认移除</button></div></div></div> : null}
+  </>;
 }
 
-function fileSafeName(report: ReportItem, ext: "png" | "pdf") {
-  const name = `${report.stock_code || report.report_type}_${report.stock_name || "研究报告"}_${ext === "png" ? "报告摘要" : "研究报告"}_${report.report_date || ""}.${ext}`;
-  return name.replace(/[<>:"/\\|?*]/g, "_");
+function ResearchReportWorkspace() {
+  const searchParams = useSearchParams();
+  const requestedResearchReportId = Number(searchParams.get("report_id") || 0) || null;
+  const [items, setItems] = useState<ReportItem[]>([]);
+  const [selected, setSelected] = useState<ReportItem | null>(null);
+  const [detail, setDetail] = useState<ReportDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(searchParams.get("archived") === "1");
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try {
+      const response = await getReports({ archived, page: 1, page_size: 100 });
+      setItems(response.items);
+      setSelected((old) => response.items.find((item) => item.id === requestedResearchReportId) || response.items.find((item) => item.id === old?.id) || null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "研究报告加载失败"); setItems([]); setSelected(null); }
+    finally { setLoading(false); }
+  }, [archived, requestedResearchReportId]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!selected) { setDetail(null); replaceReportUrl({ report_id: null }); return; }
+    replaceReportUrl({ report_id: String(selected.id) });
+    setDetail(null);
+    getReport(selected.id).then((value) => setDetail(value as ReportDetail)).catch((cause) => { setDetail(null); showToast("error", cause instanceof Error ? cause.message : "研究报告读取失败"); });
+  }, [selected]);
+
+  useResourceAutoRefresh(() => { void load(); }, { resources: ["reports", "market-data", "candidates", "strategy-validation"] });
+  const changeArchived = (value: boolean) => { setArchived(value); setSelected(null); setDetail(null); replaceReportUrl({ archived: value ? "1" : null, report_id: null }); };
+  return <ReportCenterView items={items} selected={selected} detail={detail} loading={loading} error={error} previewMode={false} archived={archived} onSelect={setSelected} onRefresh={() => void load()} onGenerate={load} onArchivedChange={changeArchived} />;
 }
 
 export default function ReportsPage() {
-  const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TabKey>("system");
-  const [reports, setReports] = useState<ReportItem[]>([]);
-  const [researchReports, setResearchReports] = useState<ResearchReportItem[]>([]);
-  const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [errorScope, setErrorScope] = useState<"list" | "generate" | "">("");
-  const [step, setStep] = useState<Step>(1);
-  const [keyword, setKeyword] = useState("");
-  const [stockResults, setStockResults] = useState<StockSearchResult[]>([]);
-  const [searchNotice, setSearchNotice] = useState<string | null>(null);
-  const [selectedStock, setSelectedStock] = useState<StockSearchResult | null>(null);
-  const [style, setStyle] = useState(REPORT_STYLES[0].key);
-  const [generating, setGenerating] = useState(false);
-  const [busy, setBusy] = useState<{ id: number; action: "html" | "png" | "pdf" } | null>(null);
-  const [freshReportId, setFreshReportId] = useState<number | null>(null);
-
-  const load = async () => {
-    setLoading(true);
-    setError("");
-    setErrorScope("");
-    try {
-      const [runtimeInfo, reportData, researchData] = await Promise.all([
-        getRuntimeInfo().catch(() => null),
-        getReports({ page_size: 200 }),
-        getResearchReports({ page_size: 50 }),
-      ]);
-      setRuntime(runtimeInfo);
-      setReports(reportData.items || []);
-      setResearchReports(researchData.reports || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "报告列表加载失败，请稍后重试。");
-      setErrorScope("list");
-    } finally {
-      setLoading(false);
-    }
+  const searchParams = useSearchParams();
+  const [view, setView] = useState<WorkspaceView>(searchParams.get("view") === "research" ? "research" : "memory");
+  const switchView = (next: WorkspaceView) => {
+    setView(next);
+    replaceReportUrl({ view: next === "research" ? "research" : null, memory_report_id: null, report_id: null, archived: null, category: null, q: null, status: null });
   };
+  const tabs = useMemo(() => [
+    { key: "memory" as const, label: "记忆报告", description: "用户确认的记忆与复盘" },
+    { key: "research" as const, label: "研究报告档案", description: "候选、单股与策略快照" },
+  ], []);
 
-  useEffect(() => { void load(); }, []);
-
-  useEffect(() => {
-    if (!keyword.trim()) {
-      setStockResults([]);
-      setSearchNotice(null);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      searchStocks(keyword.trim())
-        .then((items) => {
-          const result = items || [];
-          const warningItem = result.find((item) => item.networkStatus === "NETWORK_WARN" || item.errorMessage);
-          setStockResults(result);
-          setSearchNotice(
-            warningItem?.errorMessage ||
-              (result.length === 0 ? "未找到匹配的股票，请尝试输入代码或中文名称。" : null),
-          );
-          const exact = result.filter((item) => item.symbol === keyword.trim());
-          if (exact.length === 1) {
-            setSelectedStock(exact[0]);
-            setStep(2);
-          }
-        })
-        .catch((err) => {
-          setStockResults([]);
-          setSearchNotice(null);
-          setError(err instanceof Error ? `股票搜索失败：${err.message}` : "股票搜索失败，请重试。");
-        });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [keyword]);
-
-  const selectedStyle = useMemo(() => REPORT_STYLES.find((item) => item.key === style) || REPORT_STYLES[0], [style]);
-
-  const handleGenerate = async () => {
-    if (!selectedStock) {
-      setError("请先选择股票后再生成报告。");
-      setStep(1);
-      return;
-    }
-    setGenerating(true);
-    setError("");
-    setErrorScope("");
-    try {
-      const result = await generateReport({ report_type: "STOCK", stock_symbol: selectedStock.symbol, style });
-      const id = result.report_id || result.id;
-      if (!id) throw new Error("后端未返回 report_id，无法打开正确报告。");
-      setFreshReportId(id);
-      showToast("success", `已生成 ${selectedStock.symbol} ${selectedStock.name} ${selectedStyle.label}`);
-      await load();
-      router.push(`/reports/${id}`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "报告生成失败，请稍后重试。";
-      setError(`报告生成失败：${message}`);
-      setErrorScope("generate");
-      showToast("error", `报告生成失败：${message}`);
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const openHtml = async (report: ReportItem) => {
-    setBusy({ id: report.id, action: "html" });
-    try {
-      router.push(`/reports/${report.id}`);
-    } catch {
-      setError("HTML 报告打开失败，请稍后重试。");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const downloadPng = async (report: ReportItem) => {
-    setBusy({ id: report.id, action: "png" });
-    try {
-      await downloadReportPng(report.id, fileSafeName(report, "png"));
-      showToast("success", "PNG 摘要图下载已开始。");
-      await load();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "PNG 摘要图生成失败，请稍后重试。";
-      setError(`PNG 摘要图生成失败：${message}`);
-      showToast("error", `PNG 摘要图生成失败：${message}`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const downloadPdf = async (report: ReportItem) => {
-    setBusy({ id: report.id, action: "pdf" });
-    try {
-      await downloadReportPdf(report.id, fileSafeName(report, "pdf"));
-      showToast("success", "PDF 报告下载已开始。");
-      await load();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "PDF 报告下载失败，请稍后重试。";
-      setError(`PDF 报告下载失败：${message}`);
-      showToast("error", `PDF 报告下载失败：${message}`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <div className="min-h-screen p-6" style={{ background: "var(--bg-page)" }}>
-      <div className="mx-auto max-w-[1400px] space-y-6">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-700">报告中心</p>
-          <h1 className="mt-2 text-3xl font-bold text-slate-950">个股研究报告与系统报告</h1>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
-            个股报告按“选股票 → 选研究视角 → 确认生成”执行，生成后使用后端返回的 report_id 打开，避免指向错误。
-          </p>
-        </section>
-
-        <SimulatedDataNotice
-          title="报告口径说明"
-          badges={[
-            { label: `系统报告更新：${runtime?.latest_updates?.reports || "待更新"}`, tone: "database" },
-            { label: `券商研报更新：${runtime?.latest_updates?.research_reports || "待更新"}`, tone: "third-party" },
-            { label: "PNG 为摘要图，PDF 为归档下载", tone: "database" },
-          ]}
-          lines={["所有内容仅供研究参考，不构成投资建议。", "PNG/PDF 均调用真实后端接口，失败会显示明确错误。", runtime?.warning || "若底层评分为演示评分或待生成，报告会明确标注为演示/数据不足口径。"]}
-        />
-
-        {error && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <span>{error}</span>
-            {errorScope === "list" ? (
-              <button onClick={() => void load()} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs">重试加载列表</button>
-            ) : errorScope === "generate" ? (
-              <button onClick={handleGenerate} disabled={!selectedStock || generating} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs disabled:opacity-60">重试生成</button>
-            ) : (
-              <button onClick={() => void load()} className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs">重试</button>
-            )}
-          </div>
-        )}
-
-        <div className="flex w-fit gap-2 rounded-lg border border-slate-200 bg-white p-1">
-          {[{ key: "system", label: "系统/个股报告" }, { key: "broker", label: "券商研报索引" }].map((tab) => (
-            <button key={tab.key} onClick={() => setActiveTab(tab.key as TabKey)} className={`rounded-md px-4 py-2 text-sm font-medium ${activeTab === tab.key ? "bg-cyan-700 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {activeTab === "system" ? (
-          <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-            <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-5 flex items-center gap-2 text-sm font-semibold text-slate-900">
-                {[1, 2, 3].map((item) => <span key={item} className={`flex h-7 w-7 items-center justify-center rounded-full ${step === item ? "bg-cyan-700 text-white" : "bg-slate-100 text-slate-500"}`}>{item}</span>)}
-              </div>
-
-              <div className="space-y-5">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-950">第一步：搜索并选择股票</h2>
-                  <div className="relative mt-3">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input value={keyword} onChange={(e) => { setKeyword(e.target.value); setSelectedStock(null); setStep(1); }} placeholder="输入股票代码或名称" className="h-11 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-cyan-600" />
-                  </div>
-                  {searchNotice ? <p className="mt-2 text-xs text-amber-700">{searchNotice}</p> : null}
-                  <div className="mt-3 max-h-56 overflow-auto rounded-lg border border-slate-100">
-                    {stockResults.length ? stockResults.map((stock) => (
-                      <button key={stock.symbol} onClick={() => { setSelectedStock(stock); setStep(2); }} className={`grid w-full grid-cols-[90px_1fr_70px] gap-2 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-0 hover:bg-cyan-50 ${selectedStock?.symbol === stock.symbol ? "bg-cyan-50" : ""}`}>
-                        <span className="font-mono font-semibold text-cyan-700">{stock.symbol}</span>
-                        <span className="truncate text-slate-900">{stock.name}</span>
-                        <span className="text-xs text-slate-500">{marketLabel(stock.market)}</span>
-                        <span className="col-span-3 text-xs text-slate-500">{stock.industry || "行业待补充"}</span>
-                      </button>
-                    )) : <div className="px-3 py-4 text-sm text-slate-500">请输入代码或名称搜索真实股票。</div>}
-                  </div>
-                </div>
-
-                <div className={step < 2 ? "opacity-50" : ""}>
-                  <h2 className="text-base font-semibold text-slate-950">第二步：选择报告风格</h2>
-                  <div className="mt-3 grid gap-2">
-                    {REPORT_STYLES.map((item) => (
-                      <button key={item.key} disabled={!selectedStock} onClick={() => { setStyle(item.key); setStep(3); }} className={`rounded-lg border p-3 text-left ${style === item.key ? "border-cyan-600 bg-cyan-50" : "border-slate-200 bg-white"} disabled:cursor-not-allowed`}>
-                        <div className="text-sm font-semibold text-slate-900">{item.label}</div>
-                        <div className="mt-1 text-xs leading-5 text-slate-500">{item.desc} 这是研究视角，不是投资建议。</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={step < 3 ? "opacity-50" : ""}>
-                  <h2 className="text-base font-semibold text-slate-950">第三步：确认生成</h2>
-                  <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-                    {selectedStock ? <>将为 <b>{selectedStock.symbol} {selectedStock.name}</b> 生成【{selectedStyle.label}】个股研究报告</> : "请先选择股票。"}
-                  </div>
-                  <button onClick={handleGenerate} disabled={!selectedStock || generating} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-cyan-700 text-sm font-semibold text-white disabled:opacity-60">
-                    {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-                    {generating ? "正在生成..." : "确认生成并打开报告"}
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-950">报告列表</h2>
-                  <p className="mt-1 text-xs text-slate-500">所有卡片来自真实报告接口，下载次数来自事件统计。</p>
-                </div>
-                <button onClick={() => void load()} className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600">刷新</button>
-              </div>
-
-              {loading ? <SkeletonCard /> : reports.length === 0 ? (
-                <EmptyState message="暂无报告" description="生成一份个股研究报告后会显示在这里。" />
-              ) : (
-                <div className="grid gap-3">
-                  {reports.map((report) => (
-                    <article key={report.id} className={`rounded-lg border p-4 ${freshReportId === report.id ? "border-cyan-400 bg-cyan-50/70" : "border-slate-200 bg-white"}`}>
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-sm font-semibold text-slate-950">{sanitizeDisplayText(report.title, "未命名研究报告")}</h3>
-                            {freshReportId === report.id && <span className="rounded-full bg-cyan-700 px-2 py-0.5 text-xs text-white">刚刚生成</span>}
-                            <span className={`rounded-full px-2 py-0.5 text-xs ${report.report_data_status === "real_backed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-                              {reportStatusLabel(report.report_data_status)}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {report.stock_code || "系统"} {report.stock_name || ""} · {reportTypeLabel(report.report_type)} · {reportStyleLabel(report.style)} · {report.created_at || report.report_date}
-                          </p>
-                          <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{sanitizeDisplayText(report.summary, "暂无摘要。")}</p>
-                          <p className="mt-2 text-xs text-slate-500">HTML {report.html_views || 0} 次 · PNG {report.png_downloads || 0} 次 · PDF {report.pdf_downloads || 0} 次</p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <ActionButton busy={busy?.id === report.id && busy.action === "html"} icon={<Eye className="h-4 w-4" />} label="查看 HTML 报告" onClick={() => void openHtml(report)} />
-                          <ActionButton busy={busy?.id === report.id && busy.action === "png"} icon={<ImageDown className="h-4 w-4" />} label="下载 PNG 摘要图" onClick={() => void downloadPng(report)} />
-                          <ActionButton primary busy={busy?.id === report.id && busy.action === "pdf"} icon={<Download className="h-4 w-4" />} label="下载 PDF 报告" onClick={() => void downloadPdf(report)} />
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        ) : (
-          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-950">券商研报资料索引</h2>
-            <p className="mt-1 text-xs text-slate-500">第三方资料索引，不代表平台自有研究结论。</p>
-            <div className="mt-4 grid gap-3">
-              {loading ? <SkeletonCard /> : researchReports.length === 0 ? (
-                <EmptyState message="暂无券商研报索引" description="券商研报由第三方资料源定期同步，稍后刷新查看。" />
-              ) : researchReports.map((report) => (
-                <a key={`${report.info_code}-${report.publish_date}`} href={report.url} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
-                  <div className="text-sm font-semibold text-slate-900">{sanitizeDisplayText(report.title, "外部研报标题暂不可用")}</div>
-                  <div className="mt-1 text-xs text-slate-500">{report.stock_code} {report.stock_name} · {report.org_name || "机构待标注"} · {report.publish_date || "日期待核验"}</div>
-                </a>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ActionButton({ label, icon, busy, primary, onClick }: { label: string; icon: React.ReactNode; busy?: boolean; primary?: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick} disabled={busy} className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold disabled:opacity-60 ${primary ? "bg-cyan-700 text-white" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
-      {busy ? "处理中..." : label}
-    </button>
-  );
+  return <PageShell title="研究与记忆报告" subtitle="分别管理个人决策记忆和既有研究报告快照；两类档案不会互相覆盖。" hideSearch mobileTitleOffset>
+    <nav className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2" aria-label="报告工作区">{tabs.map((tab) => <button key={tab.key} onClick={() => switchView(tab.key)} className={`flex min-w-[190px] flex-1 items-center gap-3 rounded-lg px-4 py-3 text-left transition ${view === tab.key ? "bg-primary-50 text-primary-800 ring-1 ring-primary-200" : "text-slate-600 hover:bg-slate-50"}`}><span className={`grid h-9 w-9 place-items-center rounded-lg ${view === tab.key ? "bg-primary-600 text-white" : "bg-slate-100"}`}>{tab.key === "memory" ? <Brain className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</span><span><b className="block text-sm">{tab.label}</b><span className="mt-0.5 block text-xs opacity-70">{tab.description}</span></span></button>)}</nav>
+    {view === "memory" ? <MemoryReportWorkspace /> : <ResearchReportWorkspace />}
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-500">所有报告仅供研究与复盘，不构成投资建议，不自动执行交易。需要继续整理判断时，可<Link href="/assistant" className="mx-1 font-semibold text-primary-700">打开 AI 决策陪伴</Link>。</div>
+  </PageShell>;
 }

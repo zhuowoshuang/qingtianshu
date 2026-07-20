@@ -1,0 +1,11 @@
+{
+  "name": "清算1号-短线",
+  "horizon": "short",
+  "description": "短线趋势策略，重技术面，轻基本面",
+  "default_params": {
+    "lookback_days": 30,
+    "rebalance": "monthly"
+  },
+  "weights": {"quality": 0.10, "valuation": 0.10, "growth": 0.10, "trend": 0.45, "risk": 0.25},
+  "thresholds": {"enter": 18, "reduce": 10}
+}

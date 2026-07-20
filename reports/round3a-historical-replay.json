@@ -1,0 +1,7 @@
+{
+  "status": "not_verified",
+  "reason": "未启动后端 API，未生成真实历史日期回放",
+  "research_date": null,
+  "batch": null,
+  "actual_outcomes": null
+}

@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
+  BookHeart,
+  Bot,
+  Brain,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -27,6 +31,8 @@ import {
 
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
+import { useDataFreshness } from "@/lib/ResourceSyncProvider";
+import { runtimeStatusLabel } from "@/lib/resourceSync";
 
 export function useSidebarCollapsed() {
   const [collapsed, setCollapsed] = useState(false);
@@ -55,6 +61,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { t, language, setLanguage } = useTranslation();
+  const { status, transport } = useDataFreshness();
   const { collapsed, toggle } = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -65,12 +72,13 @@ export default function Sidebar() {
   const navItems = useMemo(() => {
     const cItems = [
       { href: "/dashboard", label: "投研驾驶舱", icon: BarChart3 },
-      { href: "/signals", label: "研究信号", icon: Radio },
-      { href: "/stocks", label: "个股评分库", icon: TrendingUp },
-      { href: "/pools", label: "策略股票池", icon: Target },
-      { href: "/reports", label: "报告中心", icon: FileText },
-      { href: "/backtest", label: "回测中心", icon: FlaskConical },
-      { href: "/profile", label: "个人中心", icon: UserRound },
+      { href: "/assistant", label: "AI决策陪伴", icon: Bot },
+      { href: "/research-list", label: "我的关注", icon: Radio },
+      { href: "/tracking", label: "陪伴中的股票", icon: Target },
+      { href: "/memories", label: "复盘与记忆", icon: Brain },
+      { href: "/reports", label: "研究与记忆报告", icon: BookHeart },
+      { href: "/stocks", label: "公司研究库", icon: Database },
+      { href: "/profile", label: "设置中心", icon: UserRound },
     ];
     const adminItems = [
       { href: "/admin", label: "管理中心", icon: Shield },
@@ -103,14 +111,14 @@ export default function Sidebar() {
         <div className="flex items-center justify-between border-b border-[var(--border-default)] px-4 py-3" style={{ minHeight: 72 }}>
           {!collapsed ? (
             <div className="flex items-center gap-3">
-              <img src="/brand/qingshu-icon-logo.png" alt="清数智算" width={40} height={40} className="shrink-0 rounded-lg" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
+              <Image src="/brand/qingshu-icon-logo.png" alt="清数智算" width={40} height={40} className="shrink-0 rounded-lg" />
               <div>
                 <h1 className="text-base font-bold tracking-normal text-[var(--text-heading)]">{t("app.name")}</h1>
                 <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{isAdmin ? "管理员运营后台" : t("app.subtitle")}</p>
               </div>
             </div>
           ) : (
-            <img src="/brand/qingshu-icon-logo.png" alt="清数智算" width={32} height={32} className="mx-auto shrink-0 rounded-lg" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
+            <Image src="/brand/qingshu-icon-logo.png" alt="清数智算" width={32} height={32} className="mx-auto shrink-0 rounded-lg" />
           )}
           <button onClick={toggle} className="rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]" title={collapsed ? "展开侧边栏" : "收起侧边栏"}>
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -138,6 +146,18 @@ export default function Sidebar() {
             );
           })}
         </nav>
+
+        {!collapsed ? (
+          <div className="border-t border-[var(--border-default)] px-3 py-2" title={`通知链路：${transport === "stream" ? "实时推送" : "15秒自动补查"}`}>
+            <div className="flex items-start gap-2 rounded-lg bg-[var(--bg-surface)] px-3 py-2">
+              <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${status?.state === "ready" ? "bg-emerald-500" : status?.state === "syncing" ? "bg-sky-500" : "bg-amber-500"}`} />
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-[var(--text-secondary)]">{runtimeStatusLabel(status?.state)}</p>
+                <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">A股日线截至 {status?.latest_successful_session || "核对中"}</p>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <div className={`flex gap-1 border-t border-[var(--border-default)] px-3 py-2 ${collapsed ? "flex-col items-center" : "items-center justify-between"}`}>
           <button

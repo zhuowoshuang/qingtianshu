@@ -162,28 +162,22 @@ def _score_rows(db: Session, score_date: date | None = None) -> list[StockScore]
     conditions = [StockScore.score_source.in_([REAL_SCORE_SOURCE, DEMO_SCORE_SOURCE])]
     if score_date is not None:
         conditions.append(StockScore.score_date == score_date)
-
-    latest_score_subquery = (
-        db.query(
-            StockScore.stock_id.label("stock_id"),
-            func.max(StockScore.score_date).label("latest_score_date"),
-        )
-        .filter(*conditions)
-        .group_by(StockScore.stock_id)
-        .subquery()
-    )
-
-    query = (
+    rows = (
         db.query(StockScore)
-        .join(
-            latest_score_subquery,
-            and_(
-                StockScore.stock_id == latest_score_subquery.c.stock_id,
-                StockScore.score_date == latest_score_subquery.c.latest_score_date,
-            ),
-        )
+        .filter(*conditions)
+        .order_by(StockScore.score_date.desc(), StockScore.id.desc())
+        .all()
     )
-    return query.all()
+    # Formal data always outranks demo data even when a later demo batch was
+    # loaded.  This prevents demo timestamps from hiding valid real scores.
+    selected: dict[int, StockScore] = {}
+    for row in rows:
+        current = selected.get(row.stock_id)
+        if current is None or (
+            row.score_source == REAL_SCORE_SOURCE and current.score_source != REAL_SCORE_SOURCE
+        ):
+            selected[row.stock_id] = row
+    return list(selected.values())
 
 
 def _blocking_reasons_for_item(
@@ -422,6 +416,8 @@ def diagnose_real_scores(db: Session, score_date: date | None = None) -> dict[st
     real_observation_count = sum(1 for item in real_items if item.get("display_tier") == "real_observation")
     data_quality_limited_count = sum(1 for item in real_items if item.get("display_tier") == "data_quality_limited")
     data_insufficient_count = sum(1 for item in real_items if item.get("display_tier") == "data_insufficient")
+    real_row_count = db.query(func.count(StockScore.id)).filter(StockScore.score_source == REAL_SCORE_SOURCE).scalar() or 0
+    demo_row_count = db.query(func.count(StockScore.id)).filter(StockScore.score_source == DEMO_SCORE_SOURCE).scalar() or 0
 
     if formal_real_count > 0:
         launch_data_status = "ready_for_internal"
@@ -442,11 +438,14 @@ def diagnose_real_scores(db: Session, score_date: date | None = None) -> dict[st
     return {
         "summary": {
             "score_date": _to_str(score_date or max((row.score_date for row in score_rows), default=None)),
-            "included_count": len(items),
-            "real_count": len(real_items),
-            "real_score_count": len(real_items),
-            "demo_count": len(demo_items),
-            "demo_score_count": len(demo_items),
+            "included_count": int(real_row_count + demo_row_count),
+            "diagnosed_stock_count": len(items),
+            "real_count": int(real_row_count),
+            "real_score_count": int(real_row_count),
+            "real_stock_count": len(real_items),
+            "demo_count": int(demo_row_count),
+            "demo_score_count": int(demo_row_count),
+            "demo_stock_count": len(demo_items),
             "formal_real_count": formal_real_count,
             "real_observation_count": real_observation_count,
             "data_quality_limited_count": data_quality_limited_count,

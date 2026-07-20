@@ -1,0 +1,13 @@
+{
+  "status": "partially_verified",
+  "provider_contract": "OpenAI-compatible /chat/completions",
+  "configuration": ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL", "AI_TIMEOUT_SECONDS", "AI_MAX_CONTEXT_TOKENS", "AI_MAX_OUTPUT_TOKENS", "AI_STREAM_ENABLED"],
+  "api_key_exposed_to_frontend": false,
+  "runtime_provider_status": "not_configured",
+  "browser_message": "AI 服务尚未配置，无法生成回复或 AI 草稿。",
+  "fake_fallback_generated": false,
+  "sse_endpoint": "/api/conversations/{conversation_id}/messages/stream",
+  "real_provider_call_verified": false,
+  "reason": "当前环境没有配置 AI_API_BASE_URL、AI_API_KEY 和 AI_MODEL；因此没有伪造成功或回复内容。",
+  "tests": {"command": "python -m pytest -q tests/test_ai_memory_companion.py", "passed": 8, "failed": 0}
+}

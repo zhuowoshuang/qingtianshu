@@ -14,6 +14,13 @@ from app.models.stock_score import StockScore
 from app.models.technical_indicator import TechnicalIndicator
 from app.models.trade_signal import TradeSignal
 from app.services.compliance import sanitize_research_text, signal_display_label
+from app.services.data_credibility import (
+    DEMO_SCORE_SOURCE,
+    DEMO_SIGNAL_SOURCE,
+    REAL_SCORE_SOURCE,
+    REAL_SIGNAL_SOURCE,
+    UNKNOWN_SIGNAL_SOURCE,
+)
 
 
 def _data_confidence(score: StockScore) -> float:
@@ -46,6 +53,12 @@ def determine_signal_type(score: StockScore) -> tuple[str, int, str]:
     标记为 data_quality_limited（数据质量受限），而非 SELL/REDUCE。
     """
     confidence = _data_confidence(score)
+    calculation_mode = getattr(score, "calculation_mode", None)
+
+    # Partial or price-only scores are research diagnostics, not formal directional signals.
+    # This guard precedes thresholds so a high price-derived score cannot become BUY/ADD.
+    if calculation_mode in {"insufficient", "price_driven"}:
+        return "DATA_INSUFFICIENT", 0, "评分数据完整度不足，暂不形成正式方向性信号。"
 
     # ── 阈值已校准至行情驱动评分分布（PE/PB/市值/动量/波动率） ──
     # 典型无财务数据股票: 总分 25-65，均值约 40
@@ -171,6 +184,10 @@ def generate_signal_for_stock(db: Session, stock_id: int, signal_date: date, *, 
     )
 
     signal_type, strength, logic = determine_signal_type(score)
+    signal_source = {
+        REAL_SCORE_SOURCE: REAL_SIGNAL_SOURCE,
+        DEMO_SCORE_SOURCE: DEMO_SIGNAL_SOURCE,
+    }.get(score.score_source, UNKNOWN_SIGNAL_SOURCE)
 
     stock = db.query(Stock).filter(Stock.id == stock_id).first()
     existing_sector_pct = 0.0
@@ -195,6 +212,9 @@ def generate_signal_for_stock(db: Session, stock_id: int, signal_date: date, *, 
     entry, target, stop_loss = calculate_prices(price, signal_type, tech)
 
     if signal_type == "DATA_INSUFFICIENT":
+        position = 0
+        entry, target, stop_loss = None, None, None
+    if getattr(score, "calculation_mode", None) != "full_fundamental":
         position = 0
         entry, target, stop_loss = None, None, None
 
@@ -224,6 +244,8 @@ def generate_signal_for_stock(db: Session, stock_id: int, signal_date: date, *, 
         "risk_score": score.risk_score,
         "reason": sanitize_research_text(logic),
         "rating_label": signal_display_label(signal_type),
+        "score_method_version": score.method_version,
+        "score_input_data_version": score.input_data_version,
         "data_source": "数据库评分与信号规则",
     }
     risk_json = {"items": risk_items if risk_items else ["当前未发现重大风险项"]} 
@@ -243,6 +265,13 @@ def generate_signal_for_stock(db: Session, stock_id: int, signal_date: date, *, 
         existing.holding_period = holding_map.get(signal_type, "-")
         existing.logic_json = logic_json
         existing.risk_json = risk_json
+        existing.signal_source = signal_source
+        existing.calculation_mode = getattr(score, "calculation_mode", "unknown")
+        existing.completeness_score = getattr(score, "completeness_score", None)
+        existing.missing_fields = getattr(score, "missing_fields", None)
+        existing.batch_id = f"signal-{signal_date}"
+        existing.as_of = signal_date
+        existing.signal_scope = "research_only"
         signal = existing
     else:
         signal = TradeSignal(
@@ -257,6 +286,13 @@ def generate_signal_for_stock(db: Session, stock_id: int, signal_date: date, *, 
             holding_period=holding_map.get(signal_type, "-"),
             logic_json=logic_json,
             risk_json=risk_json,
+            signal_source=signal_source,
+            calculation_mode=getattr(score, "calculation_mode", "unknown"),
+            completeness_score=getattr(score, "completeness_score", None),
+            missing_fields=getattr(score, "missing_fields", None),
+            batch_id=f"signal-{signal_date}",
+            as_of=signal_date,
+            signal_scope="research_only",
             status=SignalStatus.ACTIVE,
         )
         db.add(signal)
@@ -269,13 +305,27 @@ def generate_signal_for_stock(db: Session, stock_id: int, signal_date: date, *, 
     return signal
 
 
-def generate_all_signals(db: Session, signal_date: date) -> list[TradeSignal]:
-    scores = db.query(StockScore).filter(StockScore.score_date == signal_date).all()
+def generate_all_signals(
+    db: Session,
+    signal_date: date,
+    *,
+    stock_ids: list[int] | None = None,
+) -> list[TradeSignal]:
+    score_query = db.query(StockScore).filter(
+        StockScore.score_date == signal_date,
+        StockScore.score_source == REAL_SCORE_SOURCE,
+    )
+    if stock_ids is not None:
+        if not stock_ids:
+            return []
+        score_query = score_query.filter(StockScore.stock_id.in_(stock_ids))
+    scores = score_query.all()
     results = []
     for score in scores:
-        signal = generate_signal_for_stock(db, score.stock_id, signal_date)
+        signal = generate_signal_for_stock(db, score.stock_id, signal_date, commit=False)
         if signal:
             results.append(signal)
+    db.commit()
     return results
 
 

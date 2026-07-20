@@ -1,0 +1,9 @@
+{
+  "status": "verified",
+  "scope_key": "user_id",
+  "covered_resources": ["Conversation", "ConversationMessage", "MemoryEntry", "ReflectionSession", "UserConfirmedPattern", "DailyContextSnapshot", "MemoryReport"],
+  "cross_user_read": "404 or empty list",
+  "confirmed_pattern_cross_user_visibility": false,
+  "test": "test_user_memory_isolation",
+  "result": "passed"
+}

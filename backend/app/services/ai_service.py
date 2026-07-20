@@ -63,7 +63,7 @@ def _call_deepseek_sync(api_key: str, base_url: str, model: str, prompt: str,
     payload = json.dumps({
         "model": model,
         "messages": [
-            {"role": "system", "content": "你是一位拥有20年经验的A股/港股投资分析师，擅长基本面分析、技术分析和风险管理。请用专业但易懂的中文回答，输出 Markdown 格式。"},
+            {"role": "system", "content": "你是清数智算的A股研究辅助助手。只整理给定事实、数据边界、风险和待验证问题；不得补写新闻或财务事实，不得给出买卖、加减仓、目标价、止损价、仓位或收益承诺。请使用专业但易懂的中文和Markdown。"},
             {"role": "user", "content": prompt},
         ],
         "temperature": temperature,
@@ -77,7 +77,9 @@ def _call_deepseek_sync(api_key: str, base_url: str, model: str, prompt: str,
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             result = json.loads(resp.read().decode("utf-8"))
-            return result["choices"][0]["message"]["content"]
+            message = result["choices"][0]["message"]
+            content = message.get("content") or message.get("reasoning_content") or ""
+            return content
     except Exception as e:
         logger.warning(f"DeepSeek API 调用失败: {e}")
         return None
@@ -105,11 +107,11 @@ def generate_ai_market_insight(db, market_data: dict) -> str:
     prompt = f"""请基于以下市场数据，给出专业的投资洞察分析（300-500字）：
 
 ## 市场状态
-- 市场情绪：{market_data.get('market_status', '未知')}
-- 买入/加仓信号：{market_data.get('buy_add', 0)} 个
-- 减仓/卖出信号：{market_data.get('reduce_sell', 0)} 个
+- 市场情绪标签：{market_data.get('market_status', '未知')}
+- 高关注研究样本：{market_data.get('buy_add', 0)} 个
+- 风险升高研究样本：{market_data.get('reduce_sell', 0)} 个
 
-## Top 买入信号
+## 高关注研究样本
 {json.dumps(market_data.get('top_buys', []), ensure_ascii=False, indent=2)}
 
 ## 风险预警
@@ -117,9 +119,9 @@ def generate_ai_market_insight(db, market_data: dict) -> str:
 
 请从以下角度分析：
 1. **市场情绪判断**：当前市场处于什么阶段
-2. **机会与风险**：重点关注哪些板块/个股，需要规避什么
-3. **仓位建议**：当前应采取什么策略
-4. **关键观察点**：接下来需要关注什么"""
+2. **研究线索与风险**：哪些板块或个股值得继续核验，哪些数据仍缺失
+3. **数据边界**：哪些结论当前不能成立
+4. **关键观察点**：接下来需要验证什么"""
 
     result = _call_deepseek(cfg["api_key"], cfg["base_url"], cfg["model"], prompt, cfg["temperature"], cfg["max_tokens"])
     return finalize_ai_output(result)
@@ -151,18 +153,17 @@ def generate_ai_stock_analysis(db, stock_data: dict) -> str:
 - RSI14：{stock_data.get('rsi14', 'N/A')} | MACD：{stock_data.get('macd', 'N/A')}
 - MA20：{stock_data.get('ma20', 'N/A')} | MA60：{stock_data.get('ma60', 'N/A')}
 
-## 信号
+## 研究状态
 - 类型：{stock_data.get('signal_type', 'N/A')} | 强度：{stock_data.get('signal_strength', 'N/A')}
-- 入场价：{stock_data.get('entry_price', 'N/A')} | 止损价：{stock_data.get('stop_loss', 'N/A')}
 
 ## 财务摘要
 {json.dumps(stock_data.get('financials', []), ensure_ascii=False, indent=2)}
 
 请从以下角度分析：
 1. **核心优势与风险**：这家公司最大的看点和隐患是什么
-2. **估值合理性**：当前价格是否值得买入
-3. **技术面研判**：趋势如何，支撑位和压力位在哪
-4. **操作建议**：具体的买入/持有/卖出策略"""
+2. **估值数据边界**：当前估值数据能支持哪些研究判断
+3. **量价结构**：趋势、波动和关键观察条件是什么
+4. **待验证事项**：继续研究前需要核验哪些事实"""
 
     result = _call_deepseek(cfg["api_key"], cfg["base_url"], cfg["model"], prompt, cfg["temperature"], cfg["max_tokens"])
     return finalize_ai_output(result)
@@ -184,15 +185,11 @@ def generate_ai_style_insight(db, style_data: dict) -> str:
 ## Top 标的
 {json.dumps(style_data.get('top_picks', [])[:5], ensure_ascii=False, indent=2)}
 
-## 仓位参数
-- 单只上限：{style_data.get('max_position', 'N/A')}%
-- 总仓位：{style_data.get('total_position', 'N/A')}%
-
 请分析：
 1. **策略适配性**：当前市场环境是否适合该策略
 2. **标的选择评价**：选出的标的质量如何
 3. **风险提示**：该策略在当前环境下的主要风险
-4. **优化建议**：如何改进策略执行"""
+4. **验证建议**：后续需要积累哪些真实样本"""
 
     result = _call_deepseek(cfg["api_key"], cfg["base_url"], cfg["model"], prompt, cfg["temperature"], cfg["max_tokens"])
     return finalize_ai_output(result)

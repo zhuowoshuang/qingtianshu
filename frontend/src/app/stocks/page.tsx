@@ -6,21 +6,23 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, ChevronUp, Search, Star, X } from "lucide-react";
 
 import PageShell from "@/components/layout/PageShell";
+import DataStatusPanel from "@/components/DataStatusPanel";
 import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
 import { showToast } from "@/components/ui/Toast";
 import { mapDataStatus, mapSignalLabel, mapSourceLabel } from "@/lib/displayMappers";
-import {
-  getLocalWatchlist,
-  isWatched,
-  subscribeWatchlist,
-  toggleLocalWatch,
-  type LocalWatchItem,
-} from "@/lib/watchlist";
-import { getDataSourceStatus, getFreeStockLibrary, getWeeklyTopGainers } from "@/services/freeStockApi";
-import { getStockLibrary } from "@/lib/api";
+import { getDataSourceStatus, getWeeklyTopGainers } from "@/services/freeStockApi";
+import { addResearchItem, createMyWatchlistItem, deleteMyWatchlistItem, getMyWatchlist, getResearchList, getStockLibrary, getStockPresets } from "@/lib/api";
 import type { StockLibraryItem, StockLibraryResponse } from "@/types";
-import type { DataSourceStatus as FreeDataSourceStatus, LibraryItem, WeeklyTopGainerItem } from "@/types/freeStock";
+import type { DataSourceStatus as FreeDataSourceStatus, WeeklyTopGainerItem } from "@/types/freeStock";
+
+type ServerWatchItem = {
+  id: number;
+  stock_code: string;
+  stock_name: string;
+  created_at?: string | null;
+  snapshot?: { price?: number | null; change_pct?: number | null; data_status?: string | null } | null;
+};
 
 function sourceBadge(status: string): { text: string; cls: string } {
   const text = mapDataStatus(status);
@@ -36,8 +38,9 @@ function SourceBadge({ status }: { status: string }) {
 }
 
 function ratingTone(rating: string): string {
-  if (rating === "BUY" || rating === "ADD") return "bg-rose-50 text-rose-700";
-  if (rating === "REDUCE" || rating === "SELL") return "bg-amber-50 text-amber-700";
+  if (rating === "priority_research") return "bg-sky-50 text-sky-700";
+  if (rating === "risk_review") return "bg-amber-50 text-amber-700";
+  if (rating === "data_limited") return "bg-slate-100 text-slate-600";
   return "bg-slate-100 text-slate-600";
 }
 
@@ -50,28 +53,49 @@ export default function StocksPage() {
   const [ratingFilter, setRatingFilter] = useState("");
   const [scorePage, setScorePage] = useState(1);
   const [scorePageSize] = useState(50);
-  const [market, setMarket] = useState("");
+  const [market, setMarket] = useState("A_SHARE");
 
-  const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [secondaryLoading, setSecondaryLoading] = useState(false);
-  const [secondaryError, setSecondaryError] = useState<string | null>(null);
+  const [scoreMeta, setScoreMeta] = useState<StockLibraryResponse | null>(null);
   const [topGainers, setTopGainers] = useState<WeeklyTopGainerItem[]>([]);
   const [dsStatus, setDsStatus] = useState<FreeDataSourceStatus | null>(null);
   const [keywordInput, setKeywordInput] = useState("");
   const [keyword, setKeyword] = useState("");
   const [expandedSymbol, setExpandedSymbol] = useState<string | null>(null);
-  const [watchlist, setWatchlist] = useState<LocalWatchItem[]>([]);
+  const [watchlist, setWatchlist] = useState<ServerWatchItem[]>([]);
+  const [watchlistLoading, setWatchlistLoading] = useState(true);
+  const [watchlistError, setWatchlistError] = useState<string | null>(null);
+  const [busyWatchSymbol, setBusyWatchSymbol] = useState<string | null>(null);
+  const [busyResearchSymbol, setBusyResearchSymbol] = useState<string | null>(null);
+  const [researchedSymbols, setResearchedSymbols] = useState<Set<string>>(new Set());
   const [onlyWatched, setOnlyWatched] = useState(false);
 
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestIdRef = useRef(0);
-  const secondaryRequestIdRef = useRef(0);
 
-  const refreshWatchlist = useCallback(() => {
-    setWatchlist(getLocalWatchlist());
+  const refreshWatchlist = useCallback(async () => {
+    setWatchlistLoading(true);
+    setWatchlistError(null);
+    try {
+      setWatchlist(await getMyWatchlist());
+    } catch (cause) {
+      setWatchlistError(cause instanceof Error ? cause.message : "关注列表加载失败");
+    } finally {
+      setWatchlistLoading(false);
+    }
+  }, []);
+
+  const refreshResearchState = useCallback(async () => {
+    try {
+      const result = await getResearchList({ page: 1, page_size: 100 });
+      setResearchedSymbols(new Set(result.items.map((item) => item.symbol)));
+    } catch {
+      // Research-state recovery is supplementary; stock-library data and
+      // watchlist interactions remain available when this endpoint fails.
+      setResearchedSymbols(new Set());
+    }
   }, []);
 
   const fetchScoreLibrary = useCallback(async () => {
@@ -79,9 +103,21 @@ export default function StocksPage() {
     setLoading(true);
     setError(null);
     try {
-      // 主数据源：评分库接口（真实评分/信号/观察结论），排序与分页全部在后端完成
+      // 第一步：预设接口，极速返回前10只（纯SQL，无外部API调用）
+      if (!ratingFilter && !keyword && scorePage === 1) {
+        try {
+          const presetsData = await getStockPresets();
+          if (requestId === requestIdRef.current && presetsData.items?.length) {
+            setScoreItems(presetsData.items);
+            setScoreTotal((presetsData as any).total_scored || presetsData.items.length);
+          }
+        } catch {
+          // 预设加载失败不阻塞，继续主接口
+        }
+      }
+      // 第二步：主数据源：评分库接口（真实评分/信号/观察结论），排序与分页全部在后端完成
       const scoreData = await getStockLibrary({
-        market: market === "HK" ? "HK" : undefined,
+        market: "A_SHARE",
         rating: ratingFilter || undefined,
         keyword: keyword || undefined,
         sort: "score_desc",
@@ -90,6 +126,7 @@ export default function StocksPage() {
       });
       if (requestId !== requestIdRef.current) return;
       setScoreItems(scoreData.items || []);
+      setScoreMeta(scoreData);
       setScoreTotal(scoreData.total || 0);
       setScoreSummary(scoreData.summary || null);
 
@@ -106,42 +143,22 @@ export default function StocksPage() {
         setLoading(false);
       }
     }
-  }, [market, ratingFilter, keyword, scorePage, scorePageSize]);
-
-  const fetchFreeLibrary = useCallback(async () => {
-    const requestId = ++secondaryRequestIdRef.current;
-    setSecondaryLoading(true);
-    setSecondaryError(null);
-    try {
-      const data = await getFreeStockLibrary();
-      if (requestId !== secondaryRequestIdRef.current) return;
-      setItems(data.items || []);
-    } catch (err) {
-      if (requestId !== secondaryRequestIdRef.current) return;
-      const message = err instanceof Error ? err.message : "关注行情摘要加载失败";
-      setSecondaryError(message);
-      setItems([]);
-    } finally {
-      if (requestId === secondaryRequestIdRef.current) {
-        setSecondaryLoading(false);
-      }
-    }
-  }, []);
+  }, [ratingFilter, keyword, scorePage, scorePageSize]);
 
   useEffect(() => {
     void fetchScoreLibrary();
   }, [fetchScoreLibrary]);
 
   useEffect(() => {
-    void fetchFreeLibrary();
-  }, [fetchFreeLibrary]);
-
-  useEffect(() => {
-    getWeeklyTopGainers("5d", 3).then((result) => setTopGainers(result.items || [])).catch(() => undefined);
-    getDataSourceStatus().then(setDsStatus).catch(() => undefined);
-    refreshWatchlist();
-    return subscribeWatchlist(refreshWatchlist);
-  }, [refreshWatchlist]);
+    // 非关键数据延迟加载，不阻塞首屏
+    const timer = window.setTimeout(() => {
+      getWeeklyTopGainers("5d", 3).then((result) => setTopGainers(result.items || [])).catch(() => undefined);
+      getDataSourceStatus().then(setDsStatus).catch(() => undefined);
+      void refreshWatchlist();
+      void refreshResearchState();
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [refreshResearchState, refreshWatchlist]);
 
   // 显式 debounce：keywordInput 变化后 300ms 才触发 keyword 状态更新，避免逐字请求
   // 首屏从 URL query 恢复时跳过 debounce，直接同步 keyword，避免首屏 300ms 延迟
@@ -182,7 +199,7 @@ export default function StocksPage() {
       setKeywordInput(q);
       setKeyword(q); // 首屏直接同步，跳过 debounce
     }
-    if (m) setMarket(m);
+    if (m === "A_SHARE") setMarket("A_SHARE");
     if (r) setRatingFilter(r);
     if (p) {
       const n = Number(p);
@@ -192,33 +209,73 @@ export default function StocksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const watchedSymbols = useMemo(() => new Set(watchlist.map((item) => item.symbol)), [watchlist]);
+  const watchedSymbols = useMemo(() => new Set(watchlist.map((item) => item.stock_code)), [watchlist]);
+  const visibleScoreItems = useMemo(() => onlyWatched ? scoreItems.filter((item) => watchedSymbols.has(item.symbol)) : scoreItems, [onlyWatched, scoreItems, watchedSymbols]);
 
   const watchCards = useMemo(
     () =>
-      watchlist.slice(0, 5).map((watch) => {
-        const matched = items.find((item) => item.code === watch.symbol);
-        return {
-          ...watch,
-          latestPrice: matched?.latestPrice ?? 0,
-          changePct: matched?.changePct ?? 0,
-          sourceStatus: matched?.sourceStatus ?? "",
-        };
-      }),
-    [watchlist, items],
+      watchlist.slice(0, 5).map((watch) => ({
+        id: watch.id,
+        symbol: watch.stock_code,
+        name: watch.stock_name || watch.stock_code,
+        latestPrice: watch.snapshot?.price ?? null,
+        changePct: watch.snapshot?.change_pct ?? null,
+        sourceStatus: watch.snapshot ? "database" : "unavailable",
+      })),
+    [watchlist],
   );
 
-  const handleToggleWatch = (symbol: string, name: string) => {
-    const added = toggleLocalWatch(symbol, name);
-    refreshWatchlist();
-    showToast(added ? "success" : "info", added ? `已加入关注：${name}` : `已取消关注：${name}`);
+  const handleToggleWatch = async (symbol: string, name: string) => {
+    if (busyWatchSymbol) return;
+    setBusyWatchSymbol(symbol);
+    try {
+      const existing = watchlist.find((item) => item.stock_code === symbol);
+      if (existing) {
+        await deleteMyWatchlistItem(existing.id);
+        showToast("info", `已取消关注：${name}`);
+      } else {
+        await createMyWatchlistItem({ stock_code: symbol, stock_name: name, market: "A_SHARE" });
+        showToast("success", `已加入关注：${name}`);
+      }
+      await refreshWatchlist();
+    } catch (cause) {
+      showToast("error", cause instanceof Error ? cause.message : "关注操作失败");
+    } finally {
+      setBusyWatchSymbol(null);
+    }
+  };
+
+  const handleAddResearch = async (symbol: string, name: string) => {
+    if (busyResearchSymbol) return;
+    setBusyResearchSymbol(symbol);
+    try {
+      const result = await addResearchItem({ symbol, stock_name: name, source_type: "user_added", added_reason: "从公司研究库加入关注", planned_horizon: "5" });
+      setResearchedSymbols((current) => new Set(current).add(symbol));
+      showToast(result.duplicate ? "info" : "success", result.message || (result.duplicate ? "该股票已在研究清单中" : "已加入研究清单"));
+    } catch (cause) {
+      showToast("error", cause instanceof Error ? cause.message : "加入研究清单失败");
+    } finally {
+      setBusyResearchSymbol(null);
+    }
   };
 
   return (
     <PageShell
-      title="个股评分库"
+      title="公司研究库"
       subtitle="展示真实评分库中已抓取评分的样本，含观察分、观察结论与评分结构。仅研究参考，不构成投资建议。"
+      aShareSearchOnly
     >
+      <DataStatusPanel
+        dataStatus={scoreMeta?.data_status}
+        calculationMode={scoreMeta?.calculation_mode}
+        asOf={scoreMeta?.as_of || scoreMeta?.batch_date}
+        source={scoreMeta?.source}
+        coverage={scoreMeta?.coverage}
+        missingFields={scoreMeta?.missing_fields}
+        isStale={scoreMeta?.is_stale}
+        methodVersion={scoreMeta?.method_version}
+        confidence={scoreMeta?.confidence}
+      />
       {dsStatus ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">评分库 {scoreTotal} 只</span>
@@ -261,11 +318,11 @@ export default function StocksPage() {
       <div className="card">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold text-slate-800">我的关注</h2>
-          <span className="text-[11px] text-slate-400">仅保存在当前浏览器</span>
+          <span className="text-[11px] text-slate-400">已按当前登录用户保存到服务端</span>
         </div>
-        {secondaryLoading ? <p className="mb-3 text-xs text-slate-400">关注行情摘要加载中...</p> : null}
-        {!secondaryLoading && secondaryError ? (
-          <p className="mb-3 text-xs text-amber-600">关注行情摘要暂时不可用，不影响主评分库展示。</p>
+        {watchlistLoading ? <p className="mb-3 text-xs text-slate-400">正在读取服务端关注列表...</p> : null}
+        {!watchlistLoading && watchlistError ? (
+          <p className="mb-3 text-xs text-amber-600">关注列表加载失败：{watchlistError}</p>
         ) : null}
         {watchCards.length === 0 ? (
           <p className="text-sm text-slate-500">暂无关注股票。可以从下方列表加入关注，方便后续继续跟踪。</p>
@@ -277,16 +334,15 @@ export default function StocksPage() {
                   <Link href={`/stocks/${item.symbol}`} className="truncate text-sm font-semibold text-slate-800 hover:text-primary-600">
                     {item.name}
                   </Link>
-                  <button onClick={() => handleToggleWatch(item.symbol, item.name)} className="text-slate-400 hover:text-rose-500" title="取消关注">
+                  <button disabled={busyWatchSymbol === item.symbol} onClick={() => void handleToggleWatch(item.symbol, item.name)} className="text-slate-400 hover:text-rose-500 disabled:opacity-40" title="取消关注">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <p className="font-mono text-[11px] text-slate-500">{item.symbol}</p>
                 <div className="mt-1 flex items-center justify-between">
-                  <span className="font-mono text-xs text-slate-700">{item.latestPrice > 0 ? item.latestPrice.toFixed(2) : "--"}</span>
-                  <span className={`text-xs font-medium ${item.changePct > 0 ? "text-red-600" : item.changePct < 0 ? "text-green-600" : "text-slate-500"}`}>
-                    {item.changePct > 0 ? "+" : ""}
-                    {item.changePct.toFixed(2)}%
+                  <span className="font-mono text-xs text-slate-700">{item.latestPrice != null ? item.latestPrice.toFixed(2) : "--"}</span>
+                  <span className={`text-xs font-medium ${item.changePct != null && item.changePct > 0 ? "text-red-600" : item.changePct != null && item.changePct < 0 ? "text-green-600" : "text-slate-500"}`}>
+                    {item.changePct == null ? "--" : `${item.changePct > 0 ? "+" : ""}${item.changePct.toFixed(2)}%`}
                   </span>
                 </div>
                 <div className="mt-1">
@@ -338,9 +394,7 @@ export default function StocksPage() {
             }}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
           >
-            <option value="">全部</option>
             <option value="A_SHARE">A股</option>
-            <option value="HK">港股</option>
           </select>
           <label className="text-xs font-medium text-slate-500">评级</label>
           <select
@@ -352,11 +406,10 @@ export default function StocksPage() {
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
           >
             <option value="">全部</option>
-            <option value="BUY">买入</option>
-            <option value="ADD">加仓</option>
-            <option value="WATCH">观望</option>
-            <option value="REDUCE">减仓</option>
-            <option value="SELL">卖出</option>
+            <option value="priority_research">重点研究</option>
+            <option value="observe">持续观察</option>
+            <option value="risk_review">风险观察</option>
+            <option value="data_limited">数据不足</option>
           </select>
           <button
             onClick={() => setOnlyWatched((value) => !value)}
@@ -415,7 +468,7 @@ export default function StocksPage() {
             重新加载
           </button>
         </div>
-      ) : scoreItems.length === 0 ? (
+      ) : visibleScoreItems.length === 0 ? (
         <div className="card py-12">
           <EmptyState
             message={onlyWatched ? "关注列表为空" : keyword ? "没有找到匹配评分记录" : "暂无可展示评分"}
@@ -426,8 +479,8 @@ export default function StocksPage() {
         <>
           {/* 移动端卡片 */}
           <div className="space-y-3 md:hidden">
-            {scoreItems.map((item) => {
-              const watched = isWatched(item.symbol);
+            {visibleScoreItems.map((item) => {
+              const watched = watchedSymbols.has(item.symbol);
               return (
                 <div key={item.symbol} className="card space-y-3">
                   <div className="flex items-start justify-between gap-3">
@@ -449,13 +502,14 @@ export default function StocksPage() {
                     <span className="text-slate-500">
                       观察分 <span className="font-mono font-medium text-slate-700">{item.total_score != null ? item.total_score.toFixed(1) : "观察分待生成"}</span>
                     </span>
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.rating || "")}`}>
-                      {mapSignalLabel(item.signal_label || item.rating)}
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.research_status || "")}`}>
+                      {item.research_status_label || "暂不可用"}
                     </span>
                   </div>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleToggleWatch(item.symbol, item.name)}
+                      disabled={busyWatchSymbol === item.symbol}
+                      onClick={() => void handleToggleWatch(item.symbol, item.name)}
                       className={`flex-1 rounded-lg border px-3 py-2 text-center text-sm ${watched ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
                     >
                       {watched ? "已关注" : "加入关注"}
@@ -464,6 +518,14 @@ export default function StocksPage() {
                       查看详情
                     </Link>
                   </div>
+                  <button
+                    disabled={busyResearchSymbol === item.symbol || researchedSymbols.has(item.symbol)}
+                    onClick={() => void handleAddResearch(item.symbol, item.name)}
+                    className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    {researchedSymbols.has(item.symbol) ? "已加入我的关注" : "添加到我的关注"}
+                  </button>
+                  <Link href={`/assistant?symbol=${item.symbol}`} className="w-full rounded-lg bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-primary-700">与AI聊聊这家公司</Link>
                 </div>
               );
             })}
@@ -482,13 +544,14 @@ export default function StocksPage() {
                 </tr>
               </thead>
               <tbody>
-                {scoreItems.map((item) => {
-                  const watched = isWatched(item.symbol);
+                {visibleScoreItems.map((item) => {
+                  const watched = watchedSymbols.has(item.symbol);
                   return (
                     <tr key={item.symbol} className="border-b border-slate-100 transition-colors hover:bg-slate-50">
                       <td className="px-3 py-3">
                         <button
-                          onClick={() => handleToggleWatch(item.symbol, item.name)}
+                          disabled={busyWatchSymbol === item.symbol}
+                          onClick={() => void handleToggleWatch(item.symbol, item.name)}
                           className={`inline-flex h-7 w-7 items-center justify-center rounded-lg ${watched ? "bg-amber-50 text-amber-500" : "text-slate-400 hover:bg-slate-100 hover:text-amber-500"}`}
                           title={watched ? "取消关注" : "加入关注"}
                         >
@@ -507,16 +570,26 @@ export default function StocksPage() {
                       </td>
                       <td className="px-3 py-3 font-mono font-medium">{item.total_score != null ? item.total_score.toFixed(1) : "--"}</td>
                       <td className="px-3 py-3">
-                        <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.rating || "")}`}>
-                          {mapSignalLabel(item.signal_label || item.rating)}
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${ratingTone(item.research_status || "")}`}>
+                          {item.research_status_label || "暂不可用"}
                         </span>
                       </td>
                       <td className="px-3 py-3 text-xs text-slate-500">{item.industry || "--"}</td>
                       <td className="px-3 py-3 text-xs text-slate-400">{item.score_date || "--"}</td>
                       <td className="px-3 py-3">
-                        <Link href={`/stocks/${item.symbol}`} className="text-xs font-medium text-primary-600 hover:text-primary-700">
-                          查看详情
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Link href={`/stocks/${item.symbol}`} className="text-xs font-medium text-primary-600 hover:text-primary-700">
+                            查看详情
+                          </Link>
+                          <Link href={`/assistant?symbol=${item.symbol}`} className="text-xs font-medium text-violet-600 hover:text-violet-700">AI对话</Link>
+                          <button
+                            disabled={busyResearchSymbol === item.symbol || researchedSymbols.has(item.symbol)}
+                            onClick={() => void handleAddResearch(item.symbol, item.name)}
+                            className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            {researchedSymbols.has(item.symbol) ? "已关注" : "加入关注"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

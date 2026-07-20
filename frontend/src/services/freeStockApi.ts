@@ -9,6 +9,7 @@ import type {
   SourceStatus,
   LibraryItem,
 } from "@/types/freeStock";
+import { safeGetItem } from "@/lib/safeStorage";
 
 const BASE = "/api/free-stocks";
 const DEFAULT_TIMEOUT_MS = 30000;
@@ -35,10 +36,14 @@ async function fetchJson<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const token = typeof window !== "undefined" ? safeGetItem(window.localStorage, "token") : null;
     const init: RequestInit = {
       method,
       signal: controller.signal,
-      headers: method === "POST" ? { "Content-Type": "application/json" } : undefined,
+      headers: {
+        ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     };
     if (body !== undefined) {
       init.body = JSON.stringify(body);

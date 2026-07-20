@@ -1,0 +1,10 @@
+{
+  "disabled_method": "legacy_average_price_proxy",
+  "reason": "cross-sectional average stock price level is not an investable market or industry benchmark",
+  "v2_scenario_benchmark_non_null": 0,
+  "v2_outcome_benchmark_non_null": 0,
+  "v2_benchmark_statuses": [
+    "unavailable"
+  ],
+  "excess_return_display_allowed": false
+}

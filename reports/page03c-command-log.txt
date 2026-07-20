@@ -1,0 +1,33 @@
+2026-07-15
+
+[PASS] backend (F:\tools\融资衔 - 副本\backend)
+python -m compileall -q app
+exit=0
+
+[PASS] backend focused regression (F:\tools\融资衔 - 副本\backend)
+python -m pytest -q tests/test_strategy_validation.py
+exit=0; tests=4 passed; duration=0.31s
+
+[TIMEOUT RECORDED] backend full suite (F:\tools\融资衔 - 副本\backend)
+python -m pytest -q
+exit=124; no test summary emitted; timeout=124.0s
+
+[FAILED, corrected working directory] frontend typecheck (F:\tools\融资衔 - 副本\backend)
+npm run typecheck
+exit=1; cause=package.json absent in backend directory
+
+[PASS] frontend test (F:\tools\融资衔 - 副本\frontend)
+npm test -- --run
+exit=0; test files=2 passed; tests=7 passed; duration=1.51s
+
+[PASS WITH EXISTING WARNINGS] frontend lint (F:\tools\融资衔 - 副本\frontend)
+npm run lint
+exit=0; warnings=5 unrelated existing warnings in admin, reports, stocks and Sidebar
+
+[PASS WITH EXISTING WARNINGS] frontend typecheck/build (F:\tools\融资衔 - 副本\frontend)
+npm run typecheck
+npm run build
+exit=0; Next build warnings=the same 5 pre-existing lint warnings
+
+[PASS] browser smoke
+Formal `/backtest`, explicit preview `/backtest?preview=1`, 1280px and 390px verification completed in the logged-in in-app browser.

@@ -1,0 +1,11 @@
+{
+  "name": "清算4号-长线",
+  "horizon": "long",
+  "description": "长线价值策略，重估值与质量，低频调仓",
+  "default_params": {
+    "lookback_days": 180,
+    "rebalance": "quarterly"
+  },
+  "weights": {"quality": 0.30, "valuation": 0.20, "growth": 0.15, "trend": 0.10, "risk": 0.25},
+  "thresholds": {"enter": 22, "reduce": 14}
+}

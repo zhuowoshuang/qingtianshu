@@ -1,0 +1,11 @@
+{
+  "status": "verified",
+  "report_type": "memory_review",
+  "method": "confirmed_user_memory_compilation_v1",
+  "uses_confirmed_memories_only": true,
+  "uses_confirmed_reflections_only": true,
+  "uses_confirmed_patterns_only": true,
+  "fills_missing_financial_results": false,
+  "browser_generation": {"generated": true, "source_original_text_rendered": true, "deleted_after_test": true},
+  "legacy_reports_labeled": 48
+}

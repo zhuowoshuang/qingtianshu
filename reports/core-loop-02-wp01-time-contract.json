@@ -1,0 +1,11 @@
+{
+  "database_absolute_path": "F:\\tools\\融资衔 - 副本\\backend\\stock_agent.db",
+  "cutoff": "2026-07-15",
+  "market_data_as_of": "2026-07-15",
+  "financial_data_as_of": "2026-07-10",
+  "financial_report_period_as_of": "2026-03-31",
+  "valuation_data_as_of": "2026-07-07",
+  "score_data_as_of": "2026-07-15",
+  "snapshot_alignment_status": "partially_aligned",
+  "rule": "cross-domain dates are returned independently; no domain silently impersonates the cutoff date"
+}

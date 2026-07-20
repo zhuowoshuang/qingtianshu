@@ -1,0 +1,71 @@
+{
+  "contract": {
+    "numeric_missing_value": null,
+    "zero_substitution_forbidden": true
+  },
+  "coverage": {
+    "cutoff_eligible": 5521,
+    "market_data_covered": 5518,
+    "technical_metric_eligible": 5513,
+    "valuation_covered": 5521,
+    "score_covered": 5521,
+    "financial_covered": 545
+  },
+  "unavailable_not_missing": {
+    "no_trade_at_cutoff": [
+      {
+        "symbol": "002677",
+        "stock_name": "浙江美大",
+        "last_available_trade_date": "2026-07-09",
+        "unavailable_reason": "no_trading_bar_at_cutoff"
+      },
+      {
+        "symbol": "300567",
+        "stock_name": "精测电子",
+        "last_available_trade_date": "2026-07-08",
+        "unavailable_reason": "no_trading_bar_at_cutoff"
+      },
+      {
+        "symbol": "301234",
+        "stock_name": "五洲医疗",
+        "last_available_trade_date": "2026-07-07",
+        "unavailable_reason": "no_trading_bar_at_cutoff"
+      }
+    ],
+    "insufficient_technical_history": [
+      {
+        "symbol": "001399",
+        "name": "惠科股份",
+        "available_bars": 14,
+        "unavailable_reason": "insufficient_history_lt_26"
+      },
+      {
+        "symbol": "688797",
+        "name": "臻宝科技",
+        "available_bars": 16,
+        "unavailable_reason": "insufficient_history_lt_26"
+      },
+      {
+        "symbol": "920072",
+        "name": "科莱瑞迪",
+        "available_bars": 13,
+        "unavailable_reason": "insufficient_history_lt_26"
+      },
+      {
+        "symbol": "920083",
+        "name": "金戈新材",
+        "available_bars": 24,
+        "unavailable_reason": "insufficient_history_lt_26"
+      },
+      {
+        "symbol": "920126",
+        "name": "永大股份",
+        "available_bars": 22,
+        "unavailable_reason": "insufficient_history_lt_26"
+      }
+    ]
+  },
+  "financial_limitation": "financial source covers only 545 symbols; unavailable fields remain null with calculation_mode/missing_fields and are never padded",
+  "v2_outcome_nulls": 65,
+  "v2_outcome_artificial_zeros": 0
+}

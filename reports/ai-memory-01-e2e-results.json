@@ -1,0 +1,20 @@
+{
+  "status": "partially_completed",
+  "runtime": {"frontend": "http://127.0.0.1:4101", "backend": "http://127.0.0.1:8001", "backend_health": "degraded", "redis": "unavailable"},
+  "authenticated_user": "Analyst",
+  "pages": [
+    {"route": "/dashboard", "heading": "今日陪伴", "status": "passed", "data_as_of": "2026-07-15"},
+    {"route": "/assistant", "heading": "AI决策陪伴", "status": "provider_disabled_verified"},
+    {"route": "/research-list", "heading": "我的关注", "status": "passed"},
+    {"route": "/tracking", "heading": "陪伴中的股票", "status": "passed"},
+    {"route": "/memories", "heading": "复盘与记忆", "status": "passed"},
+    {"route": "/reports", "heading": "记忆报告", "status": "passed"},
+    {"route": "/stocks", "heading": "公司研究库", "status": "passed"},
+    {"route": "/backtest", "redirect": "/memories?tab=insights", "status": "passed"}
+  ],
+  "interactions": {"quick_memory_create": "passed", "quick_memory_delete": "passed", "memory_confirm": "passed", "memory_report_generate_and_read": "passed", "temporary_data_cleanup": "passed"},
+  "viewports": [{"width": 1440, "overflow": false}, {"width": 1024, "overflow": false}, {"width": 768, "overflow": false}, {"width": 390, "overflow": false}],
+  "console_errors": 0,
+  "network_har": "not_available_from_current_browser_control_surface",
+  "live_ai_response": "not_tested_provider_not_configured"
+}

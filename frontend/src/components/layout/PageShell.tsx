@@ -12,6 +12,10 @@ interface PageShellProps {
   actions?: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
+  searchPlaceholder?: string;
+  aShareSearchOnly?: boolean;
+  hideSearch?: boolean;
+  mobileTitleOffset?: boolean;
   children: ReactNode;
 }
 
@@ -22,6 +26,10 @@ export default function PageShell({
   actions,
   onRefresh,
   refreshing,
+  searchPlaceholder,
+  aShareSearchOnly,
+  hideSearch = false,
+  mobileTitleOffset = false,
   children,
 }: PageShellProps) {
   return (
@@ -30,7 +38,7 @@ export default function PageShell({
       style={{ background: "var(--bg-page)" }}
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex min-w-0 items-start gap-4">
+        <div className={`flex min-w-0 items-start gap-4 ${mobileTitleOffset ? "max-lg:pl-12" : ""}`}>
           <div className="mt-1 h-8 w-1.5 rounded-full bg-primary-500" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -42,9 +50,9 @@ export default function PageShell({
         </div>
 
         <div className="flex w-full items-center gap-2 lg:w-auto lg:max-w-[560px] xl:max-w-[720px]">
-          <div className="min-w-0 flex-1 lg:min-w-[280px] xl:min-w-[420px]">
-            <TopSearch />
-          </div>
+          {!hideSearch ? <div className="min-w-0 flex-1 lg:min-w-[280px] xl:min-w-[420px]">
+            <TopSearch placeholder={searchPlaceholder} aShareOnly={aShareSearchOnly} />
+          </div> : null}
           {onRefresh ? (
             <button
               type="button"

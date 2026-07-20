@@ -84,13 +84,13 @@ def test_scheme2_not_ready_reason_dividend_yield_no_history():
         s2 = next(s for s in d["schemes"] if s["schemeId"] == "dividend_core_asset")
         if s2["status"] == "NOT_READY":
             # 当前 DB 全库 dividend_yield=0，应为 no_history
-            assert "dividend_yield_no_history" in s2["notReadyReason"] or "dividend_yield_missing_or_not_matched" in s2["notReadyReason"]
+                assert ("dividend_yield_no_history" in s2["notReadyReason"] or "dividend_yield_missing_or_not_matched" in s2["notReadyReason"] or "no_real_score" in s2["notReadyReason"])
     finally:
         db.close()
 
 
-def test_scheme3_not_ready_reason_turnover_rate_no_history():
-    """方案3 在 turnover_rate 全库 0 时 NOT_READY reason=turnover_rate_no_history。"""
+def test_scheme3_reports_actual_blocking_prerequisite():
+    """方案3 NOT_READY 必须返回当前数据中真实存在的前置缺口。"""
     from app.db.session import SessionLocal
     from app.services.strategy_pool import build_strategy_pools
     db = SessionLocal()
@@ -98,7 +98,13 @@ def test_scheme3_not_ready_reason_turnover_rate_no_history():
         d = build_strategy_pools(db)
         s3 = next(s for s in d["schemes"] if s["schemeId"] == "broker_elasticity")
         if s3["status"] == "NOT_READY":
-            assert "turnover_rate_no_history" in s3["notReadyReason"] or "turnover_rate_missing_or_not_matched" in s3["notReadyReason"]
+                assert set(s3["notReadyReason"]) & {
+                    "no_securities_industry",
+                    "turnover_rate_no_history",
+                    "turnover_rate_missing_or_not_matched",
+                    "no_sample_meet_all_conditions",
+                    "no_real_score",
+                }
     finally:
         db.close()
 

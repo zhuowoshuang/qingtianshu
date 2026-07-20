@@ -7,7 +7,7 @@ import logging
 import re
 
 import bcrypt
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from jose import JWTError, jwt
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
@@ -103,6 +103,11 @@ class VerificationRequest(BaseModel):
     code: str | None = None
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
 class VerificationService:
     enabled = False
 
@@ -140,21 +145,48 @@ def verify_token(token: str) -> dict | None:
         return None
 
 
-def get_current_user(authorization: str = Header(None), db: Session = Depends(get_db)) -> User:
-    if not authorization or not authorization.startswith("Bearer "):
+def get_current_user(request: Request, authorization: str = Header(None), db: Session = Depends(get_db)) -> User:
+    # Mutation versioning must share the business transaction.  Opening a
+    # second SQLite writer from middleware before this dependency commits
+    # deadlocks, while a shared session lets the durable version commit
+    # atomically with the user's change.
+    request.state.db_session = db
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split(" ", 1)[1]
+    if not token:
+        token = request.cookies.get(settings.AUTH_COOKIE_NAME)
+    if not token:
         raise HTTPException(status_code=401, detail="未登录，请先登录")
-    token = authorization.split(" ")[1]
     payload = verify_token(token)
     if not payload:
         raise HTTPException(status_code=401, detail="登录已过期，请重新登录")
     user = db.query(User).filter(User.username == payload.get("sub")).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="用户不存在或已被禁用，请重新登录")
+    request.state.user_id = user.id
     return user
 
 
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=settings.AUTH_COOKIE_NAME,
+        value=token,
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        httponly=True,
+        secure=settings.AUTH_COOKIE_SECURE,
+        samesite="lax",
+        path="/",
+    )
+
+
+@router.get("/capabilities")
+def auth_capabilities():
+    return {"registration_enabled": settings.PUBLIC_REGISTRATION_ENABLED, "phone_verification_enabled": VerificationService.enabled}
+
+
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(req: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     client_ip = request.client.host if request.client else "unknown"
     if not check_rate_limit(f"login:{client_ip}", _LOGIN_LIMIT, _LOGIN_WINDOW):
         raise HTTPException(status_code=429, detail="登录尝试过于频繁，请 1 分钟后再试")
@@ -193,6 +225,7 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     db.commit()
     log_operation(db, user=user, action="login_success", target_type="auth", target_id=user.id, message="login success", request=request)
     token = create_token(user.username, user.role)
+    _set_session_cookie(response, token)
     return TokenResponse(
         access_token=token,
         username=user.username,
@@ -204,7 +237,9 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/register", response_model=TokenResponse)
-def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(req: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    if not settings.PUBLIC_REGISTRATION_ENABLED:
+        raise HTTPException(status_code=403, detail="当前未开放自助注册，请联系管理员创建账号")
     client_ip = request.client.host if request.client else "unknown"
     if not check_rate_limit(f"register:{client_ip}", _REGISTER_LIMIT, _REGISTER_WINDOW):
         raise HTTPException(status_code=429, detail="注册过于频繁，请稍后再试")
@@ -241,6 +276,7 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
     log_operation(db, user=user, action="register", target_type="user", target_id=user.id, message="register success", request=request)
 
     token = create_token(user.username, user.role)
+    _set_session_cookie(response, token)
     return TokenResponse(
         access_token=token,
         username=user.username,
@@ -249,6 +285,36 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
         display_name=user.display_name or user.username,
         role=user.role,
     )
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(key=settings.AUTH_COOKIE_NAME, path="/", secure=settings.AUTH_COOKIE_SECURE, httponly=True, samesite="lax")
+    return {"message": "已退出登录"}
+
+
+@router.post("/change-password")
+def change_password(
+    req: ChangePasswordRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(req.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="当前密码错误")
+    if req.current_password == req.new_password:
+        raise HTTPException(status_code=400, detail="新密码不能与当前密码相同")
+    if (
+        len(req.new_password) < 12
+        or not re.search(r"[A-Z]", req.new_password)
+        or not re.search(r"[a-z]", req.new_password)
+        or not re.search(r"\d", req.new_password)
+    ):
+        raise HTTPException(status_code=400, detail="新密码至少12位，并包含大写字母、小写字母和数字")
+    user.password_hash = hash_password(req.new_password)
+    db.commit()
+    log_operation(db, user=user, action="change_password", target_type="user", target_id=user.id, message="password changed", request=request)
+    return {"status": "ok", "message": "密码已更新"}
 
 
 @router.post("/send-code")

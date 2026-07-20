@@ -1,0 +1,7 @@
+{
+  "browser_screenshot_user": {"username": "小羽毛", "user_id": 21},
+  "api_validation_user": {"username": "page01_user_a", "user_id": 1},
+  "research_item_user_id": 1,
+  "reconciled": false,
+  "finding": "截图用户与命令行验证用户不同；ID 21 没有研究项，ID 1 有一条。"
+}

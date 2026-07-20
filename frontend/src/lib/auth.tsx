@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { clearAuthNotice, clearClientSession } from "@/lib/api";
-import { safeGetItem, safeRemoveItem, safeSetItem } from "@/lib/safeStorage";
 
 interface User {
   username: string;
@@ -83,17 +82,14 @@ async function readJsonSafe(response: Response): Promise<unknown> {
   }
 }
 
-function persistAuth(data: { access_token: string; username: string; phone?: string; user_id?: string; display_name: string; role: string }) {
-  const userData = {
+function userFromPayload(data: { username: string; phone?: string; user_id?: string; display_name: string; role: string }) {
+  return {
     username: data.username,
     phone: data.phone,
     user_id: data.user_id,
     display_name: data.display_name,
     role: data.role,
   };
-  safeSetItem(typeof window !== "undefined" ? window.localStorage : undefined, "token", data.access_token);
-  safeSetItem(typeof window !== "undefined" ? window.localStorage : undefined, "user", JSON.stringify(userData));
-  return userData;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -111,46 +107,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const savedToken = safeGetItem(window.localStorage, "token");
-    const savedUser = safeGetItem(window.localStorage, "user");
-    if (!savedToken || !savedUser) {
-      setLoading(false);
-      return;
-    }
-
-    let parsedUser: User | null = null;
-    try {
-      parsedUser = JSON.parse(savedUser) as User;
-    } catch {
-      safeRemoveItem(window.localStorage, "token");
-      safeRemoveItem(window.localStorage, "user");
-      setLoading(false);
-      return;
-    }
-
-    if (!parsedUser?.username || !parsedUser?.role) {
-      safeRemoveItem(window.localStorage, "token");
-      safeRemoveItem(window.localStorage, "user");
-      setLoading(false);
-      return;
-    }
-
-    setToken(savedToken);
-    setUser(parsedUser);
+    // Remove legacy script-readable credentials. Authentication now uses a
+    // same-origin HttpOnly cookie issued by the backend.
+    window.localStorage.removeItem("token");
+    window.localStorage.removeItem("user");
+    window.sessionStorage.removeItem("token");
+    window.sessionStorage.removeItem("user");
 
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8000);
 
     fetch("/api/auth/me", {
-      headers: { Authorization: `Bearer ${savedToken}` },
+      credentials: "same-origin",
       signal: controller.signal,
     })
-      .then((response) => {
-        if (!response.ok) {
-          clearClientSession("expired");
-          setToken(null);
-          setUser(null);
-        }
+      .then(async (response) => {
+        if (!response.ok) return setUser(null);
+        setUser(userFromPayload(await response.json()));
       })
       .catch(() => undefined)
       .finally(() => {
@@ -165,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ identifier, password }),
       });
     } catch {
@@ -178,8 +152,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const data = await response.json();
     clearAuthNotice();
-    const userData = persistAuth(data);
-    setToken(data.access_token);
+    const userData = userFromPayload(data);
+    setToken(null);
     setUser(userData);
     const target = redirectTo && redirectTo.startsWith("/") ? redirectTo : data.role === "admin" ? "/admin" : "/dashboard";
     window.location.href = target;
@@ -191,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ phone, user_id: userId, password }),
       });
     } catch {
@@ -204,8 +179,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const data = await response.json();
     clearAuthNotice();
-    const userData = persistAuth(data);
-    setToken(data.access_token);
+    const userData = userFromPayload(data);
+    setToken(null);
     setUser(userData);
     const target = redirectTo && redirectTo.startsWith("/") ? redirectTo : data.role === "admin" ? "/admin" : "/dashboard";
     window.location.href = target;
@@ -215,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     setUser(null);
     if (typeof window !== "undefined") {
+      void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
       clearClientSession("logged_out");
       window.location.replace("/login");
     }

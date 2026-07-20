@@ -308,7 +308,6 @@ function TradingViewKlineChartInner({ data, height = 580, hideFullscreenButton =
     renderAllData(chart, candleSeriesRef.current, volSeriesRef.current,
       null, macdHistRef, overlayLineRefs, lowerLineRefs, markersRef,
       periodData, mainOverlay, lowerInd, setHints);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodData, mainOverlay, lowerInd]);
 
   // ==================== Empty State ====================

@@ -1,0 +1,11 @@
+{
+  "name": "清算3号-中长线",
+  "horizon": "mid_long",
+  "description": "中长线质量策略，重基本面质量与成长",
+  "default_params": {
+    "lookback_days": 90,
+    "rebalance": "monthly"
+  },
+  "weights": {"quality": 0.28, "valuation": 0.14, "growth": 0.24, "trend": 0.18, "risk": 0.16},
+  "thresholds": {"enter": 20, "reduce": 12}
+}

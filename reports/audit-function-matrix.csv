@@ -1,0 +1,14 @@
+﻿route,function,evidence_status,limitation,evidence
+/,首页/入口,展示可用,未做浏览器验证,frontend/src/app/page.tsx
+/login,登录注册,代码与后端测试覆盖,未做真实登录态走查,frontend/src/app/login/page.tsx; backend/app/api/auth.py
+/stocks,个股评分库,数据可读、接口与测试存在,财务覆盖不足，未做运行态验证,frontend/src/app/stocks/page.tsx; backend/app/api/stocks.py
+/stocks/[symbol],个股详情,代码存在,未验证全链路,frontend/src/app/stocks/[symbol]/page.tsx
+/signals,研究信号,数据可读、接口存在,未验证运行态延迟,frontend/src/app/signals/page.tsx; backend/app/api/signals.py
+/pools,策略池,代码与测试存在,策略适用性未完成实盘验证,frontend/src/app/pools/page.tsx; backend/app/api/pools.py
+/dashboard,仪表盘,页面与接口存在,数据口径需持续核验,frontend/src/app/dashboard/page.tsx; backend/app/api/dashboard.py
+/reports,报告中心,生成与状态代码存在,报告事实性依赖数据状态,frontend/src/app/reports/page.tsx; backend/app/api/reports.py
+/backtest,回测,点时与队列代码、测试存在,Redis worker/浏览器未运行验证,frontend/src/app/backtest/page.tsx; backend/app/api/backtest.py
+/free-stocks,免费股票库,页面与接口存在,与评分库存在定位重叠,frontend/src/app/free-stocks/page.tsx; backend/app/api/free_stocks.py
+/profile,个人中心,代码与权限测试存在,未做真实用户走查,frontend/src/app/profile/page.tsx; backend/app/api/profile.py
+/settings,设置,代码存在,外部数据源配置未做生产验证,frontend/src/app/settings/page.tsx; backend/app/api/settings.py
+/admin,管理后台,接口、角色测试存在,未做生产权限/审计现场验证,frontend/src/app/admin/page.tsx; backend/app/api/admin.py

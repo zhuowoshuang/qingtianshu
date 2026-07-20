@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
-const GARBLE_MARKERS = ["姘", "蹇", "鑾", "鑼", "鐚", "閿", "闁", "鑴"];
+const GARBLE_MARKERS = ["姘", "蹇", "鑾", "鑼", "鐚", "閿", "闁", "鑴", "浼", "樺", "娍", "椋", "庨", "櫓"];
 
 const DISPLAY_REPLACEMENTS: Array<[string, string]> = [
   ["建议买入", "研究关注"],

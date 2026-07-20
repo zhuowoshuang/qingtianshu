@@ -1,0 +1,12 @@
+Round 3A command log
+
+PASS  frontend: npm.cmd run typecheck
+PASS  frontend: npm.cmd test -- --run (2 files, 8 tests)
+PASS  frontend: npm.cmd run lint (exit 0; warnings retained)
+PASS  frontend: npm.cmd run build:production (exit 0; /candidates included)
+PASS  backend: bundled python -m compileall -q app
+PASS  migration: static revision/down_revision/upgrade/downgrade inspection
+BLOCKED backend: bundled python -m pytest tests/test_candidate_loop_round3a.py -q (pytest module unavailable)
+BLOCKED backend: bundled python -m alembic current/upgrade/downgrade (alembic CLI entry point unavailable)
+BLOCKED backend: runtime import candidate service (SQLAlchemy module unavailable)
+NOT_RUN browser: backend/API not started in this environment

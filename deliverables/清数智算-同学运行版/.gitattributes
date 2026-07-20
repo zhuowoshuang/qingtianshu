@@ -1,0 +1,16 @@
+# 统一换行符：避免 Git 在 Windows 下反复报 "LF will be replaced by CRLF"
+* text=auto eol=lf
+
+# 明确二进制文件不做换行符转换
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.docx binary
+*.xlsx binary
+*.db   binary
+*.jar  binary
+*.zip  binary
+*.gz   binary

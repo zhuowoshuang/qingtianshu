@@ -1,0 +1,12 @@
+{
+  "data_as_of": "2026-07-15",
+  "batch_count": 4,
+  "created_scenarios": 75,
+  "created_outcomes": 75,
+  "legacy_scenarios": 55,
+  "v2_scenarios": 75,
+  "legacy_outcomes": 55,
+  "v2_outcomes": 75,
+  "v2_available": 10,
+  "report_snapshots_unchanged": true
+}

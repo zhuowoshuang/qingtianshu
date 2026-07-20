@@ -207,7 +207,8 @@ def _md_to_html(md_content: str) -> str:
         # 有序列表
         if re.match(r"^\d+\.\s", line):
             text = re.sub(r"^\d+\.\s", "", line)
-            html_parts.append(f'<div class="list-item"><span class="list-num">{re.match(r"^\d+", line).group()}.</span> {_inline_html(text)}</div>')
+            list_number = re.match(r"^\d+", line).group()
+            html_parts.append(f'<div class="list-item"><span class="list-num">{list_number}.</span> {_inline_html(text)}</div>')
             i += 1
             continue
 

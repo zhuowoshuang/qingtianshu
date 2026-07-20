@@ -1,0 +1,24 @@
+{
+  "data_quality_statuses": [
+    "complete",
+    "partial",
+    "insufficient",
+    "stale",
+    "unavailable",
+    "not_applicable"
+  ],
+  "result_statuses": [
+    "available",
+    "pending_backfill",
+    "not_matured",
+    "unavailable",
+    "excluded",
+    "not_applicable"
+  ],
+  "v2_outcome_counts": {
+    "available": 10,
+    "not_matured": 65
+  },
+  "rule": "actual_return is non-null only when result_status=available",
+  "violations": 0
+}

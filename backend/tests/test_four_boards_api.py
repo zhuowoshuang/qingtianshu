@@ -13,9 +13,11 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import sessionmaker
 
 # tests/helpers 包；conftest 已把 backend 加入 sys.path，可放心用相对包名 import
@@ -33,6 +35,8 @@ from helpers.four_boards_test_db import (
 
 from app.db.session import get_db
 from app.main import app
+from app.models import DailyPrice, Stock
+from app.services.dashboard_four_boards import _latest_complete_price_date
 
 
 @pytest.fixture()
@@ -68,8 +72,59 @@ def client(test_engine):
 # ============ 集成：HTTP 契约 ============
 
 def test_four_boards_endpoint_returns_200(client):
-    response = client.get("/api/dashboard/four-boards")
+    response = client.get("/api/dashboard/four-boards?refresh=true")
     assert response.status_code == 200, response.text
+
+
+def test_latest_complete_price_date_uses_a_share_universe_only(test_engine):
+    """An older A+HK row peak must not make a complete A-share day look partial."""
+    SessionFactory = build_session_factory(test_engine)
+    session = SessionFactory()
+    seed_min_data(session)
+    older_day = PRICE_DAY_TODAY - timedelta(days=1)
+    try:
+        for index in range(20):
+            stock = Stock(
+                symbol=f"HK{index:04d}",
+                name=f"HK sample {index}",
+                market="HK",
+                exchange="HKEX",
+                status="ACTIVE",
+            )
+            session.add(stock)
+            session.flush()
+            session.add(
+                DailyPrice(
+                    stock_id=stock.id,
+                    trade_date=older_day,
+                    open=10,
+                    high=10,
+                    low=10,
+                    close=10,
+                    pre_close=10,
+                    volume=100,
+                    turnover=1000,
+                )
+            )
+        session.commit()
+
+        assert _latest_complete_price_date(session) == PRICE_DAY_TODAY
+    finally:
+        session.close()
+
+
+def test_four_boards_degrades_when_optional_snapshot_tables_are_absent(client, test_engine):
+    """估值和行业快照是可选数据域；缺表时仍应返回行情/评分聚合，不得整页 500。"""
+    with test_engine.begin() as connection:
+        connection.execute(text("DROP TABLE valuation_snapshots_staging_v2"))
+        connection.execute(text("DROP TABLE stock_industry_snapshots"))
+    response = client.get("/api/dashboard/four-boards?refresh=true")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["meta"]["dataStatus"] == "partial"
+    assert data["meta"]["valuationAsOf"] is None
+    assert data["valuationAndActivity"]["highestPEBoard"] == "暂不可用"
+    assert any("估值" in warning for warning in data["dataQuality"]["warnings"])
 
 
 def test_four_boards_schema_contains_four_boards(client):

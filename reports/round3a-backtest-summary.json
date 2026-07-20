@@ -1,0 +1,11 @@
+{
+  "status": "not_verified",
+  "reason": "后端运行时缺少 SQLAlchemy/Alembic/pytest，未执行真实候选批次回测",
+  "strategy_version": "multi_factor_rules_v1",
+  "execution_methods": {
+    "observation_close": "研究观察口径，不作为正式绩效",
+    "T+1_open": "正式可交易回测主口径",
+    "T+1_vwap": "VWAP口径暂不可用"
+  },
+  "values": null
+}

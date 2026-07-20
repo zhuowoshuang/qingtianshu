@@ -1,0 +1,72 @@
+{
+  "database": "F:\\tools\\融资衔 - 副本\\backend\\stock_agent.db",
+  "market": "A_SHARE",
+  "start": "2025-10-01",
+  "cutoff": "2026-07-15",
+  "stocks": 5544,
+  "write_enabled": true,
+  "universe_rule": "market=A_SHARE,status=ACTIVE,six_digit_numeric_symbol",
+  "backup": "F:\\tools\\融资衔 - 副本\\backend\\backups\\stock_agent_before_a_share_cutoff_20260716_102634.db",
+  "completed": 5544,
+  "failed": 12,
+  "empty": 0,
+  "fetched_rows": 1021987,
+  "inserted_rows": 55654,
+  "enriched_rows": 966333,
+  "providers": {
+    "eastmoney_qfq": 5532,
+    "failed": 12
+  },
+  "max_trade_date": "2026-07-15",
+  "cutoff_stock_coverage": 5519,
+  "failure_samples": [
+    {
+      "symbol": "000033",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz000033,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "001070",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz001070,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "001440",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz001440,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "010170",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz010170,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "245259",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh245259,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "011280",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz011280,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "600837",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh600837,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "601989",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh601989,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "834700",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz834700,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "873277",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz873277,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "837251",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz837251,day,2025-10-01,2026-07-15,500,qfq"
+    },
+    {
+      "symbol": "873164",
+      "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz873164,day,2025-10-01,2026-07-15,500,qfq"
+    }
+  ]
+}

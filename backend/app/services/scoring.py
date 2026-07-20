@@ -9,6 +9,8 @@
 - 引入基本面趋势（ROE 同比变化）
 - 风险维度用波动率替代 PE
 """
+from __future__ import annotations
+
 from typing import Optional
 from datetime import date
 from sqlalchemy.orm import Session
@@ -20,10 +22,43 @@ from app.models.financial_metric import FinancialMetric
 from app.models.technical_indicator import TechnicalIndicator
 from app.models.stock_score import StockScore
 from app.services.financial_periods import normalize_report_period_to_date
+from app.services.data_credibility import REAL_SCORE_SOURCE, REQUIRED_FUNDAMENTAL_FIELDS, apply_score_credibility
+
+SCORE_METHOD_VERSION = "score_v2_pti"
 
 
 def _financial_sort_date(financial: FinancialMetric) -> date | None:
-    return financial.report_date or normalize_report_period_to_date(financial.report_period)
+    """Return the earliest defensible date on which a financial row was usable.
+
+    Period end is deliberately excluded: a quarter/year end is not the date on
+    which investors could observe the filing.
+    """
+    available_at = getattr(financial, "available_at", None)
+    if available_at is not None:
+        return available_at.date() if hasattr(available_at, "date") else available_at
+    announcement_date = getattr(financial, "announcement_date", None)
+    if announcement_date is not None:
+        return announcement_date
+    if getattr(financial, "availability_confidence", None) == "reported":
+        return financial.report_date
+    return None
+
+
+def _score_input_data_version(price, financial, tech) -> str:
+    price_version = f"price:{getattr(price, 'trade_date', None) or 'none'}"
+    financial_version = (
+        f"financial:{getattr(financial, 'data_version', None) or getattr(financial, 'available_at', None) or 'none'}"
+        if financial is not None
+        else "financial:none"
+    )
+    tech_version = f"technical:{getattr(tech, 'trade_date', None) or 'none'}"
+    return "|".join((price_version, financial_version, tech_version))[:160]
+
+
+def _missing_fundamental_fields(financial) -> list[str]:
+    if financial is None:
+        return list(REQUIRED_FUNDAMENTAL_FIELDS)
+    return [field for field in REQUIRED_FUNDAMENTAL_FIELDS if getattr(financial, field, None) is None]
 
 
 def _latest_financial_for_stock(
@@ -454,8 +489,9 @@ def calculate_valuation_score(price: DailyPrice, financial: FinancialMetric, ind
 
     # PS 市销率（如有营收数据，用市值/营收计算）
     market_cap = getattr(price, "market_cap", None)
-    if market_cap and market_cap > 0 and financial.revenue and financial.revenue > 0:
-        ps = market_cap / financial.revenue
+    revenue = getattr(financial, "revenue", None) if financial is not None else None
+    if market_cap and market_cap > 0 and revenue and revenue > 0:
+        ps = market_cap / revenue
         if ps <= 2:
             s = 2
             status = "低估值"
@@ -484,6 +520,9 @@ def calculate_growth_score(financial: FinancialMetric) -> tuple[float, list[dict
     """
     score = 0
     details = []
+
+    if financial is None:
+        return 0, [{"item": "成长数据", "value": "暂无", "score": 0, "max": 20, "status": "无财务数据"}]
 
     # 营收增长评分
     if financial.revenue_yoy is not None:
@@ -702,6 +741,27 @@ def calculate_risk_score(financial: FinancialMetric, price: DailyPrice, tech: Op
     details = []
     ind = industry_stats or {}
 
+    if financial is None:
+        # 缺财务数据时仍可基于技术指标算波动率维度
+        if tech and tech.ma20 is not None and price.close is not None and price.close > 0:
+            if tech.boll_upper is not None and tech.boll_lower is not None and tech.ma20 > 0:
+                bandwidth = (tech.boll_upper - tech.boll_lower) / tech.ma20 * 100
+                if bandwidth < 5:
+                    s, status = 4, "低波动"
+                elif bandwidth < 10:
+                    s, status = 3, "中等波动"
+                elif bandwidth < 15:
+                    s, status = 1, "较高波动"
+                else:
+                    s, status = 0, "高波动"
+                score += s
+                details.append({"item": "波动率", "value": f"带宽{bandwidth:.1f}%", "score": s, "max": 4, "status": status})
+            else:
+                details.append({"item": "波动率", "value": "N/A", "score": 0, "max": 4, "status": "无布林带数据"})
+        else:
+            details.append({"item": "波动率", "value": "N/A", "score": 0, "max": 4, "status": "无数据"})
+        return score, details
+
     # 业绩稳定性
     if financial.net_profit_yoy is not None:
         if financial.net_profit_yoy > -10:
@@ -840,6 +900,9 @@ def score_stock(
         existing.risk_score = risk_score
         existing.rating = rating
         existing.reason_summary = reason_summary
+        existing.method_version = SCORE_METHOD_VERSION
+        existing.input_data_version = _score_input_data_version(price, financial, tech)
+        existing.score_source = REAL_SCORE_SOURCE
         score = existing
     else:
         score = StockScore(
@@ -852,17 +915,29 @@ def score_stock(
             trend_score=trend_score,
             risk_score=risk_score,
             rating=rating,
+            method_version=SCORE_METHOD_VERSION,
+            input_data_version=_score_input_data_version(price, financial, tech),
+            score_source=REAL_SCORE_SOURCE,
             reason_summary=reason_summary,
         )
         db.add(score)
 
+    apply_score_credibility(
+        score,
+        has_price=price is not None,
+        has_financial=financial is not None,
+        has_technical=tech is not None,
+        has_valuation=getattr(price, "pe", None) is not None and getattr(price, "pb", None) is not None,
+        has_complete_fundamental=financial is not None and not _missing_fundamental_fields(financial),
+        missing_financial_fields=_missing_fundamental_fields(financial),
+    )
     db.flush()
     return score
 
 
 # ==================== 批量评分 ====================
 
-def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
+def score_all_stocks(db: Session, score_date: date, financial_as_of_date: date | None = None) -> list[StockScore]:
     """对所有活跃股票进行评分（批量查询 + 批量提交）"""
     stocks = db.query(Stock).filter(Stock.status == "ACTIVE").all()
     if not stocks:
@@ -944,10 +1019,8 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
             continue
 
         financial = fin_map.get(sid)
-        if not financial:
-            continue
-
-        prev_financial = prev_fin_map.get(sid)
+        # 缺财务数据时仍可基于行情/技术指标评分（港股常无财务数据）
+        prev_financial = prev_fin_map.get(sid) if financial else None
         tech = tech_map.get(sid)
         ind_stats = industry_stats.get(stock.industry) if industry_stats and stock.industry else None
 
@@ -980,6 +1053,9 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
             existing.risk_score = risk_score
             existing.rating = rating
             existing.reason_summary = reason_summary
+            existing.method_version = SCORE_METHOD_VERSION
+            existing.input_data_version = _score_input_data_version(price, financial, tech)
+            existing.score_source = REAL_SCORE_SOURCE
             score = existing
         else:
             score = StockScore(
@@ -992,10 +1068,22 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
                 trend_score=trend_score,
                 risk_score=risk_score,
                 rating=rating,
+                method_version=SCORE_METHOD_VERSION,
+                input_data_version=_score_input_data_version(price, financial, tech),
+                score_source=REAL_SCORE_SOURCE,
                 reason_summary=reason_summary,
             )
             db.add(score)
 
+        apply_score_credibility(
+            score,
+            has_price=price is not None,
+            has_financial=financial is not None,
+            has_technical=tech is not None,
+            has_valuation=getattr(price, "pe", None) is not None and getattr(price, "pb", None) is not None,
+            has_complete_fundamental=financial is not None and not _missing_fundamental_fields(financial),
+            missing_financial_fields=_missing_fundamental_fields(financial),
+        )
         results.append(score)
 
         # 每 100 只 flush 一次
@@ -1006,9 +1094,22 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
     return results
 
 
-def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
-    """Override legacy batch scoring to prioritize normalized financial report dates."""
-    stocks = db.query(Stock).filter(Stock.status == "ACTIVE").all()
+def score_all_stocks(
+    db: Session,
+    score_date: date,
+    financial_as_of_date: date | None = None,
+    *,
+    markets: tuple[str, ...] | None = None,
+    limit: int | None = None,
+) -> list[StockScore]:
+    """Batch score an explicitly bounded active universe with point-in-time data."""
+    stock_query = db.query(Stock).filter(Stock.status == "ACTIVE")
+    if markets:
+        stock_query = stock_query.filter(Stock.market.in_(markets))
+    stock_query = stock_query.order_by(Stock.id.asc())
+    if limit is not None:
+        stock_query = stock_query.limit(max(0, limit))
+    stocks = stock_query.all()
     if not stocks:
         return []
 
@@ -1031,7 +1132,7 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
     fin_map: dict[int, FinancialMetric] = {}
     prev_fin_map: dict[int, FinancialMetric] = {}
     for stock_id in stock_ids:
-        latest_financial = _latest_financial_for_stock(db, stock_id, score_date)
+        latest_financial = _latest_financial_for_stock(db, stock_id, financial_as_of_date or score_date)
         if not latest_financial:
             continue
         fin_map[stock_id] = latest_financial
@@ -1062,11 +1163,11 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
     for index, stock in enumerate(stocks, start=1):
         stock_id = stock.id
         price = price_map.get(stock_id)
-        financial = fin_map.get(stock_id)
-        if not price or not financial:
+        if not price:
             continue
+        financial = fin_map.get(stock_id)
 
-        previous_financial = prev_fin_map.get(stock_id)
+        previous_financial = prev_fin_map.get(stock_id) if financial else None
         tech = tech_map.get(stock_id)
         ind_stats = industry_stats.get(stock.industry) if stock.industry else None
 
@@ -1081,9 +1182,9 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
         all_details = quality_details + valuation_details + growth_details + trend_details + risk_details
         strengths = [detail["item"] for detail in all_details if detail["score"] >= detail["max"] * 0.7]
         weaknesses = [detail["item"] for detail in all_details if detail["max"] > 0 and detail["score"] <= detail["max"] * 0.3]
-        reason_summary = f"浼樺娍: {', '.join(strengths[:3])}" if strengths else ""
+        reason_summary = f"优势: {', '.join(strengths[:3])}" if strengths else ""
         if weaknesses:
-            reason_summary += f" | 椋庨櫓: {', '.join(weaknesses[:3])}"
+            reason_summary += f" | 风险: {', '.join(weaknesses[:3])}"
 
         existing = existing_map.get(stock_id)
         if existing:
@@ -1095,6 +1196,9 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
             existing.risk_score = risk_score
             existing.rating = rating
             existing.reason_summary = reason_summary
+            existing.method_version = SCORE_METHOD_VERSION
+            existing.input_data_version = _score_input_data_version(price, financial, tech)
+            existing.score_source = REAL_SCORE_SOURCE
             score = existing
         else:
             score = StockScore(
@@ -1107,10 +1211,22 @@ def score_all_stocks(db: Session, score_date: date) -> list[StockScore]:
                 trend_score=trend_score,
                 risk_score=risk_score,
                 rating=rating,
+                method_version=SCORE_METHOD_VERSION,
+                input_data_version=_score_input_data_version(price, financial, tech),
+                score_source=REAL_SCORE_SOURCE,
                 reason_summary=reason_summary,
             )
             db.add(score)
 
+        apply_score_credibility(
+            score,
+            has_price=price is not None,
+            has_financial=financial is not None,
+            has_technical=tech is not None,
+            has_valuation=getattr(price, "pe", None) is not None and getattr(price, "pb", None) is not None,
+            has_complete_fundamental=financial is not None and not _missing_fundamental_fields(financial),
+            missing_financial_fields=_missing_fundamental_fields(financial),
+        )
         results.append(score)
         if index % 100 == 0:
             db.flush()

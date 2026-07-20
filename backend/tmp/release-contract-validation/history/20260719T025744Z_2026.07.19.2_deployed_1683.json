@@ -1,0 +1,10 @@
+{
+  "release_version": "2026.07.19.2",
+  "previous_release_version": "2026.07.19.1",
+  "status": "deployed",
+  "recorded_at": "2026-07-19T02:57:45Z",
+  "backup_file": "qingshu_20260719_120000.dump",
+  "compose_sha256": "349d3cf3fd9f01228cf5fa7fb1ab403ec7302bcae5565fe67c901cca4b78ba58",
+  "git_commit": "1c832e85beaaa75525190122561eefb9d05e19e0",
+  "detail": "deployment_succeeded"
+}

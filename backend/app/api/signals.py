@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
@@ -16,6 +16,9 @@ from app.services.data_credibility import (
     DEMO_SIGNAL_SOURCE,
     REAL_SIGNAL_SOURCE,
     include_demo_enabled,
+    research_display_label,
+    research_status_for_signal,
+    research_status_label,
 )
 from app.services.compliance import signal_display_label, sanitize_research_text
 from app.services.research_display_summary import build_research_display_summary
@@ -107,6 +110,12 @@ def list_signals(
         latest = db.query(func.max(TradeSignal.signal_date)).scalar()
     else:
         query = query.filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE)
+        query = query.filter(or_(
+            TradeSignal.calculation_mode.in_(["full_fundamental", "partial_fundamental", "price_driven"]),
+            and_(TradeSignal.calculation_mode.is_(None), StockScore.score_source == REAL_SIGNAL_SOURCE),
+            and_(TradeSignal.calculation_mode == "unknown", TradeSignal.missing_fields.is_(None),
+                 TradeSignal.batch_id.is_(None), StockScore.score_source == REAL_SIGNAL_SOURCE),
+        ))
         latest = db.query(func.max(TradeSignal.signal_date)).filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE).scalar()
 
     if signal_date:
@@ -147,18 +156,27 @@ def list_signals(
     stock_ids = [stock.id for _, stock, _ in results]
     price_map = {}
     if stock_ids:
-        latest_date_sq = (
-            db.query(DailyPrice.stock_id, func.max(DailyPrice.trade_date).label("max_date"))
+        ranked_prices = (
+            db.query(
+                DailyPrice.stock_id,
+                DailyPrice.close,
+                DailyPrice.pre_close,
+                DailyPrice.trade_date,
+                func.row_number()
+                .over(partition_by=DailyPrice.stock_id, order_by=DailyPrice.trade_date.desc())
+                .label("price_rank"),
+            )
             .filter(DailyPrice.stock_id.in_(stock_ids))
-            .group_by(DailyPrice.stock_id)
-            .subquery()
+            .subquery("ranked_signal_prices")
         )
-        prices = (
-            db.query(DailyPrice)
-            .join(latest_date_sq, (DailyPrice.stock_id == latest_date_sq.c.stock_id) & (DailyPrice.trade_date == latest_date_sq.c.max_date))
-            .all()
-        )
-        price_map = {price.stock_id: price for price in prices}
+        prices = db.query(ranked_prices).filter(ranked_prices.c.price_rank <= 2).all()
+        price_map = {}
+        previous_price_map = {}
+        for price in prices:
+            if price.price_rank == 1:
+                price_map[price.stock_id] = price
+            else:
+                previous_price_map[price.stock_id] = price
 
     items = []
     for sig, stock, total_score in results:
@@ -171,20 +189,35 @@ def list_signals(
                 "name": stock.name,
                 "market": stock.market,
                 "signal_type": sig.signal_type,
-                "signal_label": signal_display_label(sig.signal_type),
                 "signal_strength": sig.signal_strength,
-                "suggested_position": sig.suggested_position,
-                "entry_price": sig.entry_price,
-                "target_price": sig.target_price,
-                "stop_loss_price": sig.stop_loss_price,
-                "holding_period": sig.holding_period,
+                "research_status": research_status_for_signal(sig.signal_type),
+                "research_status_label": research_status_label(research_status_for_signal(sig.signal_type)),
+                "signal_label": research_status_label(research_status_for_signal(sig.signal_type)),
+                "signal_scope": "research_only",
+                "calculation_mode": getattr(sig, "calculation_mode", "unknown") or "unknown",
+                "completeness_score": getattr(sig, "completeness_score", None),
+                "missing_fields": getattr(sig, "missing_fields", None) or [],
+                "batch_id": getattr(sig, "batch_id", None),
+                "as_of": str(getattr(sig, "as_of", None) or sig.signal_date),
                 "logic": sig.logic_json,
                 "risk": sig.risk_json,
                 "status": sig.status,
                 "signal_date": str(sig.signal_date),
                 "total_score": total_score,
                 "latest_close": price.close if price else None,
-                "change_pct": round((price.close - price.pre_close) / price.pre_close * 100, 2) if price and price.pre_close and price.pre_close != 0 else None,
+                "change_pct": (
+                    round(
+                        (price.close - (price.pre_close if price.pre_close is not None else previous_price_map[stock.id].close))
+                        / (price.pre_close if price.pre_close is not None else previous_price_map[stock.id].close)
+                        * 100,
+                        2,
+                    )
+                    if price
+                    and price.close is not None
+                    and (price.pre_close is not None or stock.id in previous_price_map)
+                    and (price.pre_close if price.pre_close is not None else previous_price_map[stock.id].close) not in (None, 0)
+                    else None
+                ),
                 "signal_source": sig.signal_source,
                 "updated_at": str(sig.signal_date) if sig.signal_date else None,
                 "source_type": "研究信号",
@@ -235,8 +268,8 @@ def list_signals(
             {
                 "symbol": item.get("stock_code"),
                 "name": sanitize_research_text(item.get("stock_name")),
-                "signal_type": signal_type_value,
-                "signal_label": signal_display_label(signal_type_value),
+                "research_status": research_status_for_signal(signal_type_value),
+                "research_status_label": research_status_label(research_status_for_signal(signal_type_value)),
                 "score": item.get("total_score"),
                 "score_source": item.get("score_source"),
                 "primary_low_score_reason": sanitize_research_text(item.get("primary_low_score_reason")),
@@ -255,8 +288,8 @@ def list_signals(
             {
                 "symbol": item.get("stock_code"),
                 "name": sanitize_research_text(item.get("stock_name")),
-                "signal_type": item.get("signal_type"),
-                "signal_label": signal_display_label(item.get("signal_type")) if item.get("signal_type") else None,
+                "research_status": research_status_for_signal(item.get("signal_type")),
+                "research_status_label": research_status_label(research_status_for_signal(item.get("signal_type"))),
                 "score": item.get("total_score"),
                 "score_source": item.get("score_source"),
                 "primary_low_score_reason": sanitize_research_text(item.get("primary_low_score_reason")),
@@ -319,4 +352,14 @@ def list_signals(
             "top_reasons": diagnostics.get("top_reasons", []),
             "launch_data_status": diagnostics.get("launch_data_status"),
         },
+        "data_status": "available" if items else "insufficient",
+        "calculation_mode": "mixed" if len({item.get("calculation_mode") for item in items}) > 1 else (items[0].get("calculation_mode") if items else "insufficient"),
+        "as_of": str(latest_real_signal_date) if latest_real_signal_date else None,
+        "batch_id": f"signal-{latest_real_signal_date}" if latest_real_signal_date else None,
+        "source": "database",
+        "coverage": (sum((item.get("completeness_score") or 0) for item in items) / len(items)) if items else 0,
+        "missing_fields": sorted({field for item in items for field in (item.get("missing_fields") or [])}),
+        "is_stale": False,
+        "method_version": None,
+        "confidence": (sum((item.get("completeness_score") or 0) for item in items) / len(items)) if items else 0,
     }

@@ -1,0 +1,27 @@
+{
+  "checked_at": "2026-07-15",
+  "database": "F:/tools/融资衔 - 副本/tmp/page01e/page01e.db",
+  "formal_query_policy": "CandidateBatch.data_nature must equal real_market in every environment",
+  "database_counts_before_fix": {
+    "real_market": { "batches": 0, "candidate_items": 0, "next_open_available": 0, "holding_3d_available": 0, "holding_5d_available": 0, "holding_10d_available": 0 },
+    "synthetic_fixture": { "batches": 3, "candidate_items": 15, "next_open_available": 5, "holding_3d_available": 0, "holding_5d_available": 0, "holding_10d_available": 0 }
+  },
+  "formal_browser_result": {
+    "url": "http://127.0.0.1:4101/backtest",
+    "historical_batches": 0,
+    "candidate_items": 0,
+    "completed_outcomes": 0,
+    "replay_empty_state": "正式历史样本尚在积累",
+    "fixture_fallback_present": false
+  },
+  "preview_browser_result": {
+    "url": "http://127.0.0.1:4101/backtest?preview=1",
+    "explicit_preview_marker": true,
+    "static_preview_is_labelled": true,
+    "formal_empty_state_present": false
+  },
+  "regression_tests": [
+    "test_formal_validation_excludes_synthetic_fixture_in_every_environment",
+    "test_formal_validation_replay_rejects_synthetic_fixture"
+  ]
+}

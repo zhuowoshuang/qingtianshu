@@ -8,19 +8,37 @@ from typing import Optional
 from app.services.data_provider import database_market_provider, ifind_skill_client, provider_router
 from app.services.data_provider.lineage import (
     DataLineage,
+    build_lineage,
     build_cache_lineage,
     build_local_template_lineage,
     build_tushare_live_lineage,
     build_unavailable_lineage,
     compute_aggregate,
 )
-from app.services.data_provider.types import SectorRankItem, SkillExplanation, WatchStockItem, WeeklyTopGainerItem
+from app.services.data_provider.types import SectorRankItem, SkillExplanation, StockQuote, WatchStockItem, WeeklyTopGainerItem
 from app.services.data_provider.simplified_score import calculate_score, generate_entry_logic, generate_risk_tags, get_rating
 
 logger = logging.getLogger(__name__)
 
 WATCHLIST_CODES = ["600519", "600036", "600030", "000568", "002142"]
 GAINERS_CANDIDATES = WATCHLIST_CODES + ["300750", "002594", "601318", "000333", "000651", "601899", "000001", "601012", "300059", "002475"]
+
+
+def _date_key(value: str | None) -> str:
+    return "".join(character for character in str(value or "") if character.isdigit())[:8]
+
+
+def _prefer_fresher_database_quote(code: str, quote: StockQuote | None, lineage: DataLineage) -> tuple[StockQuote | None, DataLineage]:
+    """Prevent an older cached quote from conflicting with newer persisted bars."""
+    database_quote = database_market_provider.get_database_quote(code)
+    if database_quote is None:
+        return quote, lineage
+    if quote is not None and _date_key(quote.updatedAt) >= _date_key(database_quote.updatedAt):
+        return quote, lineage
+    return database_quote, build_lineage(
+        provider="local_database", sourceMode="database", sourceStatus="local_database",
+        liveFetchOk=True, updatedAt=database_quote.updatedAt, complete=True,
+    )
 
 
 def _lineage_dict(lineage: Optional[DataLineage]) -> dict:
@@ -183,6 +201,7 @@ def get_weekly_top_gainers(limit: int = 3, *, request_mode: str = "cache_first",
 def get_stock_detail(code: str, *, request_mode: str = "cache_first", allow_public_fallback: bool = False) -> Optional[dict]:
     started_at = time.time()
     quote, quote_lineage = provider_router.get_quote(code, request_mode=request_mode, allow_public_fallback=allow_public_fallback)
+    quote, quote_lineage = _prefer_fresher_database_quote(code, quote, quote_lineage)
     profile, profile_lineage = provider_router.get_stock_profile(code, request_mode=request_mode, allow_public_fallback=allow_public_fallback)
     bars, kline_lineage = provider_router.get_kline(code, 250, request_mode=request_mode, allow_public_fallback=allow_public_fallback)
     valuation, valuation_lineage = provider_router.get_valuation(code, request_mode=request_mode)
@@ -395,4 +414,3 @@ def get_sector_rank() -> list[SectorRankItem]:
 
 def get_data_source_status(force_check: bool = False) -> dict:
     return provider_router.get_data_source_status(force_check=force_check)
-

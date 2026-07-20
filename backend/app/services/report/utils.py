@@ -1,4 +1,6 @@
 """Helpers for Chinese research report generation."""
+from __future__ import annotations
+
 
 from datetime import date
 

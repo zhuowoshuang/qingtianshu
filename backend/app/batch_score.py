@@ -2,6 +2,8 @@
 批量评分脚本 - 对所有有价格数据的股票进行评分和生成信号
 运行方式: python -m app.batch_score
 """
+from __future__ import annotations
+
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

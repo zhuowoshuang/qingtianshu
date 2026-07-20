@@ -8,7 +8,7 @@ import secrets
 from typing import Optional
 
 from pydantic import field_validator, model_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,8 @@ def _truthy_env(name: str) -> bool:
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
     APP_NAME: str = "清数智算"
     APP_VERSION: str = "1.0.0"
     APP_ENV: str = "development"
@@ -69,6 +71,14 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = ""
 
     REDIS_URL: Optional[str] = None
+    ENABLE_API_DOCS: bool = False
+    TRUSTED_HOSTS: list[str] = ["127.0.0.1", "localhost", "testserver"]
+    AUTH_COOKIE_NAME: str = "qingshu_session"
+    AUTH_COOKIE_SECURE: bool = False
+    PUBLIC_REGISTRATION_ENABLED: bool = True
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 5
+    DB_POOL_TIMEOUT_SECONDS: int = 30
     DEFAULT_DAILY_REPORT_LIMIT: int = 20
     DEFAULT_DAILY_PDF_LIMIT: int = 30
     DEFAULT_DAILY_PNG_LIMIT: int = 30
@@ -78,6 +88,22 @@ class Settings(BaseSettings):
     DAILY_FINANCIAL_LIMIT: int = 300
     DAILY_TECHNICAL_LIMIT: int = 500
     REAL_PIPELINE_FINANCIAL_WORKERS: int = 3
+    BACKTEST_QUEUE_MAX_PENDING: int = 100
+    BACKTEST_MAX_RUNTIME_SECONDS: int = 300
+
+    # OpenAI-compatible provider for the AI decision companion. The key stays
+    # server-side and is never returned by runtime/config APIs.
+    AI_API_BASE_URL: Optional[str] = None
+    AI_API_KEY: Optional[str] = None
+    AI_MODEL: Optional[str] = None
+    AI_TIMEOUT_SECONDS: int = 90
+    AI_MAX_CONTEXT_TOKENS: int = 6000
+    AI_MAX_OUTPUT_TOKENS: int = 1200
+    AI_STREAM_ENABLED: bool = True
+    # Requests reads the operating-system proxy configuration by default. A
+    # broken desktop proxy must not make the AI provider intermittently
+    # unreachable; deployments that intentionally require it can opt in.
+    AI_USE_SYSTEM_PROXY: bool = False
 
     TUSHARE_TOKEN: Optional[str] = None
     TUSHARE_HTTP_URL: Optional[str] = None
@@ -92,10 +118,6 @@ class Settings(BaseSettings):
         "http://127.0.0.1:8000",
         "http://localhost:8000",
     ]
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
 
     @field_validator("DEBUG", mode="before")
     @classmethod
@@ -121,6 +143,11 @@ class Settings(BaseSettings):
                 raise RuntimeError("生产环境 JWT_SECRET_KEY 配置不安全")
             if _truthy_env("ADATA_USE_FIXTURES"):
                 raise RuntimeError("生产环境禁止启用 ADATA_USE_FIXTURES=true")
+            if self.DATABASE_URL.lower().startswith("sqlite"):
+                raise RuntimeError("生产多用户环境必须使用PostgreSQL，禁止使用SQLite作为主库")
+            if not self.REDIS_URL:
+                raise RuntimeError("生产多实例环境必须配置REDIS_URL")
+            object.__setattr__(self, "AUTH_COOKIE_SECURE", True)
         return self
 
 

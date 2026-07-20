@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models.setting import Setting
 from app.api.auth import get_current_admin, get_current_user
 from app.services.system_status import build_system_status
+from app.services.runtime_settings import list_runtime_settings, set_runtime_values
 
 router = APIRouter(prefix="/api/settings", tags=["设置"])
 
@@ -25,6 +26,31 @@ class NotificationConfig(BaseModel):
     email_recipient: Optional[str] = None
     feishu_webhook: Optional[str] = None
     feishu_enabled: Optional[str] = None
+
+
+class RuntimeSettingsUpdate(BaseModel):
+    values: dict[str, str]
+
+
+@router.get("/runtime")
+def get_runtime_settings(db: Session = Depends(get_db), user=Depends(get_current_admin)):
+    return list_runtime_settings(db)
+
+
+@router.put("/runtime")
+def update_runtime_settings(config: RuntimeSettingsUpdate, db: Session = Depends(get_db), user=Depends(get_current_admin)):
+    try:
+        async_value = config.values.get("runtime.async_backtest_enabled")
+        if str(async_value).strip().lower() in {"1", "true", "yes", "on"}:
+            from app.core.redis import get_backtest_worker_heartbeat, is_redis_available
+
+            if not is_redis_available():
+                raise HTTPException(status_code=409, detail="Redis 不可用，不能启用异步回测")
+            if not get_backtest_worker_heartbeat():
+                raise HTTPException(status_code=409, detail="未检测到回测 Worker 心跳，不能启用异步回测")
+        return {"status": "ok", "values": set_runtime_values(db, config.values)}
+    except KeyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("")

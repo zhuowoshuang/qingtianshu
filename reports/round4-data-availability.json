@@ -1,0 +1,94 @@
+{
+  "audit_date": "2026-07-14",
+  "database": {
+    "type": "SQLite",
+    "location": "backend/stock_agent.db",
+    "size_estimate": "varies"
+  },
+  "stock_universe": {
+    "total": 8421,
+    "a_share": 5629,
+    "hk": 2792,
+    "active_a_share": 5629
+  },
+  "daily_prices": {
+    "total_records": 984764,
+    "date_range": {
+      "start": "2025-10-29",
+      "end": "2026-07-13"
+    },
+    "fields_available": [
+      "trade_date", "open", "high", "low", "close", "pre_close",
+      "volume", "turnover", "turnover_rate", "market_cap",
+      "pe", "pb", "dividend_yield"
+    ],
+    "pe_coverage": "partial (30-day lookback used)",
+    "pb_coverage": "partial (30-day lookback used)",
+    "market_cap_coverage": "partial (30-day lookback used)"
+  },
+  "stock_scores": {
+    "total_real_scores": 7471,
+    "total_demo_scores": 0,
+    "calculation_modes": ["full_fundamental", "partial_fundamental", "price_driven", "unknown"],
+    "latest_score_date": "2026-07-14",
+    "score_dimensions": ["quality(30)", "valuation(20)", "growth(20)", "trend(20)", "risk(10)"]
+  },
+  "trade_signals": {
+    "total_real_signals": 7471,
+    "signal_types": {
+      "BUY": 1947,
+      "ADD": 2108,
+      "WATCH": 2650,
+      "REDUCE": 178,
+      "SELL": 370,
+      "DATA_INSUFFICIENT": 218
+    },
+    "latest_signal_date": "2026-07-14"
+  },
+  "candidates": {
+    "batches": 2,
+    "ready_batches": 1,
+    "items_in_latest_batch": 5,
+    "horizon_scenarios": 15,
+    "realized_outcomes": 15,
+    "strategy_version": "multi_factor_rules_v1",
+    "portfolio_modes": ["concentrated"]
+  },
+  "watchlist": {
+    "total_items": 1,
+    "tables": ["watchlist_items", "watchlist_snapshots"]
+  },
+  "reports": {
+    "tables": ["reports", "report_events"],
+    "types": ["DAILY_CANDIDATE", "STOCK", "STRATEGY", "DAILY", "WEEKLY", "STYLE"]
+  },
+  "technical_indicators": {
+    "table": "technical_indicators",
+    "fields": ["ma5", "ma10", "ma20", "ma60", "ma120", "macd", "rsi", "boll_upper", "boll_mid", "boll_lower"]
+  },
+  "financial_metrics": {
+    "table": "financial_metrics",
+    "fields": ["roe", "gross_margin", "debt_ratio", "revenue_yoy", "net_profit_yoy", "operating_cashflow", "pe", "pb", "eps", "bvps"]
+  },
+  "index_benchmark_data": {
+    "available": "on-demand fetch only (not stored in DB)",
+    "indices": ["000001.SH (上证)", "399001.SZ (深证)", "399006.SZ (创业板)", "HSI (恒生)", "HSTECH (恒生科技)"],
+    "storage": "none - fetched live with 3s timeout"
+  },
+  "missing_capabilities": {
+    "no_intraday_data": "VWAP unavailable",
+    "no_portfolio_nav": "Cannot compute Sharpe, max drawdown",
+    "no_official_industry_index": "Industry comparison uses internal peer average",
+    "no_benchmark_price_history": "Cannot draw benchmark curves",
+    "minimal_historical_candidates": "Only 1 ready batch, strategy validation stats are preliminary"
+  },
+  "blocked_capabilities": {
+    "cumulative_return_curve": "blocked - no portfolio NAV series",
+    "max_drawdown": "blocked - no portfolio NAV series",
+    "sharpe_ratio": "blocked - no portfolio daily returns",
+    "profit_loss_ratio": "blocked - insufficient completed outcomes",
+    "vwap_execution": "blocked - no intraday data",
+    "official_industry_benchmark": "blocked - no industry index data",
+    "machine_learning_models": "blocked - no training data/models"
+  }
+}

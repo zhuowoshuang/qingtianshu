@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
@@ -33,6 +33,48 @@ from app.services.report import generate_daily_report, generate_stock_report, ge
 from app.services.score_diagnostics import diagnose_single_stock_score
 
 router = APIRouter(prefix="/api/reports", tags=["报告"])
+
+_REPORT_CATEGORY_MAP = {
+    "DAILY": "daily_candidate",
+    "DAILY_CANDIDATE": "daily_candidate",
+    "STOCK": "stock_research",
+    "STYLE": "stock_research",
+    "STRATEGY": "strategy_validation",
+}
+
+
+def _report_category(report: Report) -> str:
+    """Map legacy persisted report types to the three formal report-center views."""
+    return _REPORT_CATEGORY_MAP.get(report.report_type, "stock_research")
+
+_PUBLIC_REPORT_FORBIDDEN_TERMS = (
+    "BUY", "ADD", "REDUCE", "SELL", "买入", "加仓", "减仓", "卖出",
+    "建议仓位", "入场价", "目标价", "止损价", "持有周期", "suggested_position",
+    "entry_price", "target_price", "stop_loss_price", "holding_period",
+)
+
+
+def _sanitize_public_report_markdown(content: str) -> str:
+    """Keep public reports as research summaries, never execution instructions."""
+    lines = []
+    for line in content.splitlines():
+        if any(term in line for term in _PUBLIC_REPORT_FORBIDDEN_TERMS):
+            lines.append("- 该项交易执行含义不在正式研究摘要中，需继续验证。")
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _public_report_json(value):
+    if isinstance(value, dict):
+        return {
+            key: _public_report_json(item)
+            for key, item in value.items()
+            if key not in {"suggested_position", "entry_price", "target_price", "stop_loss_price", "holding_period", "signal_type"}
+        }
+    if isinstance(value, list):
+        return [_public_report_json(item) for item in value]
+    return value
 
 
 def _report_status_from_display_tier(display_tier: str | None) -> str:
@@ -97,7 +139,16 @@ def _report_warning_block(status: str, source: str | None) -> str:
 
 
 def _present_report_markdown(report: Report) -> str:
-    content = sanitize_research_text(report.content_markdown or "")
+    content = _sanitize_public_report_markdown(sanitize_research_text(report.content_markdown or ""))
+    # Reports created through the API are persisted with their compliance
+    # header/footer already attached.  Re-wrapping that immutable snapshot on
+    # every GET duplicated sections and replaced the visible generation time
+    # with the current request time.
+    if content.lstrip().startswith("## 报告说明"):
+        disclaimer_parts = content.split("\n## 免责声明")
+        if len(disclaimer_parts) > 2:
+            content = disclaimer_parts[0] + "\n## 免责声明" + disclaimer_parts[-1]
+        return content
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     status, source = _report_status_meta(report)
     header = build_report_header(
@@ -140,8 +191,27 @@ def _get_accessible_report(db: Session, report_id: int, user) -> Report:
     return report
 
 
-def _serialize_report_list_item(db: Session, report: Report) -> dict:
+def _report_event_metrics(db: Session, report_ids: list[int]) -> dict[int, dict[str, int]]:
+    metrics = {report_id: {"download_count": 0, "html_views": 0, "png_downloads": 0, "pdf_downloads": 0} for report_id in report_ids}
+    if not report_ids:
+        return metrics
+    rows = db.query(
+        ReportEvent.report_id, ReportEvent.action, ReportEvent.format, func.count(ReportEvent.id)
+    ).filter(ReportEvent.report_id.in_(report_ids)).group_by(
+        ReportEvent.report_id, ReportEvent.action, ReportEvent.format
+    ).all()
+    for report_id, action, format_name, count in rows:
+        target = metrics[report_id]
+        if action == "download": target["download_count"] += count
+        if action == "view" and format_name == "html": target["html_views"] += count
+        if action == "download" and format_name == "png": target["png_downloads"] += count
+        if action == "download" and format_name == "pdf": target["pdf_downloads"] += count
+    return metrics
+
+
+def _serialize_report_list_item(db: Session, report: Report, event_metrics: dict[str, int] | None = None) -> dict:
     status, source = _report_status_meta(report)
+    snapshot = report.content_json if isinstance(report.content_json, dict) else {}
     return {
         "id": report.id,
         "report_date": str(report.report_date),
@@ -152,13 +222,20 @@ def _serialize_report_list_item(db: Session, report: Report) -> dict:
         "market": report.market,
         "title": sanitize_research_text(report.title),
         "summary": sanitize_research_text(report.summary),
-        "download_count": db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.action == "download").count(),
-        "html_views": db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.format == "html", ReportEvent.action == "view").count(),
-        "png_downloads": db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.format == "png", ReportEvent.action == "download").count(),
-        "pdf_downloads": db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.format == "pdf", ReportEvent.action == "download").count(),
+        "download_count": (event_metrics or {}).get("download_count", 0) if event_metrics is not None else db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.action == "download").count(),
+        "html_views": (event_metrics or {}).get("html_views", 0) if event_metrics is not None else db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.format == "html", ReportEvent.action == "view").count(),
+        "png_downloads": (event_metrics or {}).get("png_downloads", 0) if event_metrics is not None else db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.format == "png", ReportEvent.action == "download").count(),
+        "pdf_downloads": (event_metrics or {}).get("pdf_downloads", 0) if event_metrics is not None else db.query(ReportEvent).filter(ReportEvent.report_id == report.id, ReportEvent.format == "pdf", ReportEvent.action == "download").count(),
         "created_at": str(report.created_at) if report.created_at else None,
         "report_data_status": status,
         "score_source_used": source,
+        "category": _report_category(report),
+        "data_as_of": snapshot.get("data_as_of") or snapshot.get("research_date") or str(report.report_date),
+        "source_batch_id": report.candidate_batch_id or snapshot.get("batch_id") or snapshot.get("candidate_batch_id"),
+        "candidate_item_id": report.candidate_item_id or snapshot.get("candidate_item_id"),
+        "generation_status": "completed",
+        "is_archived": bool(report.is_archived),
+        "archived_at": str(report.archived_at) if report.archived_at else None,
     }
 
 
@@ -308,6 +385,12 @@ def _build_data_status_report_v2(db: Session, stock: Stock, report_date: date, s
 @router.get("")
 def list_reports(
     report_type: str = Query(None, description="report type"),
+    category: str | None = Query(None, pattern="^(daily_candidate|stock_research|strategy_validation)$"),
+    status: str | None = Query(None, description="report data status"),
+    keyword: str | None = Query(None, max_length=80),
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    archived: bool = Query(False, description="include archived reports only"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -316,16 +399,44 @@ def list_reports(
     query = db.query(Report)
     if user.role != "admin":
         query = query.filter(Report.user_id == user.id)
+    query = query.filter(Report.is_archived.is_(archived))
     if report_type:
         query = query.filter(Report.report_type == report_type)
+    if category:
+        report_types = [kind for kind, family in _REPORT_CATEGORY_MAP.items() if family == category]
+        query = query.filter(Report.report_type.in_(report_types))
+    if keyword:
+        needle = f"%{keyword.strip()}%"
+        query = query.filter((Report.title.like(needle)) | (Report.stock_code.like(needle)) | (Report.stock_name.like(needle)))
+    if start_date:
+        query = query.filter(Report.report_date >= start_date)
+    if end_date:
+        query = query.filter(Report.report_date <= end_date)
+    if status:
+        # JSON filtering differs across supported SQLite deployments; apply this
+        # small, paginated status filter after user/date/category constraints.
+        candidates = query.order_by(Report.report_date.desc(), Report.id.desc()).all()
+        candidates = [report for report in candidates if _report_status_meta(report)[0] == status]
+        total = len(candidates)
+        reports = candidates[(page - 1) * page_size: page * page_size]
+        metrics = _report_event_metrics(db, [report.id for report in reports])
+        return {
+            "total": total, "page": page, "page_size": page_size,
+            "total_pages": (total + page_size - 1) // page_size,
+            "data_as_of": max((str(report.report_date) for report in reports), default=None),
+            "items": [_serialize_report_list_item(db, report, metrics.get(report.id)) for report in reports],
+        }
 
     total = query.count()
     reports = query.order_by(Report.report_date.desc(), Report.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    metrics = _report_event_metrics(db, [report.id for report in reports])
     return {
         "total": total,
         "page": page,
         "page_size": page_size,
-        "items": [_serialize_report_list_item(db, report) for report in reports],
+        "total_pages": (total + page_size - 1) // page_size,
+        "data_as_of": max((str(report.report_date) for report in reports), default=None),
+        "items": [_serialize_report_list_item(db, report, metrics.get(report.id)) for report in reports],
     }
 
 
@@ -406,11 +517,41 @@ def get_report(report_id: int, request: Request, db: Session = Depends(get_db), 
         "title": sanitize_research_text(report.title),
         "summary": sanitize_research_text(report.summary),
         "content_markdown": _present_report_markdown(report),
-        "content_json": report.content_json,
+        "content_json": _public_report_json(report.content_json),
         "created_at": str(report.created_at) if report.created_at else None,
         "report_data_status": status,
         "score_source_used": source,
+        "is_archived": bool(report.is_archived),
+        "archived_at": str(report.archived_at) if report.archived_at else None,
     }
+
+
+@router.delete("/{report_id}")
+def archive_report(report_id: int, request: Request, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    """Archive a report without deleting its immutable snapshot or events."""
+    report = _get_accessible_report(db, report_id, user)
+    if report.is_archived:
+        return {"id": report.id, "status": "archived", "archived_at": str(report.archived_at) if report.archived_at else None}
+    report.is_archived = True
+    report.archived_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.add(ReportEvent(user_id=user.id, report_id=report.id, stock_code=report.stock_code, report_type=report.report_type, format="html", action="archive", ip=request.client.host if request.client else None, user_agent=request.headers.get("user-agent")))
+    db.commit()
+    log_operation(db, user=user, action="report_archive", target_type="report", target_id=report.id, message=f"report_id={report.id}", request=request)
+    return {"id": report.id, "status": "archived", "archived_at": str(report.archived_at)}
+
+
+@router.post("/{report_id}/restore")
+def restore_report(report_id: int, request: Request, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    """Restore an archived report while preserving its immutable snapshot."""
+    report = _get_accessible_report(db, report_id, user)
+    if not report.is_archived:
+        return {"id": report.id, "status": "active", "archived_at": None, "duplicate": True}
+    report.is_archived = False
+    report.archived_at = None
+    db.add(ReportEvent(user_id=user.id, report_id=report.id, stock_code=report.stock_code, report_type=report.report_type, format="html", action="restore", ip=request.client.host if request.client else None, user_agent=request.headers.get("user-agent")))
+    db.commit()
+    log_operation(db, user=user, action="report_restore", target_type="report", target_id=report.id, message=f"report_id={report.id}", request=request)
+    return {"id": report.id, "status": "active", "archived_at": None, "duplicate": False}
 
 
 @router.post("/generate")
@@ -451,13 +592,15 @@ def generate_report(
         latest_score = _latest_score_for_stock(db, stock.id)
         latest_price = _latest_price_for_stock(db, stock.id)
         score_source = getattr(latest_score, "score_source", None)
+        calculation_mode = getattr(latest_score, "calculation_mode", "unknown") if latest_score else "unknown"
         status = _report_status_from_display_tier(diagnostics.get("display_tier"))
-        if score_source != REAL_SCORE_SOURCE or status in {REPORT_STATUS_DEMO, REPORT_STATUS_INSUFFICIENT, "data_quality_limited"}:
+        if calculation_mode not in {"full_fundamental", "partial_fundamental"} or score_source != REAL_SCORE_SOURCE or status in {REPORT_STATUS_DEMO, REPORT_STATUS_INSUFFICIENT, "data_quality_limited"}:
             report = _build_data_status_report_v2(db, stock, report_date, score_source)
             if not isinstance(report.content_json, dict):
                 report.content_json = {}
             report.content_json["report_data_status"] = status
             report.content_json["score_source_used"] = score_source
+            report.content_json["calculation_mode"] = calculation_mode
             report.content_json["display_tier"] = diagnostics.get("display_tier")
         else:
             report = generate_stock_report(db, stock.id, report_date)

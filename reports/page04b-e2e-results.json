@@ -1,0 +1,112 @@
+{
+  "route": {
+    "source_url": "/backtest",
+    "clicked_href": "/reports",
+    "resulting_url": "http://127.0.0.1:4101/reports"
+  },
+  "results": [
+    {
+      "w": 1440,
+      "h": 900,
+      "overflow": true
+    },
+    {
+      "w": 1024,
+      "h": 768,
+      "overflow": true
+    },
+    {
+      "w": 768,
+      "h": 1024,
+      "overflow": true
+    },
+    {
+      "w": 390,
+      "h": 844,
+      "overflow": true
+    }
+  ],
+  "requests": [
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/strategy-validation/replays?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/strategy-validation/summary?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/strategy-validation/replays?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/strategy-validation/summary?portfolio_mode=concentrated",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/reports?page=1&page_size=100&archived=false",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/reports?page=1&page_size=100&archived=false",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4101/api/auth/me",
+      "status": 200
+    }
+  ],
+  "unexpected_console_errors": 0
+}

@@ -7,7 +7,6 @@ from datetime import date, datetime
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.data_providers import get_provider
 from app.models.daily_price import DailyPrice
 from app.models.portfolio import Portfolio, PortfolioPosition
 from app.models.stock import Stock
@@ -16,8 +15,8 @@ from app.models.report import Report
 from app.models.trade_signal import TradeSignal
 from app.services.compliance import sanitize_research_text
 from app.services.data_coverage import get_bulk_data_coverage
-from app.services.data_credibility import REAL_SCORE_SOURCE, REAL_SIGNAL_SOURCE
-from app.services.research_display_summary import build_research_display_summary
+from app.services.data_credibility import REAL_SCORE_SOURCE, REAL_SIGNAL_SOURCE, research_display_label, research_status_for_signal, research_status_label
+from app.services.research_display_summary import build_dashboard_research_summary
 
 
 def _fallback_market_indices(market: str) -> list[dict]:
@@ -66,7 +65,6 @@ def _strategy_summary(dist: dict[str, int]) -> dict:
     return {
         "market_status": market_status,
         "market_status_label": _market_status_label(market_status),
-        "suggested_position": suggested_pos,
         "core_strategy": "以基本面筛选、估值比较和趋势确认作为研究主线，优先观察评分与信号同步改善的标的。",
         "judgement_basis": [
             f"高关注与增强关注样本合计 {buy_add} 只，风险升高与回避观察样本合计 {reduce_sell} 只。",
@@ -79,11 +77,10 @@ def _strategy_summary(dist: dict[str, int]) -> dict:
 
 def _empty_dashboard(meta: dict | None = None) -> dict:
     return {
-        "market_summary": _fallback_market_indices("A_SHARE") + _fallback_market_indices("HK"),
+        "market_summary": [],
         "strategy_summary": {
             "market_status": "neutral",
             "market_status_label": "待生成",
-            "suggested_position": "待生成",
             "core_strategy": "真实行情已接入，真实评分待生成。当前演示评分不会作为正式研究结果展示。",
             "judgement_basis": [
                 "当前正式视图不展示 quick_seed_demo 演示评分和演示信号。",
@@ -154,22 +151,19 @@ def _primary_low_score_reason(score: StockScore) -> str | None:
 
 
 def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> dict:
-    display_summary = build_research_display_summary(db, include_demo=include_demo, score_date=today)
+    display_summary = build_dashboard_research_summary(db, include_demo=include_demo, score_date=today)
     system_status = display_summary["system"]
     diagnostics_summary = display_summary["diagnostics"]
-    provider = get_provider()
-
-    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
-    with ThreadPoolExecutor(max_workers=1) as ex:
-        fut_a = ex.submit(lambda: provider.fetch_market_index("A_SHARE"))
-        fut_hk = ex.submit(lambda: provider.fetch_market_index("HK"))
-        try: market_a = fut_a.result(timeout=3)
-        except Exception: market_a = _fallback_market_indices("A_SHARE")
-        try: market_hk = fut_hk.result(timeout=3)
-        except Exception: market_hk = _fallback_market_indices("HK")
+    # Request handlers must never wait on an external quote provider. The
+    # current schema has no persisted index snapshot contract, so an empty
+    # list is the only honest response until the data pipeline stores one.
+    market_a: list[dict] = []
 
     latest_date = db.query(func.max(TradeSignal.signal_date)).scalar() or today
-    signal_query = db.query(TradeSignal).filter(TradeSignal.signal_date == latest_date)
+    signal_query = db.query(TradeSignal).filter(
+        TradeSignal.signal_date == latest_date,
+        TradeSignal.calculation_mode == "full_fundamental",
+    )
     score_query = db.query(StockScore, Stock).join(Stock, StockScore.stock_id == Stock.id).filter(StockScore.score_date == latest_date)
     if not include_demo:
         signal_query = signal_query.filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE)
@@ -189,9 +183,11 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
                 "real_signal_count": system_status.get("real_signal_count", 0),
                 "demo_signal_count": system_status.get("demo_signal_count", 0),
                 "demo_contaminated": system_status.get("data_mode") == "demo_contaminated",
+                "market_index_status": "unavailable",
+                "market_index_message": "当前没有已持久化的宽基指数快照。",
             }
         )
-        payload["market_summary"] = market_a + market_hk
+        payload["market_summary"] = market_a
         return payload
 
     dist = {"BUY": 0, "ADD": 0, "WATCH": 0, "REDUCE": 0, "SELL": 0}
@@ -203,7 +199,6 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
     if not include_demo and diagnostics_summary.get("formal_real_count", 0) == 0:
         strategy_summary["market_status"] = "neutral"
         strategy_summary["market_status_label"] = "样本观察中"
-        strategy_summary["suggested_position"] = "暂不形成正式区间"
         strategy_summary["core_strategy"] = "当前真实样本已完成基础链路接入，但尚未形成正式高关注信号，首页结论以研究观察、低分解释和风险识别为主。"
         strategy_summary["judgement_basis"] = [
             f"真实评分样本 {diagnostics_summary.get('real_count', 0)} 只，其中正式真实 {diagnostics_summary.get('formal_real_count', 0)} 只、真实观察 {diagnostics_summary.get('real_observation_count', 0)} 只。",
@@ -215,7 +210,11 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
     top_signals = (
         db.query(TradeSignal, Stock)
         .join(Stock, TradeSignal.stock_id == Stock.id)
-        .filter(TradeSignal.signal_date == today, TradeSignal.signal_type.in_(["BUY", "ADD"]))
+        .filter(
+            TradeSignal.signal_date == today,
+            TradeSignal.calculation_mode == "full_fundamental",
+            TradeSignal.signal_type.in_(["BUY", "ADD"]),
+        )
     )
     if not include_demo:
         top_signals = top_signals.filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE)
@@ -231,9 +230,11 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
                 "symbol": stock.symbol,
                 "name": stock.name,
                 "market": stock.market,
-                "signal_type": sig.signal_type,
+                "research_status": research_status_for_signal(sig.signal_type),
+                "research_status_label": research_status_label(research_status_for_signal(sig.signal_type)),
+                "signal_scope": "research_only",
+                "calculation_mode": sig.calculation_mode,
                 "signal_strength": sig.signal_strength,
-                "suggested_position": sig.suggested_position,
                 "logic": sanitize_research_text(sig.logic_json.get("reason", "")) if sig.logic_json else "",
                 "risk": [sanitize_research_text(item) for item in (sig.risk_json.get("items", []) if sig.risk_json else [])],
                 "latest_close": latest_price.close if latest_price else None,
@@ -297,7 +298,11 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
     risk_signals = (
         db.query(TradeSignal, Stock)
         .join(Stock, TradeSignal.stock_id == Stock.id)
-        .filter(TradeSignal.signal_date == today, TradeSignal.signal_type.in_(["REDUCE", "SELL"]))
+        .filter(
+            TradeSignal.signal_date == today,
+            TradeSignal.calculation_mode == "full_fundamental",
+            TradeSignal.signal_type.in_(["REDUCE", "SELL"]),
+        )
     )
     if not include_demo:
         risk_signals = risk_signals.filter(TradeSignal.signal_source == REAL_SIGNAL_SOURCE)
@@ -311,7 +316,10 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
                     "symbol": stock.symbol,
                     "name": stock.name,
                     "market": stock.market,
-                    "level": "high" if sig.signal_type == "SELL" else "medium",
+                "level": "high" if sig.signal_type == "SELL" else "medium",
+                "display_label": research_display_label(sig.signal_type),
+                "signal_scope": "research_only",
+                "calculation_mode": sig.calculation_mode,
                     "message": sanitize_research_text("；".join(sig.risk_json["items"])),
                 }
             )
@@ -341,7 +349,10 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
         real_scored_stocks = (
             db.query(Stock)
             .join(StockScore, StockScore.stock_id == Stock.id)
-            .filter(StockScore.score_source == REAL_SCORE_SOURCE)
+            .filter(
+                StockScore.score_source == REAL_SCORE_SOURCE,
+                StockScore.calculation_mode == "full_fundamental",
+            )
             .distinct()
             .all()
         )
@@ -355,7 +366,11 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
                 score_subq = (
                     db.query(StockScore.stock_id, func.max(StockScore.score_date).label("max_date"))
                     .join(Stock, StockScore.stock_id == Stock.id)
-                    .filter(Stock.symbol.in_(real_symbols), StockScore.score_source == REAL_SCORE_SOURCE)
+                    .filter(
+                        Stock.symbol.in_(real_symbols),
+                        StockScore.score_source == REAL_SCORE_SOURCE,
+                        StockScore.calculation_mode == "full_fundamental",
+                    )
                     .group_by(StockScore.stock_id)
                     .subquery()
                 )
@@ -372,7 +387,11 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
                 tssub = (
                     db.query(TradeSignal.stock_id, func.max(TradeSignal.signal_date).label("max_date"))
                     .join(Stock, TradeSignal.stock_id == Stock.id)
-                    .filter(Stock.symbol.in_(real_symbols), TradeSignal.signal_source == REAL_SIGNAL_SOURCE)
+                    .filter(
+                        Stock.symbol.in_(real_symbols),
+                        TradeSignal.signal_source == REAL_SIGNAL_SOURCE,
+                        TradeSignal.calculation_mode == "full_fundamental",
+                    )
                     .group_by(TradeSignal.stock_id)
                     .subquery()
                 )
@@ -447,7 +466,10 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
                 "name": stock.name,
                 "market": stock.market,
                 "score": round(score_obj.total_score, 1) if score_obj and score_obj.total_score is not None else None,
-                "signal_type_label": _risk_signal_label_map.get(sig.signal_type, sig.signal_type),
+                "research_status": research_status_for_signal(sig.signal_type),
+                "research_status_label": research_status_label(research_status_for_signal(sig.signal_type)),
+                "signal_scope": "research_only",
+                "calculation_mode": sig.calculation_mode,
                 "primary_low_score_reason": _primary_low_score_reason(score_obj),
             })
     except Exception:
@@ -518,7 +540,7 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
         }
 
     return {
-        "market_summary": market_a + market_hk,
+        "market_summary": market_a,
         "strategy_summary": strategy_summary,
         "top_signals": top_signal_list,
         "signal_distribution": dist,
@@ -537,6 +559,8 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
             "real_signal_count": system_status.get("real_signal_count", 0),
             "demo_signal_count": system_status.get("demo_signal_count", 0),
             "demo_contaminated": system_status.get("data_mode") == "demo_contaminated",
+            "market_index_status": "unavailable",
+            "market_index_message": "当前没有已持久化的宽基指数快照。",
             "formal_real_count": diagnostics_summary.get("formal_real_count", 0),
             "real_observation_count": diagnostics_summary.get("real_observation_count", 0),
             "data_quality_limited_count": diagnostics_summary.get("data_quality_limited_count", 0),
@@ -553,5 +577,6 @@ def get_dashboard_data(db: Session, today: date, include_demo: bool = False) -> 
             "low_score_reasons": diagnostics_summary.get("top_reasons", []),
             "launch_data_status": diagnostics_summary.get("launch_data_status"),
             "data_quality_warning": diagnostics_summary.get("message"),
+            "diagnostics_projection_method": diagnostics_summary.get("projection_method"),
         },
     }

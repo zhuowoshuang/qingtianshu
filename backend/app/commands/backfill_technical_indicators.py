@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--financial-covered", action="store_true", help="Only process stocks with financial data")
     parser.add_argument("--min-days", type=int, default=60, help="Minimum days of price data required")
     parser.add_argument("--limit", type=int, default=200, help="Max stocks to process")
+    parser.add_argument("--markets", default="A_SHARE", help="Comma-separated markets; default A_SHARE")
     parser.add_argument("--dry-run", action="store_true", help="Don't write to DB")
     args = parser.parse_args()
 
@@ -119,9 +120,12 @@ def main():
             .subquery()
         )
 
+        markets = tuple(value.strip().upper() for value in args.markets.split(",") if value.strip())
+        if not markets or any(value not in {"A_SHARE", "HK"} for value in markets):
+            parser.error("--markets only accepts A_SHARE and HK")
         query = db.query(Stock, price_sq.c.cnt, price_sq.c.max_date).join(
             price_sq, Stock.id == price_sq.c.stock_id
-        ).filter(Stock.status == "ACTIVE")
+        ).filter(Stock.status == "ACTIVE", Stock.market.in_(markets))
 
         if args.financial_covered:
             fin_stock_ids = db.query(FinancialMetric.stock_id).distinct().subquery()
@@ -130,7 +134,7 @@ def main():
         stocks = query.order_by(Stock.symbol).limit(args.limit).all()
         logger.info(f"Selected {len(stocks)} stocks for technical indicator backfill")
 
-        results = {"processed": 0, "created": 0, "skipped": 0, "errors": 0, "dry_run": args.dry_run, "details": []}
+        results = {"processed": 0, "created": 0, "skipped": 0, "errors": 0, "dry_run": args.dry_run, "markets": list(markets), "details": []}
 
         for stock, price_count, latest_date in stocks:
             results["processed"] += 1

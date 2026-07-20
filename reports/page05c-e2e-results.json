@@ -1,0 +1,54 @@
+{
+  "started_at": "2026-07-15T13:56:42.069Z",
+  "interactions": {
+    "completed_filter": {
+      "url": "http://127.0.0.1:4101/tracking?status=completed",
+      "selected": "completed",
+      "visible_rows": 1
+    },
+    "archived_filter": {
+      "url": "http://127.0.0.1:4101/tracking?status=archived",
+      "selected": "archived",
+      "visible_rows": 1,
+      "archive_event_visible": true
+    },
+    "risk_visible": true,
+    "pending_review_visible": true,
+    "unauthorized_url": "http://127.0.0.1:4101/tracking",
+    "unauthorized_redirect": true,
+    "user_b_visible_rows": 0,
+    "user_b_isolated": true
+  },
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "horizontal_overflow": false
+    },
+    {
+      "width": 1024,
+      "height": 900,
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "horizontal_overflow": false
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "horizontal_overflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "horizontal_overflow": false
+    }
+  ],
+  "console_errors": [],
+  "finished_at": "2026-07-15T13:56:51.797Z"
+}

@@ -1,10 +1,10 @@
 """清数智算数据中心 API 接口
 
 鉴权策略：
-- /data-source/status、/watchlist、/top-gainers、/library、/stock/{code}：公开，内测期间不需要登录
+- /watchlist、/top-gainers、/library、/stock/{code}：需要登录
 - /stock/{code}/explain：需要登录（消耗 iFinD/AI 资源）
 - /catalog/*：公开
-- 生产环境可通过 REQUIRE_AUTH_FOR_FREE_STOCKS=true 强制全部鉴权
+- /data-source/status：公开但仅返回非敏感健康状态
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ def library(
     forceLive: bool = Query(False),
     noCache: bool = Query(False),
     allowPublicFallback: bool = Query(False),
+    _user=Depends(get_current_user),
 ):
     request_mode = _resolve_request_mode(forceLive, noCache, refresh)
     fallback = allowPublicFallback and request_mode != "force_live"
@@ -58,7 +59,7 @@ def library(
 
 
 @router.get("/watchlist")
-def watchlist(refresh: bool = Query(False), allowPublicFallback: bool = Query(False)):
+def watchlist(refresh: bool = Query(False), allowPublicFallback: bool = Query(False), _user=Depends(get_current_user)):
     request_mode = "prefer_live" if refresh else "cache_first"
     items = get_watchlist(request_mode=request_mode, allow_public_fallback=allowPublicFallback)
     return {
@@ -74,6 +75,7 @@ def top_gainers(
     limit: int = Query(3, ge=1, le=20),
     refresh: bool = Query(False),
     allowPublicFallback: bool = Query(False),
+    _user=Depends(get_current_user),
 ):
     request_mode = "prefer_live" if refresh else "cache_first"
     items = get_weekly_top_gainers(limit, request_mode=request_mode, allow_public_fallback=allowPublicFallback)
@@ -94,6 +96,7 @@ def stock_detail(
     forceLive: bool = Query(False),
     noCache: bool = Query(False),
     allowPublicFallback: bool = Query(False),
+    _user=Depends(get_current_user),
 ):
     request_mode = "cache_first"
     if forceLive:

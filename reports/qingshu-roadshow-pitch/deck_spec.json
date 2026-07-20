@@ -1,0 +1,14 @@
+{
+  "title": "清数智算路演汇报",
+  "slide_count": 10,
+  "aspect_ratio": "16:9",
+  "language": "zh-CN",
+  "style": "天蓝浅色、清爽专业、研究工作台气质",
+  "backend_used": "built-in image tool",
+  "tool_name": "image_gen",
+  "mode": "generate",
+  "sample_generation_method": "built-in image tool with local source asset made visible via view_image",
+  "approved_sample_path": "origin_image/slide_04.png",
+  "input_context_preparation": "view_image for all local source screenshots",
+  "handoff_rule": "all slides use the same built-in image tool and preserve required screenshots as strict input assets"
+}

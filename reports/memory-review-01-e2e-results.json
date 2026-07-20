@@ -1,0 +1,11 @@
+{
+  "status": "partially_completed",
+  "authenticated_user": "Analyst",
+  "production_urls": {"frontend": "http://127.0.0.1:4101", "backend": "http://127.0.0.1:8001"},
+  "flows": {"overview": "passed", "timeline": "passed", "memory_detail": "passed", "create_review_task": "passed", "review_context": "passed_with_provider_unavailable", "manual_reflection_confirmation": "passed", "completed_reflection": "passed", "pattern_edit_and_confirm": "passed", "pattern_disable": "passed", "weekly_generate_and_confirm": "passed", "dashboard_preserved": "passed"},
+  "viewports": {"1440x900": "passed_core_views; not every requested state retained at exact size", "1024x768": "passed", "768x1024": "passed_after_overflow_fix", "390x844": "passed"},
+  "responsive_metrics": {"1024": {"viewport_width": 1024, "scroll_width": 1018}, "768": {"viewport_width": 768, "scroll_width": 768}, "390_overview": {"viewport_width": 390, "scroll_width": 385}, "390_pending": {"viewport_width": 390, "scroll_width": 390}},
+  "console_business_errors": 0,
+  "silent_network_failures": 0,
+  "missing_evidence": ["no-memory browser screenshot for a separate empty user", "pending-pattern screenshot after the only draft was confirmed", "native HAR export"]
+}

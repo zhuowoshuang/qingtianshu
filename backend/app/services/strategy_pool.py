@@ -18,7 +18,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Session
 
 from app.models.daily_price import DailyPrice
@@ -354,6 +354,9 @@ def _latest_score_date(db: Session) -> date | None:
 
 
 def _latest_price_for(db: Session, stock_id: int) -> DailyPrice | None:
+    cached = getattr(db, "_strategy_pool_price_map", None)
+    if cached is not None:
+        return cached.get(stock_id)
     return (
         db.query(DailyPrice)
         .filter(DailyPrice.stock_id == stock_id)
@@ -363,6 +366,9 @@ def _latest_price_for(db: Session, stock_id: int) -> DailyPrice | None:
 
 
 def _latest_financial_for(db: Session, stock_id: int) -> FinancialMetric | None:
+    cached = getattr(db, "_strategy_pool_financial_map", None)
+    if cached is not None:
+        return cached.get(stock_id)
     return (
         db.query(FinancialMetric)
         .filter(FinancialMetric.stock_id == stock_id)
@@ -372,6 +378,9 @@ def _latest_financial_for(db: Session, stock_id: int) -> FinancialMetric | None:
 
 
 def _latest_signal_for(db: Session, stock_id: int) -> TradeSignal | None:
+    cached = getattr(db, "_strategy_pool_signal_map", None)
+    if cached is not None:
+        return cached.get(stock_id)
     return (
         db.query(TradeSignal)
         .filter(TradeSignal.stock_id == stock_id, TradeSignal.signal_source == "real_calculated")
@@ -391,10 +400,67 @@ def _real_scored_stocks(db: Session) -> list[tuple[StockScore, Stock]]:
         .filter(
             StockScore.score_date == latest,
             StockScore.score_source == "real_calculated",
+            StockScore.calculation_mode == "full_fundamental",
             Stock.status == "ACTIVE",
         )
         .all()
     )
+
+
+def _preload_strategy_pool_records(db: Session, stock_ids: list[int]) -> None:
+    """Load latest auxiliary records once; scheme builders otherwise become N+1."""
+    if not stock_ids:
+        db._strategy_pool_price_map = {}
+        db._strategy_pool_financial_map = {}
+        db._strategy_pool_signal_map = {}
+        return
+
+    latest_price_dates = (
+        db.query(DailyPrice.stock_id, func.max(DailyPrice.trade_date).label("latest_trade_date"))
+        .filter(DailyPrice.stock_id.in_(stock_ids))
+        .group_by(DailyPrice.stock_id)
+        .subquery()
+    )
+    prices = (
+        db.query(DailyPrice)
+        .join(
+            latest_price_dates,
+            and_(
+                DailyPrice.stock_id == latest_price_dates.c.stock_id,
+                DailyPrice.trade_date == latest_price_dates.c.latest_trade_date,
+            ),
+        )
+        .all()
+    )
+    db._strategy_pool_price_map = {stock_id: None for stock_id in stock_ids}
+    db._strategy_pool_price_map.update({row.stock_id: row for row in prices})
+
+    financial_rows = (
+        db.query(FinancialMetric)
+        .filter(FinancialMetric.stock_id.in_(stock_ids))
+        .all()
+    )
+    db._strategy_pool_financial_map = {stock_id: None for stock_id in stock_ids}
+    for row in financial_rows:
+        current = db._strategy_pool_financial_map.get(row.stock_id)
+        current_date = row.report_date or date.min
+        previous_date = (current.report_date if current else None) or date.min
+        if current is None or current_date > previous_date:
+            db._strategy_pool_financial_map[row.stock_id] = row
+
+    signal_rows = (
+        db.query(TradeSignal)
+        .filter(
+            TradeSignal.stock_id.in_(stock_ids),
+            TradeSignal.signal_source == "real_calculated",
+        )
+        .all()
+    )
+    db._strategy_pool_signal_map = {stock_id: None for stock_id in stock_ids}
+    for row in signal_rows:
+        current = db._strategy_pool_signal_map.get(row.stock_id)
+        if current is None or row.signal_date > current.signal_date:
+            db._strategy_pool_signal_map[row.stock_id] = row
 
 
 def _scheme_profit_leader(
@@ -493,11 +559,7 @@ def _scheme_dividend_core(
             not_ready_reasons.append("valuation_missing")
         if not has_div:
             # 区分：DB 全库无 dividend_yield>0 vs 有但样本未达标
-            from sqlalchemy import func as _func
-            div_count = db.query(_func.count(DailyPrice.id)).filter(
-                DailyPrice.dividend_yield > 0
-            ).scalar()
-            if div_count == 0:
+            if not getattr(db, "_strategy_pool_has_dividend_history", False):
                 not_ready_reasons.append("dividend_yield_no_history")
             else:
                 not_ready_reasons.append("dividend_yield_missing_or_not_matched")
@@ -553,11 +615,7 @@ def _scheme_broker_elasticity(
             not_ready_reasons.append("score_filter_not_met")
         if not has_turnover:
             # 区分：DB 全库无 turnover_rate>0 vs 有但最新交易日缺失
-            from sqlalchemy import func as _func
-            tr_count = db.query(_func.count(DailyPrice.id)).filter(
-                DailyPrice.turnover_rate > 0
-            ).scalar()
-            if tr_count == 0:
+            if not getattr(db, "_strategy_pool_has_turnover_history", False):
                 not_ready_reasons.append("turnover_rate_no_history")
             else:
                 not_ready_reasons.append("turnover_rate_missing_or_not_matched")
@@ -625,6 +683,7 @@ def _risk_items(db: Session, batch_date: str | None, limit: int = 20) -> list[di
         .join(Stock, TradeSignal.stock_id == Stock.id)
         .filter(
             TradeSignal.signal_source == "real_calculated",
+            TradeSignal.calculation_mode == "full_fundamental",
             TradeSignal.signal_type.in_(["REDUCE", "SELL"]),
             Stock.status == "ACTIVE",
         )
@@ -639,6 +698,7 @@ def _risk_items(db: Session, batch_date: str | None, limit: int = 20) -> list[di
             .filter(
                 StockScore.stock_id == stock.id,
                 StockScore.score_source == "real_calculated",
+                StockScore.calculation_mode == "full_fundamental",
             )
             .order_by(StockScore.score_date.desc())
             .first()
@@ -665,6 +725,28 @@ def build_strategy_pools(db: Session, scheme_limit: int = 20) -> dict[str, Any]:
     meta_batch_date = batch_date_str
 
     scored = _real_scored_stocks(db)
+    scored_stock_ids = {stock.id for _, stock in scored}
+    # Risk signals are sourced independently from the scored page. Include
+    # their stocks in the batch preload so the performance cache cannot hide
+    # risk-item price or signal data.
+    risk_stock_ids = {
+        stock_id
+        for (stock_id,) in db.query(TradeSignal.stock_id)
+        .filter(
+            TradeSignal.signal_source == "real_calculated",
+            TradeSignal.calculation_mode == "full_fundamental",
+            TradeSignal.signal_type.in_(["REDUCE", "SELL"]),
+        )
+        .distinct()
+        .all()
+    }
+    _preload_strategy_pool_records(db, list(scored_stock_ids | risk_stock_ids))
+    availability = db.query(
+        func.max(case((DailyPrice.dividend_yield > 0, 1), else_=0)).label("has_dividend"),
+        func.max(case((DailyPrice.turnover_rate > 0, 1), else_=0)).label("has_turnover"),
+    ).one()
+    db._strategy_pool_has_dividend_history = bool(availability.has_dividend)
+    db._strategy_pool_has_turnover_history = bool(availability.has_turnover)
 
     # 全部真实评分样本数
     real_score_count = len(scored)

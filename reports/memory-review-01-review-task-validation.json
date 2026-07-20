@@ -1,0 +1,12 @@
+{
+  "task_id": 1,
+  "user_id": 3,
+  "source_memory_id": 6,
+  "task_type": "user_requested",
+  "symbol": "600519",
+  "status": "completed",
+  "idempotency_tested": true,
+  "assistant_context_url": "/assistant?mode=review&review_task_id=1&symbol=600519",
+  "source_original_text_visible": true,
+  "market_data_as_of": "2026-07-15"
+}

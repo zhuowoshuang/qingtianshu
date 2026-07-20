@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import json
 from datetime import date
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 from sqlalchemy import func
@@ -25,6 +28,16 @@ STAMP_DUTY_RATE = 0.0005
 MIN_COMMISSION = 5.0
 TRANSFER_FEE_RATE = 0.00001
 SLIPPAGE_RATE = 0.001
+BACKTEST_METHOD_VERSION = "backtest_v2_t1"
+
+
+class BacktestCancelledError(RuntimeError):
+    """Raised at deterministic checkpoints when a persisted task is cancelled."""
+
+
+def _check_cancelled(should_cancel: Callable[[], bool] | None) -> None:
+    if should_cancel and should_cancel():
+        raise BacktestCancelledError("回测任务已取消")
 
 _STRATEGY_DIR = Path(__file__).resolve().parents[1] / "strategies"
 _STRATEGY_MAP = {
@@ -70,7 +83,7 @@ def get_backtest_metadata(db: Session, market: str, stock_code: str | None = Non
             "assumptions": {
                 "has_slippage": True,
                 "has_commission": True,
-                "handles_limit_lock": True,
+                "handles_limit_lock": False,
                 "handles_suspension": False,
                 "benchmark": "selected_stock_buy_and_hold",
             },
@@ -97,7 +110,7 @@ def get_backtest_metadata(db: Session, market: str, stock_code: str | None = Non
         "assumptions": {
             "has_slippage": True,
             "has_commission": True,
-            "handles_limit_lock": True,
+            "handles_limit_lock": False,
             "handles_suspension": False,
             "benchmark": "selected_stock_buy_and_hold" if stock_code else "market_proxy",
         },
@@ -133,7 +146,7 @@ def _score_selected_stock(db: Session, stock_id: int, ref_date: date, strategy_c
     financial = _latest_financial_for_stock(db, stock_id, ref_date)
     prev_financial = _previous_financial_for_stock(db, stock_id, financial)
     tech = db.query(TechnicalIndicator).filter(TechnicalIndicator.stock_id == stock_id, TechnicalIndicator.trade_date <= ref_date).order_by(TechnicalIndicator.trade_date.desc()).first()
-    if not price or not financial:
+    if not price or (financial is None and tech is None):
         return None
 
     quality, _ = calculate_quality_score(financial, prev_financial)
@@ -162,8 +175,11 @@ def _score_selected_stock(db: Session, stock_id: int, ref_date: date, strategy_c
 
 def _assess_backtest_support(db: Session, stock_id: int, start: date, end: date, price_count: int) -> dict:
     # 放宽要求：只要有价格数据就可以走因子回测，缺少财务或技术指标时降级为趋势评分
-    has_financial = db.query(FinancialMetric.id).filter(FinancialMetric.stock_id == stock_id).first() is not None
-    has_technical = db.query(TechnicalIndicator.id).filter(TechnicalIndicator.stock_id == stock_id).first() is not None
+    has_financial = _latest_financial_for_stock(db, stock_id, end) is not None
+    has_technical = db.query(TechnicalIndicator.id).filter(
+        TechnicalIndicator.stock_id == stock_id,
+        TechnicalIndicator.trade_date <= end,
+    ).first() is not None
     basic_available = price_count >= 5
     # 放宽：只要有价格数据 + 至少一种补充数据（财务或技术）就允许因子回测
     factor_available = basic_available and (has_financial or has_technical)
@@ -304,7 +320,7 @@ def assess_backtest_readiness(
         elif available_trading_days < READY_MIN_TRADING_DAYS:
             message = (
                 f"当前选择区间需要至少 {READY_MIN_TRADING_DAYS} 个交易日，"
-                f"该样本仅有 {available_trading_days} 个有效交易日，请缩短回测区间或更换样本。"
+                f"该样本仅有 {available_trading_days} 个有效交易日，请扩大回测区间或更换样本。"
             )
         else:
             message = "当前样本暂不满足回测条件，请参考缺失字段与建议下一步处理。"
@@ -330,7 +346,15 @@ def assess_backtest_readiness(
     }
 
 
-def _build_basic_backtest_result(stock: Stock, prices: list[DailyPrice], initial_capital: float, support: dict, strategy_cfg: dict, rebalance: str) -> dict:
+def _build_basic_backtest_result(
+    stock: Stock,
+    prices: list[DailyPrice],
+    initial_capital: float,
+    support: dict,
+    strategy_cfg: dict,
+    rebalance: str,
+    should_cancel: Callable[[], bool] | None = None,
+) -> dict:
     first_close = prices[0].close
     last_close = prices[-1].close
     shares = initial_capital / first_close if first_close else 0
@@ -339,6 +363,8 @@ def _build_basic_backtest_result(stock: Stock, prices: list[DailyPrice], initial
     prev_equity = initial_capital
 
     for index, price in enumerate(prices):
+        if index % 25 == 0:
+            _check_cancelled(should_cancel)
         equity = round(shares * price.close, 2) if shares else initial_capital
         # 基础模式无市场等权基准，benchmark 与 equity 同值；前端会据 mode=basic 降级展示
         equity_curve.append({"date": price.trade_date.isoformat(), "equity": equity, "benchmark": equity})
@@ -501,9 +527,22 @@ def _compute_risk_metrics(equity_values: list[float], benchmark_curve: list[dict
     return metrics, risk
 
 
-def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_date: str, rebalance: str = "monthly", initial_capital: float = 1000000.0, stock_code: str | None = None) -> dict:
+def run_backtest(
+    db: Session,
+    strategy: str,
+    market: str,
+    start_date: str,
+    end_date: str,
+    rebalance: str = "monthly",
+    initial_capital: float = 1000000.0,
+    stock_code: str | None = None,
+    should_cancel: Callable[[], bool] | None = None,
+) -> dict:
+    _check_cancelled(should_cancel)
     if not stock_code:
         return {"error": "请先选择具体股票后再运行回测"}
+    if market == "HK":
+        return {"error": "港股缺少逐证券每手股数和交易费用版本，当前拒绝生成可能失真的正式回测。"}
 
     stock = _get_stock_context(db, stock_code, market)
     raw_strategy = load_strategy_config(strategy)
@@ -521,7 +560,7 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
         return {"error": "该股票在所选日期范围内暂无可用行情数据。"}
     support = _assess_backtest_support(db, stock.id, start, end, len(prices))
     if not support["factor_available"] and support["basic_available"]:
-        return _build_basic_backtest_result(stock, prices, initial_capital, support, strategy_cfg, rebalance)
+        return _build_basic_backtest_result(stock, prices, initial_capital, support, strategy_cfg, rebalance, should_cancel)
     if len(prices) < 10:
         return {"error": "该股票在选定日期范围内缺少财务或评分数据。建议扩大日期范围或选择完整链路样本（如 002415 海康威视 / 600519 贵州茅台 / 000776 广发证券）。"}
 
@@ -544,18 +583,79 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
     prev_equity = initial_capital
     prev_benchmark = initial_capital
     strategy_snapshots = []
+    pending_order = None
 
     for index, trade_date in enumerate(trade_dates):
+        if index % 10 == 0:
+            _check_cancelled(should_cancel)
         price = price_map[trade_date]
         current_equity = cash + shares * price.close
         benchmark_equity = benchmark_map.get(trade_date.isoformat(), prev_benchmark)
+
+        # Signals are formed after the signal day's close and can only execute
+        # on the next available trading bar.  This removes same-close lookahead.
+        if pending_order is not None:
+            signal = pending_order["signal"]
+            weighted_score = pending_order["weighted_score"]
+            raw_execution_price = price.open if price.open and price.open > 0 else price.close
+            execution_price = raw_execution_price * (1 + SLIPPAGE_RATE) if signal == "buy" else raw_execution_price * (1 - SLIPPAGE_RATE)
+            if signal == "buy" and shares == 0:
+                buyable = int(cash / max(execution_price, 0.01) / 100) * 100
+                if buyable > 0:
+                    buy_amount = buyable * execution_price
+                    commission = max(buy_amount * COMMISSION_RATE, MIN_COMMISSION)
+                    transfer_fee = buy_amount * TRANSFER_FEE_RATE
+                    total_needed = buy_amount + commission + transfer_fee
+                    if cash >= total_needed:
+                        cash -= total_needed
+                        shares = buyable
+                        entry_cost = total_needed / buyable
+                        trade_log.append({
+                            "date": trade_date.isoformat(),
+                            "signal_date": pending_order["signal_date"],
+                            "action": "BUY",
+                            "symbol": stock.symbol,
+                            "name": stock.name,
+                            "price": round(execution_price, 2),
+                            "shares": buyable,
+                            "strategy_id": strategy_cfg["strategy_id"],
+                            "strategy_name": strategy_cfg["name"],
+                            "weighted_score": weighted_score,
+                        })
+            elif signal == "sell" and shares > 0:
+                sold_shares = shares
+                sell_amount = sold_shares * execution_price
+                commission = max(sell_amount * COMMISSION_RATE, MIN_COMMISSION)
+                stamp_duty = sell_amount * STAMP_DUTY_RATE
+                transfer_fee = sell_amount * TRANSFER_FEE_RATE
+                net_proceeds = sell_amount - commission - stamp_duty - transfer_fee
+                cash += net_proceeds
+                pnl = net_proceeds - entry_cost * sold_shares
+                trade_log.append({
+                    "date": trade_date.isoformat(),
+                    "signal_date": pending_order["signal_date"],
+                    "action": "SELL",
+                    "symbol": stock.symbol,
+                    "name": stock.name,
+                    "price": round(execution_price, 2),
+                    "shares": sold_shares,
+                    "strategy_id": strategy_cfg["strategy_id"],
+                    "strategy_name": strategy_cfg["name"],
+                    "weighted_score": weighted_score,
+                    "pnl": round(pnl, 2),
+                })
+                shares = 0
+                entry_cost = 0.0
+            pending_order = None
+
+        current_equity = cash + shares * price.close
 
         should_rebalance = index == 0 or index - last_rebalance_index >= rebalance_days
         if should_rebalance:
             last_rebalance_index = index
             score_bundle = _score_selected_stock(db, stock.id, trade_date, strategy_cfg)
             if score_bundle is None and support["basic_available"]:
-                return _build_basic_backtest_result(stock, prices, initial_capital, support, strategy_cfg, rebalance)
+                return _build_basic_backtest_result(stock, prices, initial_capital, support, strategy_cfg, rebalance, should_cancel)
             if score_bundle is None:
                 return {"error": "该股票在选定日期范围内缺少财务或评分数据。建议扩大日期范围或选择完整链路样本（如 002415 海康威视 / 600519 贵州茅台 / 000776 广发证券）。"}
             weighted_score = score_bundle["weighted_score"]
@@ -568,6 +668,7 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
             strategy_snapshots.append(
                 {
                     "date": trade_date.isoformat(),
+                    "execution_date": trade_dates[index + 1].isoformat() if index + 1 < len(trade_dates) and signal != "hold" else None,
                     "weighted_score": weighted_score,
                     "quality": score_bundle["quality"],
                     "valuation": score_bundle["valuation"],
@@ -577,55 +678,12 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
                     "signal": signal,
                 }
             )
-
-            execution_price = price.close * (1 + SLIPPAGE_RATE) if signal == "buy" else price.close * (1 - SLIPPAGE_RATE)
-            if signal == "buy":
-                buyable = int(cash / max(execution_price, 0.01) / 100) * 100
-                if buyable > 0:
-                    buy_amount = buyable * execution_price
-                    commission = max(buy_amount * COMMISSION_RATE, MIN_COMMISSION)
-                    transfer_fee = buy_amount * TRANSFER_FEE_RATE
-                    total_needed = buy_amount + commission + transfer_fee
-                    if cash >= total_needed:
-                        cash -= total_needed
-                        shares += buyable
-                        entry_cost = execution_price
-                        trade_log.append(
-                            {
-                                "date": trade_date.isoformat(),
-                                "action": "BUY",
-                                "symbol": stock.symbol,
-                                "name": stock.name,
-                                "price": round(execution_price, 2),
-                                "shares": buyable,
-                                "strategy_id": strategy_cfg["strategy_id"],
-                                "strategy_name": strategy_cfg["name"],
-                                "weighted_score": weighted_score,
-                            }
-                        )
-            elif signal == "sell" and shares > 0:
-                sell_amount = shares * execution_price
-                commission = max(sell_amount * COMMISSION_RATE, MIN_COMMISSION)
-                stamp_duty = sell_amount * STAMP_DUTY_RATE
-                transfer_fee = sell_amount * TRANSFER_FEE_RATE
-                cash += sell_amount - commission - stamp_duty - transfer_fee
-                pnl = (execution_price - entry_cost) * shares
-                trade_log.append(
-                    {
-                        "date": trade_date.isoformat(),
-                        "action": "SELL",
-                        "symbol": stock.symbol,
-                        "name": stock.name,
-                        "price": round(execution_price, 2),
-                        "shares": shares,
-                        "strategy_id": strategy_cfg["strategy_id"],
-                        "strategy_name": strategy_cfg["name"],
-                        "weighted_score": weighted_score,
-                        "pnl": round(pnl, 2),
-                    }
-                )
-                shares = 0
-                entry_cost = 0.0
+            if signal != "hold" and index + 1 < len(trade_dates):
+                pending_order = {
+                    "signal": signal,
+                    "weighted_score": weighted_score,
+                    "signal_date": trade_date.isoformat(),
+                }
 
             current_equity = cash + shares * price.close
 
@@ -695,6 +753,8 @@ def run_backtest(db: Session, strategy: str, market: str, start_date: str, end_d
         "trade_log": trade_log,
         "strategy_snapshot": strategy_snapshots,
         "strategy_config": strategy_cfg,
+        "method_version": BACKTEST_METHOD_VERSION,
+        "execution_assumption": "T日收盘形成信号，T+1下一可用交易日开盘成交并计入滑点和费用",
         "cache_key": None,
     }
 

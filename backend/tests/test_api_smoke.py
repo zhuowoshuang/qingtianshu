@@ -103,6 +103,11 @@ def _build_client():
                 stock_id=stock.id,
                 report_period="2025Q4",
                 report_date=date(2026, 1, 1),
+                announcement_date=date(2026, 1, 1),
+                available_at=datetime(2026, 1, 1, 9),
+                availability_confidence="reported",
+                provider="test_fixture",
+                data_version="2025Q4-test",
                 revenue=100,
                 revenue_yoy=12,
                 net_profit=20,
@@ -121,6 +126,11 @@ def _build_client():
                 stock_id=stock.id,
                 report_period="2025Q3",
                 report_date=date(2025, 10, 1),
+                announcement_date=date(2025, 10, 1),
+                available_at=datetime(2025, 10, 1, 9),
+                availability_confidence="reported",
+                provider="test_fixture",
+                data_version="2025Q3-test",
                 revenue=90,
                 revenue_yoy=10,
                 net_profit=18,
@@ -167,6 +177,12 @@ def _build_client():
                 risk_score=9,
                 rating="BUY",
                 score_source=REAL_SCORE_SOURCE,
+                calculation_mode="full_fundamental",
+                completeness_score=1.0,
+                missing_fields=[],
+                method_version="score_v2_pti",
+                batch_id="score-2026-01-03",
+                as_of=date(2026, 1, 3),
                 reason_summary="建议买入，目标价上调。",
             ),
             TradeSignal(
@@ -535,6 +551,80 @@ def test_dashboard_cache_hit_and_fallback(monkeypatch):
     assert "Traceback" not in fallback.text
 
 
+def test_dashboard_cache_hit_skips_expensive_system_status(monkeypatch):
+    import app.api.dashboard as dashboard_api
+
+    dashboard_api._clear_dashboard_cache()
+    client = _build_client()
+    first = client.get("/api/dashboard")
+    assert first.status_code == 200
+
+    monkeypatch.setattr(
+        dashboard_api,
+        "build_system_status",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("cache hit recomputed system status")),
+    )
+    second = client.get("/api/dashboard")
+
+    assert second.status_code == 200
+    assert second.json()["meta"]["cache"]["hit"] is True
+
+
+def test_dashboard_request_never_calls_live_market_provider(monkeypatch):
+    import app.api.dashboard as dashboard_api
+    import app.data_providers as provider_registry
+
+    calls = {"count": 0}
+
+    class Provider:
+        def fetch_market_index(self, _market):
+            calls["count"] += 1
+            return []
+
+    dashboard_api._clear_dashboard_cache()
+    monkeypatch.setattr(provider_registry, "get_provider", lambda: Provider())
+    client = _build_client()
+    response = client.get("/api/dashboard")
+
+    assert response.status_code == 200
+    assert calls["count"] == 0
+    assert response.json()["market_summary"] == []
+
+
+def test_dashboard_request_does_not_run_full_market_score_diagnostics(monkeypatch):
+    import app.api.dashboard as dashboard_api
+    import app.services.research_display_summary as display_summary_service
+
+    dashboard_api._clear_dashboard_cache()
+    monkeypatch.setattr(
+        display_summary_service,
+        "diagnose_real_scores",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("dashboard request rebuilt full-market diagnostics")
+        ),
+    )
+
+    client = _build_client()
+    response = client.get("/api/dashboard?refresh=true")
+
+    assert response.status_code == 200
+    assert response.json()["meta"]["cache"]["hit"] is False
+
+
+def test_private_mutation_advances_owned_resource_version_in_same_transaction():
+    client = _build_client()
+    token = _login(client, "viewer", "ViewerPass123")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post("/api/conversations", headers=headers, json={"title": "resource version contract"})
+    assert created.status_code == 201, created.text
+
+    status = client.get("/api/data/status", headers=headers)
+    assert status.status_code == 200
+    assistant = status.json()["resource_versions"]["assistant"]
+    assert assistant["version"] == 1
+
+
 def test_pools_default_excludes_demo_scores():
     client = _build_client()
     db, gen = _db_session_from_client(client)
@@ -778,6 +868,52 @@ def test_backtest_strategies_and_admin_excel_export():
     assert "spreadsheetml" in export.headers["content-type"]
 
 
+def test_admin_managed_user_lifecycle_and_last_admin_guard():
+    client = _build_client()
+    admin_token = _login(client, "admin", "AdminPass123")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    created = client.post(
+        "/api/admin/users",
+        headers=headers,
+        json={
+            "user_id": "new-member",
+            "phone": "13900139000",
+            "password": "MemberStrong123",
+            "display_name": "新成员",
+            "role": "user",
+        },
+    )
+    assert created.status_code == 201
+    user_id = created.json()["id"]
+    duplicate = client.post(
+        "/api/admin/users",
+        headers=headers,
+        json={"user_id": "new-member", "phone": "13900139000", "password": "MemberStrong123", "role": "user"},
+    )
+    assert duplicate.status_code == 409
+    disabled = client.delete(f"/api/admin/users/{user_id}", headers=headers)
+    assert disabled.status_code == 200
+    users = client.get("/api/admin/users", headers=headers).json()
+    member = next(item for item in users if item["id"] == user_id)
+    assert member["is_active"] is False
+    assert member["status"] == "disabled"
+
+    admin = next(item for item in users if item["username"] == "admin")
+    demote_last = client.put(f"/api/admin/users/{admin['id']}", headers=headers, json={"role": "user"})
+    assert demote_last.status_code == 409
+
+
+def test_non_admin_cannot_create_managed_user():
+    client = _build_client()
+    token = _login(client, "viewer", "ViewerPass123")
+    response = client.post(
+        "/api/admin/users",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"user_id": "forbidden", "phone": "13700137000", "password": "MemberStrong123", "role": "user"},
+    )
+    assert response.status_code == 403
+
+
 def test_backtest_task_is_saved_for_user():
     client = _build_client()
     token = _login(client, "viewer", "ViewerPass123")
@@ -800,6 +936,180 @@ def test_backtest_task_is_saved_for_user():
     assert history.status_code == 200
     assert history.json()[0]["stock_code"] == "600519"
     assert all(item["id"] != 1 for item in history.json())
+
+
+def test_async_backtest_queue_and_cancel_contract(monkeypatch):
+    client = _build_client()
+    token = _login(client, "viewer", "ViewerPass123")
+    headers = {"Authorization": f"Bearer {token}"}
+    monkeypatch.setattr("app.api.backtest.get_runtime_bool", lambda _db, _key: True)
+    monkeypatch.setattr("app.api.backtest.enqueue_backtest_task", lambda _task_id, max_pending=100: 1)
+
+    response = client.post(
+        "/api/backtest/run",
+        headers=headers,
+        json={
+            "strategy": "qingshu_1_short",
+            "stock_symbol": "600519",
+            "market": "A_SHARE",
+            "start_date": "2026-01-02",
+            "end_date": "2026-01-03",
+            "rebalance": "monthly",
+            "initial_capital": 1000000,
+            "idempotency_key": "async-queue-contract-v1",
+        },
+    )
+    assert response.status_code == 202
+    task_id = response.json()["task_id"]
+    task = client.get(f"/api/backtest/tasks/{task_id}", headers=headers)
+    assert task.status_code == 200
+    assert task.json()["status"] == "pending"
+    assert task.json()["queue_name"] == "backtest:v1"
+
+    cancelled = client.post(f"/api/backtest/tasks/{task_id}/cancel", headers=headers)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["cancel_requested"] is True
+
+
+def test_async_backtest_setting_requires_redis_and_worker(monkeypatch):
+    client = _build_client()
+    token = _login(client, "admin", "AdminPass123")
+    headers = {"Authorization": f"Bearer {token}"}
+    monkeypatch.setattr("app.core.redis.is_redis_available", lambda: False)
+
+    blocked = client.put(
+        "/api/settings/runtime",
+        headers=headers,
+        json={"values": {"runtime.async_backtest_enabled": "true"}},
+    )
+    assert blocked.status_code == 409
+
+    monkeypatch.setattr("app.core.redis.is_redis_available", lambda: True)
+    monkeypatch.setattr("app.core.redis.get_backtest_worker_heartbeat", lambda: "worker-test")
+    enabled = client.put(
+        "/api/settings/runtime",
+        headers=headers,
+        json={"values": {"runtime.async_backtest_enabled": "true"}},
+    )
+    assert enabled.status_code == 200
+    assert enabled.json()["values"]["runtime.async_backtest_enabled"] == "true"
+
+
+def test_async_backtest_does_not_fallback_when_redis_fails(monkeypatch):
+    client = _build_client()
+    token = _login(client, "viewer", "ViewerPass123")
+    headers = {"Authorization": f"Bearer {token}"}
+    monkeypatch.setattr("app.api.backtest.get_runtime_bool", lambda _db, _key: True)
+    monkeypatch.setattr(
+        "app.api.backtest.enqueue_backtest_task",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("redis down")),
+    )
+
+    response = client.post(
+        "/api/backtest/run",
+        headers=headers,
+        json={
+            "strategy": "qingshu_1_short",
+            "stock_symbol": "600519",
+            "market": "A_SHARE",
+            "start_date": "2026-01-02",
+            "end_date": "2026-01-03",
+            "initial_capital": 1000000,
+            "idempotency_key": "async-redis-failure-v1",
+        },
+    )
+    assert response.status_code == 503
+    db, gen = _db_session_from_client(client)
+    try:
+        task = db.query(BacktestTask).filter(BacktestTask.idempotency_key.isnot(None)).order_by(BacktestTask.id.desc()).first()
+        assert task.status == "failed"
+        assert task.current_step == "queue_failed"
+    finally:
+        db.close()
+        gen.close()
+
+
+def test_stock_strategy_backtest_report_vertical_chain():
+    """A signed-in user can traverse the production research chain with one symbol."""
+    client = _build_client()
+    token = _login(client, "analyst", "AnalystPass123")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    db, gen = _db_session_from_client(client)
+    try:
+        sample = db.query(Stock).filter(Stock.symbol == "600519").first()
+        for offset in range(2, 10):
+            trade_date = date(2026, 1, 2) + timedelta(days=offset)
+            db.add(
+                DailyPrice(
+                    stock_id=sample.id,
+                    trade_date=trade_date,
+                    open=110 + offset,
+                    high=112 + offset,
+                    low=109 + offset,
+                    close=111 + offset,
+                    pre_close=110 + offset,
+                    volume=120000 + offset,
+                    turnover=1200000 + offset,
+                    pe=21,
+                    pb=3.1,
+                    market_cap=1010000000,
+                    dividend_yield=2.6,
+                )
+            )
+        db.commit()
+    finally:
+        db.close()
+        gen.close()
+
+    stock = client.get("/api/stocks/600519", headers=headers)
+    assert stock.status_code == 200
+    assert stock.json()["stock"]["symbol"] == "600519"
+
+    strategies = client.get("/api/backtest/strategies", headers=headers)
+    assert strategies.status_code == 200
+    assert any(item["key"] == "qingshu_1_short" for item in strategies.json()["items"])
+
+    readiness = client.get(
+        "/api/backtest/readiness",
+        headers=headers,
+        params={
+            "stock_code": "600519",
+            "market": "A_SHARE",
+            "strategy": "qingshu_1_short",
+            "start_date": "2026-01-02",
+            "end_date": "2026-01-11",
+        },
+    )
+    assert readiness.status_code == 200
+    assert readiness.json()["status"] in {"READY", "PARTIAL"}
+
+    backtest = client.post(
+        "/api/backtest/run",
+        headers={**headers, "x-request-id": "vertical-chain-test"},
+        json={
+            "strategy": "qingshu_1_short",
+            "stock_symbol": "600519",
+            "market": "A_SHARE",
+            "start_date": "2026-01-02",
+            "end_date": "2026-01-11",
+            "rebalance": "monthly",
+            "initial_capital": 1000000,
+            "idempotency_key": "vertical-chain-600519-v1",
+        },
+    )
+    assert backtest.status_code == 200
+    assert backtest.json()["request_id"] == "vertical-chain-test"
+    task = client.get(f"/api/backtest/tasks/{backtest.json()['task_id']}", headers=headers)
+    assert task.status_code == 200
+    assert task.json()["status"] == "completed"
+
+    report = client.post("/api/reports/generate?report_type=STOCK&stock_symbol=600519", headers=headers)
+    assert report.status_code == 200
+    assert report.json()["score_source_used"] == REAL_SCORE_SOURCE
+    detail = client.get(f"/api/reports/{report.json()['report_id']}", headers=headers)
+    assert detail.status_code == 200
 
 
 def test_normal_user_only_reads_own_backtests():
@@ -941,6 +1251,9 @@ def test_watchlist_add_refresh_remove_and_admin_stats():
     listing = client.get("/api/profile/watchlist", headers=headers)
     assert listing.status_code == 200
     assert len(listing.json()) == 1
+    listed_snapshot = listing.json()[0]["snapshot"]
+    assert listed_snapshot["price"] is None or isinstance(listed_snapshot["price"], float)
+    assert listed_snapshot["change_pct"] is None or isinstance(listed_snapshot["change_pct"], float)
 
     snapshot = client.get(f"/api/profile/watchlist/{item_id}/snapshot", headers=headers)
     assert snapshot.status_code == 200

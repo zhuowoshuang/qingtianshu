@@ -1,0 +1,11 @@
+{
+  "record_id": 2,
+  "symbol": "000001",
+  "lifecycle_status": "archived",
+  "is_archived": true,
+  "default_active_total": 0,
+  "archived_total": 1,
+  "physical_record_preserved": true,
+  "archive_event_preserved": true,
+  "repeat_delete_idempotent": true
+}

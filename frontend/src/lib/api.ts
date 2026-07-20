@@ -12,6 +12,7 @@ import type {
   StockLatestScore,
   ResearchReportItem,
   BacktestResult,
+  BacktestTaskResponse,
   SimulateHolding,
   SimulateResult,
   PoolResponse,
@@ -41,6 +42,11 @@ import type {
   ScoreDiagnosticsResponse,
   DashboardCockpitResponse,
   DashboardFourBoardsResponse,
+  CandidateBatchResponse,
+  CandidateBacktestSummary,
+  StrategyValidationReplay,
+  StrategyValidationReplayOption,
+  StrategyValidationSummary,
 } from "@/types";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "@/lib/safeStorage";
 
@@ -140,7 +146,7 @@ function buildApiUrl(path: string, useDirectBase?: boolean): string {
   return `${base}${path}`;
 }
 
-async function fetchAPI<T>(path: string, options?: FetchApiOptions): Promise<T> {
+export async function fetchAPI<T>(path: string, options?: FetchApiOptions): Promise<T> {
   const token = typeof window !== "undefined" ? safeGetItem(window.localStorage, "token") : null;
   const { timeoutMs, timeoutErrorMessage, useDirectBase, ...fetchOptions } = options || {};
   const headers: Record<string, string> = {
@@ -155,6 +161,7 @@ async function fetchAPI<T>(path: string, options?: FetchApiOptions): Promise<T> 
   try {
     const res = await fetch(buildApiUrl(path, useDirectBase), {
       ...fetchOptions,
+      credentials: useDirectBase ? "include" : "same-origin",
       headers,
       signal: controller.signal,
     });
@@ -176,7 +183,14 @@ async function fetchAPI<T>(path: string, options?: FetchApiOptions): Promise<T> 
       }
       throw new ApiRequestError(message, { status: res.status, code: "HTTP_ERROR" });
     }
-    return res.json();
+    const data = await res.json();
+    const method = (fetchOptions.method || "GET").toUpperCase();
+    if (typeof window !== "undefined" && !["GET", "HEAD", "OPTIONS"].includes(method) && typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel("qs-resource-changed");
+      channel.postMessage({ path, method, changedAt: new Date().toISOString() });
+      channel.close();
+    }
+    return data as T;
   } catch (error: any) {
     if (error?.name === "AbortError") {
       throw new ApiRequestError(timeoutErrorMessage || "请求超时，请检查后端服务状态。", {
@@ -262,6 +276,10 @@ export const getStockDetail = (symbol: string) =>
 export const getAvailableBacktestStocks = (market: string = "A_SHARE", limit: number = 12) =>
   fetchAPI<AvailableBacktestStockResponse>(`/stocks/available-for-backtest?market=${encodeURIComponent(market)}&limit=${limit}`);
 
+/** 快速预设：返回前10只评分最高的股票，仅数据库查询，秒级响应 */
+export const getStockPresets = () =>
+  fetchAPI<StockLibraryResponse>("/stocks/presets");
+
 export const getStockLibrary = (params: {
   market?: string;
   rating?: string;
@@ -321,7 +339,17 @@ export const getStrategyPools = (schemeLimit?: number) =>
 
 // ==================== 报告 ====================
 
-export const getReports = (params: { report_type?: string; page?: number; page_size?: number } = {}) => {
+export const getReports = (params: {
+  report_type?: string;
+  category?: "daily_candidate" | "stock_research" | "strategy_validation";
+  status?: string;
+  keyword?: string;
+  start_date?: string;
+  end_date?: string;
+  archived?: boolean;
+  page?: number;
+  page_size?: number;
+} = {}) => {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, val]) => {
     if (val !== undefined && val !== null) searchParams.set(key, String(val));
@@ -329,7 +357,9 @@ export const getReports = (params: { report_type?: string; page?: number; page_s
   return fetchAPI<ReportListResponse>(`/reports?${searchParams.toString()}`);
 };
 
-export const getReport = (id: number) => fetchAPI<ReportItem & { content_markdown: string; content_json: string }>(`/reports/${id}`);
+export const getReport = (id: number) => fetchAPI<ReportItem & { content_markdown: string; content_json: unknown }>(`/reports/${id}`);
+export const archiveReport = (id: number) => fetchAPI<{ id: number; status: "archived"; archived_at: string | null }>(`/reports/${id}`, { method: "DELETE" });
+export const restoreReport = (id: number) => fetchAPI<{ id: number; status: "active"; archived_at: null; duplicate: boolean }>(`/reports/${id}/restore`, { method: "POST" });
 
 export const getResearchReports = (params: { symbol?: string; page?: number; page_size?: number; refresh?: boolean } = {}) => {
   const searchParams = new URLSearchParams();
@@ -429,12 +459,34 @@ export const runBacktest = (params: {
   rebalance_frequency?: string;
   initial_capital?: number;
 }) =>
-  fetchAPI<BacktestResult>("/backtest/run", {
+  fetchAPI<BacktestResult | BacktestTaskResponse>("/backtest/run", {
     method: "POST",
     body: JSON.stringify(params),
     timeoutMs: 120000,
     timeoutErrorMessage: "回测请求超时，请检查后端服务状态后重试。",
   });
+
+export const getBacktestTask = (taskId: string) =>
+  fetchAPI<BacktestTaskResponse>(`/backtest/tasks/${encodeURIComponent(taskId)}`, { timeoutMs: 10000 });
+
+export const cancelBacktestTask = (taskId: string) =>
+  fetchAPI<BacktestTaskResponse>(`/backtest/tasks/${encodeURIComponent(taskId)}/cancel`, {
+    method: "POST",
+    timeoutMs: 10000,
+  });
+
+export async function waitForBacktestTask(taskId: string, maxWaitMs: number = 600000): Promise<BacktestResult> {
+  const started = Date.now();
+  while (Date.now() - started < maxWaitMs) {
+    const task = await getBacktestTask(taskId);
+    if (task.status === "completed" && task.result) return task.result;
+    if (task.status === "failed") throw new Error(task.error || "回测任务执行失败");
+    if (task.status === "cancelled") throw new Error("回测任务已取消");
+    if (task.status === "expired") throw new Error("回测任务已过期，请重新提交");
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
+  }
+  throw new Error("回测任务等待超时，任务仍可能在后台运行，请稍后在历史记录中查看");
+}
 
 export const simulatePortfolio = (holdings: SimulateHolding[]) =>
   fetchAPI<SimulateResult>("/backtest/simulate", {
@@ -482,6 +534,12 @@ export const saveSetting = (key: string, value: string) =>
     body: JSON.stringify({ key, value }),
   });
 
+export const changeMyPassword = (currentPassword: string, newPassword: string) =>
+  fetchAPI<{ status: string; message: string }>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+
 // ==================== 管理 ====================
 
 export const getAdminStats = () =>
@@ -495,6 +553,12 @@ export const getAdminScoreDiagnostics = (scoreDate?: string) =>
 
 export const getAdminUsers = () =>
   fetchAPI<AdminUserItem[]>("/admin/users");
+
+export const createAdminUser = (data: { user_id: string; phone: string; password: string; display_name?: string; role?: string }) =>
+  fetchAPI<{ id: number; user_id: string; phone: string; display_name: string; role: string; status: string }>("/admin/users", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 
 export const exportAdminUsersExcel = async () => {
   const token = typeof window !== "undefined" ? safeGetItem(window.localStorage, "token") : null;
@@ -634,6 +698,42 @@ export const getBacktestReadiness = (params: {
     timeoutMs: 10000,
   });
 };
+
+export const getCandidateBatch = (params: { research_date?: string; portfolio_mode?: "concentrated" | "diversified" } = {}) => {
+  const sp = new URLSearchParams();
+  if (params.research_date) sp.set("research_date", params.research_date);
+  if (params.portfolio_mode) sp.set("portfolio_mode", params.portfolio_mode);
+  return fetchAPI<CandidateBatchResponse>(`/candidates/today?${sp.toString()}`, { timeoutMs: 60000 });
+};
+
+export const getCandidateReplay = (researchDate: string, portfolioMode: "concentrated" | "diversified" = "concentrated") =>
+  fetchAPI<CandidateBatchResponse>(`/candidates/replay?research_date=${encodeURIComponent(researchDate)}&portfolio_mode=${portfolioMode}`, { timeoutMs: 60000 });
+
+export const createCandidateReport = (batchId: number) =>
+  fetchAPI<{ report_id: number; title: string; report_type: string; data_status: string }>(`/candidates/${batchId}/report`, { method: "POST" });
+
+export const createCandidateItemReport = (itemId: number) =>
+  fetchAPI<{ report_id: number; title: string; report_type: string; data_status: string }>(`/candidates/items/${itemId}/report`, { method: "POST" });
+
+export const getCandidateBacktestSummary = () =>
+  fetchAPI<CandidateBacktestSummary>("/candidates/backtest-summary", { timeoutMs: 30000 });
+
+export const createCandidateBacktestReport = () =>
+  fetchAPI<{ report_id: number; title: string; report_type: string; data_status: string }>("/candidates/backtest-summary/report", { method: "POST" });
+
+export const getStrategyValidationSummary = (params: { portfolio_mode?: "concentrated" | "diversified"; start_date?: string; end_date?: string } = {}) => {
+  const search = new URLSearchParams();
+  if (params.portfolio_mode) search.set("portfolio_mode", params.portfolio_mode);
+  if (params.start_date) search.set("start_date", params.start_date);
+  if (params.end_date) search.set("end_date", params.end_date);
+  return fetchAPI<StrategyValidationSummary>(`/strategy-validation/summary?${search.toString()}`, { timeoutMs: 30000 });
+};
+
+export const getStrategyValidationReplays = (portfolioMode: "concentrated" | "diversified") =>
+  fetchAPI<{ items: StrategyValidationReplayOption[] }>(`/strategy-validation/replays?portfolio_mode=${portfolioMode}`, { timeoutMs: 30000 });
+
+export const getStrategyValidationReplay = (batchId: number) =>
+  fetchAPI<StrategyValidationReplay>(`/strategy-validation/replays/${batchId}`, { timeoutMs: 30000 });
 export const getAdminWatchlistStats = () => fetchAPI<Record<string, any>>("/admin/watchlist-stats");
 
 // ==================== 管理-股票管理 ====================
@@ -691,3 +791,219 @@ export const updateTableRow = (tableName: string, rowId: number, data: Record<st
 
 export const deleteTableRow = (tableName: string, rowId: number) =>
   fetchAPI<{ status: string }>(`/admin/tables/${tableName}/${rowId}`, { method: "DELETE" });
+
+// ==================== 研究清单 ====================
+
+export type ResearchListResponse = {
+  total: number; page: number; page_size: number; total_pages: number;
+  research_date: string | null; data_as_of: string | null;
+  stats: { total: number; system_candidate: number; user_added: number; risk_change: number; pending_review: number; completed: number };
+  items: ResearchItem[];
+};
+
+export type ResearchItem = {
+  id: number; user_id: number; symbol: string; stock_name: string | null;
+  sector?: string | null;
+  source_type: string; candidate_batch_id: number | null; candidate_item_id: number | null;
+  added_reason: string | null; research_status: string; planned_horizon: string | null;
+  user_note: string | null; added_at: string | null; updated_at: string | null;
+  source_history?: string[]; strategy_version?: string | null; signal_date?: string | null;
+  scenario_snapshot?: { sample_size: number; p20: number | null; p50: number | null; p80: number | null; positive_ratio: number | null } | null;
+  outcome_progress?: Array<{ horizon: string; status: string; actual_return: number | null }>;
+  tracking_status?: string; tracking_record_id?: number | null;
+};
+
+export const getResearchEvents = () => fetchAPI<{ items: Array<{ id: number; event_type: string; symbol: string; stock_name: string | null; description: string | null; created_at: string; actor_type: string }> }>("/research-list/events");
+
+export const getResearchList = (params: { source_type?: string; research_status?: string; page?: number; page_size?: number } = {}) => {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== "") sp.set(k, String(v)); });
+  return fetchAPI<ResearchListResponse>(`/research-list?${sp.toString()}`);
+};
+
+export const addResearchItem = (data: { symbol: string; stock_name?: string; source_type?: string; candidate_batch_id?: number; candidate_item_id?: number; added_reason?: string; planned_horizon?: string; user_note?: string }) =>
+  fetchAPI<{ id: number; symbol: string; stock_name: string | null; source_type: string; research_status: string; message: string; duplicate: boolean }>("/research-list", { method: "POST", body: JSON.stringify(data) });
+
+export const updateResearchItem = (id: number, data: { research_status?: string; planned_horizon?: string; user_note?: string; added_reason?: string }) =>
+  fetchAPI<{ id: number; symbol: string; research_status: string; message: string }>(`/research-list/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+
+export const deleteResearchItem = (id: number) =>
+  fetchAPI<{ id: number; message: string }>(`/research-list/${id}`, { method: "DELETE" });
+
+// ==================== 我的跟踪 ====================
+
+export type TrackingListResponse = {
+  total: number; page: number; page_size: number; total_pages: number;
+  items: TrackingRecord[];
+};
+
+export type TrackingRecord = {
+  id: number; symbol: string; stock_name: string | null; tracking_type: string;
+  research_item_id: number | null; candidate_batch_id: number | null; candidate_item_id: number | null;
+  planned_entry_condition: string | null; actual_entry_price: number | null; actual_entry_date: string | null;
+  simulated_quantity: number | null; planned_exit_condition: string | null;
+  review_status: string; review_conclusion: string | null;
+  t3_outcome_status: string | null; t5_outcome_status: string | null; t10_outcome_status: string | null;
+  next_open_outcome_status?: string | null; next_open_actual_return?: number | null;
+  lifecycle_status: "active" | "completed" | "archived"; is_archived: boolean;
+  completed_at: string | null; archived_at: string | null;
+  candidate_research_date?: string | null; sector?: string | null; candidate_reasons?: string[];
+  latest_price: number | null; created_at: string | null; updated_at: string | null;
+};
+
+export type TrackingEvent = { id: number; tracking_id: number; event_type: string; event_time: string | null; title: string; description: string | null; metadata: Record<string, unknown> };
+export type TrackingRisk = { id: number; tracking_id: number; symbol: string | null; stock_name: string | null; risk_type: string; severity: string; status: string; triggered_at: string | null; description: string; trigger_value: number | null; threshold_value: number | null };
+export type TrackingDetailResponse = { record: TrackingRecord; events: TrackingEvent[]; risks: TrackingRisk[]; review_tasks: Array<{ id: number; horizon: number; status: string; due_at: string | null; completed_at: string | null }>; reviews: Array<{ id: number; task_id: number | null; conclusion: string; outcome_assessment: string | null; lessons: string | null; created_at: string | null }> };
+
+export const getTrackingList = (params: { tracking_type?: string; review_status?: string; status?: "active" | "completed" | "archived" | "all"; page?: number; page_size?: number } = {}) => {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== "") sp.set(k, String(v)); });
+  return fetchAPI<TrackingListResponse>(`/tracking?${sp.toString()}`);
+};
+
+export const createTrackingRecord = (data: { symbol: string; stock_name?: string; tracking_type?: string; research_item_id?: number; candidate_batch_id?: number; candidate_item_id?: number; planned_entry_condition?: string; actual_entry_price?: number; actual_entry_date?: string; simulated_quantity?: number; planned_exit_condition?: string }) =>
+  fetchAPI<{ id: number; symbol: string; message: string; duplicate?: boolean }>("/tracking", { method: "POST", body: JSON.stringify(data) });
+
+export const updateTrackingRecord = (id: number, data: { tracking_type?: string; actual_entry_price?: number; actual_entry_date?: string; simulated_quantity?: number; planned_exit_condition?: string; review_status?: string; review_conclusion?: string }) =>
+  fetchAPI<{ id: number; message: string }>(`/tracking/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+
+export const deleteTrackingRecord = (id: number) =>
+  fetchAPI<{ id: number; status: string; duplicate: boolean; message: string }>(`/tracking/${id}`, { method: "DELETE" });
+
+export const completeTrackingRecord = (id: number) =>
+  fetchAPI<{ id: number; status: string; duplicate: boolean }>(`/tracking/${id}/complete`, { method: "POST" });
+
+export const getTrackingDetail = (id: number) => fetchAPI<TrackingDetailResponse>(`/tracking/${id}/detail`);
+export const getTrackingRisks = (status: "open" | "acknowledged" | "resolved" | "all" = "open") => fetchAPI<{ items: TrackingRisk[] }>(`/tracking/risks?status=${status}`);
+export const actOnTrackingRisk = (id: number, action: "acknowledge" | "resolve" | "convert_to_review") => fetchAPI<{ id: number; status: string; action: string }>(`/tracking/risks/${id}`, { method: "PATCH", body: JSON.stringify({ action }) });
+export const createTrackingReview = (id: number, data: { task_id?: number; conclusion: string; outcome_assessment?: string; lessons?: string }) => fetchAPI<{ id: number; tracking_id: number; message: string }>(`/tracking/${id}/reviews`, { method: "POST", body: JSON.stringify(data) });
+
+export const backfillOutcomes = () =>
+  fetchAPI<{ status: string; data_as_of: string | null; scanned: number; updated: number; available: number; tracking_updates: number; backfilled: number }>("/tracking/outcomes/backfill", { method: "POST" });
+
+// ==================== AI 决策陪伴与双层记忆 ====================
+
+export type AiProviderStatus = {
+  available: boolean;
+  status: "ready" | "not_configured" | "config_incomplete" | "key_unreadable";
+  model: string | null;
+  provider: string | null;
+  source: "environment" | "user_default" | "platform" | null;
+  source_label: string | null;
+  base_url_host: string | null;
+  stream_enabled: boolean;
+  message: string | null;
+};
+export type ConversationItem = { id: number; title: string; symbol: string | null; stock_name: string | null; review_task_id?: number | null; status: string; last_message_at?: string | null; updated_at?: string | null };
+export type ConversationResponseMode = "model" | "deterministic_fallback";
+export type ConversationContextCounts = Record<string, number>;
+export type ConversationMessageItem = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  status: string;
+  response_mode?: ConversationResponseMode | null;
+  fallback_reason?: string | null;
+  provider?: string | null;
+  provider_attempted?: boolean | null;
+  model?: string | null;
+  prompt_version?: string | null;
+  context_ids?: Record<string, unknown>;
+  tool_calls?: string[];
+  data_as_of?: string | null;
+  context_counts?: ConversationContextCounts;
+  created_at: string | null;
+};
+export type ConversationContextAuditItem = {
+  message_id: number;
+  response_mode: ConversationResponseMode | null;
+  fallback_reason: string | null;
+  provider: string | null;
+  provider_attempted?: boolean | null;
+  model: string | null;
+  prompt_version: string | null;
+  context_ids: Record<string, unknown>;
+  tool_calls: string[];
+  data_as_of: string | null;
+  context_counts: ConversationContextCounts;
+  truncated: boolean;
+  request_id: string | null;
+};
+export type SendConversationMessageResponse = {
+  message_id: number;
+  status: string;
+  content: string;
+  reused: boolean;
+  response_mode: ConversationResponseMode | null;
+  fallback_reason: string | null;
+  provider: string | null;
+  provider_attempted?: boolean | null;
+  model: string | null;
+  prompt_version: string | null;
+  context_ids: Record<string, unknown>;
+  tool_calls: string[];
+  data_as_of: string | null;
+  context_summary: ConversationContextCounts;
+};
+export type MemoryEntryItem = { id: number; memory_level: "quick" | "deep"; status: string; symbol: string | null; stock_name: string | null; source_type: string; original_text: string; ai_summary: string | null; ai_observation: string | null; user_confirmed: boolean; occurred_on: string | null; emotional_state: string | null; self_reported_position: string | null; expectation: string | null; main_concern: string | null; validation_question: string | null; next_review_date: string | null; data_as_of: string | null; confirmed_at: string | null; created_at: string | null; updated_at?: string | null };
+export type ReflectionItem = { id: number; status: string; symbol: string | null; stock_name: string | null; source_memory_id: number | null; review_task_id: number | null; original_text: string; decision_context: string | null; outcome_text: string | null; ai_summary: string | null; ai_observation: string | null; market_snapshot: StockFactSnapshot | null; data_as_of: string | null; judgment_change: string | null; feeling_change: string | null; user_conclusion: string | null; future_reminder: string | null; user_confirmed: boolean; planned_review_date: string | null; confirmed_at?: string | null; created_at: string | null };
+export type ConfirmedPatternItem = { id: number; status: string; symbol: string | null; pattern_type: string; original_text: string; ai_summary: string | null; user_confirmed: boolean; evidence_memory_ids: number[]; evidence_reflection_ids: number[]; use_in_future_context: boolean; disabled_at: string | null; confirmed_at: string | null; created_at: string | null };
+export type StockFactSnapshot = { available: boolean; symbol: string | null; stock_name?: string; data_as_of: string | null; data_status: "ready" | "stale" | "unavailable"; message: string; latest_close: number | null; price_change_5d: number | null; latest_trade_date?: string; turnover?: number | null; turnover_rate?: number | null };
+export type ReviewTaskItem = { id: number; symbol: string | null; stock_name: string | null; source_memory_id: number | null; source_reflection_id: number | null; task_type: string; due_at: string | null; trigger_reason: string; ai_suggested: boolean; status: string; started_at: string | null; completed_at: string | null; created_at: string | null; source_memory: MemoryEntryItem | null; current_facts: StockFactSnapshot | null; reused?: boolean };
+export type WeeklyFacts = { method_version: string; period_start: string; period_end: string; counts: { new_memories: number; completed_reflections: number; judgment_changes: number; focus_stocks: number; unresolved_questions: number }; focus_stocks: Array<{ symbol: string; stock_name: string | null; memory_count: number }>; recurring_emotions: Array<{ label: string; count: number }>; unresolved_questions: string[]; observation_status: string; observation: string | null; notice: string };
+export type WeeklyReflectionItem = { id: number; period_start: string; period_end: string; data_as_of: string | null; status: string; user_confirmed: boolean; content: WeeklyFacts; source_memory_ids: number[]; source_reflection_ids: number[]; generated_at: string | null; confirmed_at: string | null; reused?: boolean };
+export type MemoryReviewOverview = { counts: { total_memories: number; pending_reviews: number; completed_reflections: number; pending_patterns: number; week_new: number }; due_tasks: ReviewTaskItem[]; recent_memories: MemoryEntryItem[]; pending_patterns: Array<{ id: number; original_text: string; ai_summary: string | null; evidence_count: number }>; weekly_summary_preview: WeeklyFacts; data_as_of: string | null; data_status: string; message: string };
+
+export const getAiProviderStatus = () => fetchAPI<AiProviderStatus>("/ai/provider-status");
+export const getConversations = () => fetchAPI<{ items: ConversationItem[] }>("/conversations");
+export const createConversation = (data: { title?: string; symbol?: string; stock_name?: string; review_task_id?: number }) => fetchAPI<ConversationItem>("/conversations", { method: "POST", body: JSON.stringify(data) });
+export const getConversation = (id: number) => fetchAPI<ConversationItem & { messages: ConversationMessageItem[] }>(`/conversations/${id}`);
+export const deleteConversation = (id: number) => fetchAPI<{ deleted: boolean }>(`/conversations/${id}`, { method: "DELETE" });
+export const sendConversationMessage = (id: number, content: string, idempotencyKey: string) => fetchAPI<SendConversationMessageResponse>(`/conversations/${id}/messages`, { method: "POST", timeoutMs: 60_000, body: JSON.stringify({ content, idempotency_key: idempotencyKey }) });
+export const getConversationContextAudit = (id: number) => fetchAPI<{ items: ConversationContextAuditItem[] }>(`/conversations/${id}/context-audit`);
+
+export const getMemories = (params: { level?: "quick" | "deep"; memory_type?: "quick" | "deep"; symbol?: string; status?: string; q?: string; emotional_state?: string; source_type?: string; confirmed?: boolean; date_from?: string; date_to?: string; page?: number; page_size?: number } = {}) => {
+  const sp = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => v !== undefined && v !== null && v !== "" && sp.set(k, String(v)));
+  return fetchAPI<{ items: MemoryEntryItem[]; total: number; pagination: { page: number; page_size: number; total: number; total_pages: number } }>(`/memories?${sp.toString()}`);
+};
+export const createMemoryDraft = (level: "quick" | "deep", data: { original_text: string; symbol?: string; stock_name?: string; research_item_id?: number; conversation_id?: number; occurred_on?: string; emotional_state?: string; self_reported_position?: string; expectation?: string; main_concern?: string; validation_question?: string; next_review_date?: string; request_ai_draft?: boolean }) => fetchAPI<MemoryEntryItem>(`/memories/${level}-draft`, { method: "POST", timeoutMs: 60_000, body: JSON.stringify(data) });
+export const updateMemory = (id: number, data: Partial<Pick<MemoryEntryItem, "original_text" | "ai_summary" | "ai_observation" | "occurred_on" | "emotional_state" | "self_reported_position" | "expectation" | "main_concern" | "validation_question" | "next_review_date">>) => fetchAPI<MemoryEntryItem>(`/memories/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const confirmMemory = (id: number) => fetchAPI<MemoryEntryItem>(`/memories/${id}/confirm`, { method: "POST" });
+export const deleteMemory = (id: number) => fetchAPI<{ deleted: boolean }>(`/memories/${id}`, { method: "DELETE" });
+
+export const getReflections = () => fetchAPI<{ items: ReflectionItem[] }>("/reflections");
+export const createReflectionDraft = (data: { original_text: string; symbol?: string; stock_name?: string; source_memory_id?: number; review_task_id?: number; decision_context?: string; outcome_text?: string; planned_review_date?: string; judgment_change?: string; feeling_change?: string; user_conclusion?: string; future_reminder?: string; request_ai_draft?: boolean }) => fetchAPI<ReflectionItem>("/reflections/draft", { method: "POST", timeoutMs: 60_000, body: JSON.stringify(data) });
+export const updateReflection = (id: number, data: Partial<Pick<ReflectionItem, "original_text" | "decision_context" | "outcome_text" | "ai_summary" | "ai_observation" | "planned_review_date" | "judgment_change" | "feeling_change" | "user_conclusion" | "future_reminder">>) => fetchAPI<ReflectionItem>(`/reflections/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const confirmReflection = (id: number) => fetchAPI<ReflectionItem>(`/reflections/${id}/confirm`, { method: "POST" });
+export const deleteReflection = (id: number) => fetchAPI<{ deleted: boolean }>(`/reflections/${id}`, { method: "DELETE" });
+export const getConfirmedPatterns = () => fetchAPI<{ items: ConfirmedPatternItem[] }>("/confirmed-patterns");
+export const confirmPatternDraft = (data: { original_text: string; ai_summary?: string; symbol?: string; pattern_type?: string; evidence_memory_ids?: number[] }) => fetchAPI<ConfirmedPatternItem>("/confirmed-patterns/confirm-draft", { method: "POST", body: JSON.stringify(data) });
+export const deleteConfirmedPattern = (id: number) => fetchAPI<{ deleted: boolean }>(`/confirmed-patterns/${id}`, { method: "DELETE" });
+export const createPatternDraft = (data: { original_text: string; ai_summary?: string; symbol?: string; pattern_type?: string; evidence_memory_ids?: number[]; evidence_reflection_ids?: number[] }) => fetchAPI<{ id: number; status: string; user_confirmed: boolean }>("/confirmed-patterns/drafts", { method: "POST", body: JSON.stringify(data) });
+export const updateConfirmedPattern = (id: number, data: { original_text?: string; ai_summary?: string; pattern_type?: string }) => fetchAPI<ConfirmedPatternItem>(`/confirmed-patterns/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const confirmPattern = (id: number) => fetchAPI<{ id: number; status: string; user_confirmed: boolean; use_in_future_context: boolean }>(`/confirmed-patterns/${id}/confirm`, { method: "POST" });
+export const enablePattern = (id: number) => fetchAPI<{ id: number; status: string; use_in_future_context: boolean }>(`/confirmed-patterns/${id}/enable`, { method: "POST" });
+export const disablePattern = (id: number) => fetchAPI<{ id: number; status: string; use_in_future_context: boolean }>(`/confirmed-patterns/${id}/disable`, { method: "POST" });
+
+export const getMemoryReviewOverview = () => fetchAPI<MemoryReviewOverview>("/memory-review/overview");
+export const getReviewTasks = (params: { status?: string; task_type?: string; sort?: string; page?: number; page_size?: number } = {}) => { const sp = new URLSearchParams(); Object.entries(params).forEach(([k, v]) => v !== undefined && v !== "" && sp.set(k, String(v))); return fetchAPI<{ items: ReviewTaskItem[]; pagination: { page: number; page_size: number; total: number; total_pages: number }; data_as_of: string | null; data_status: string; message: string }>(`/memory-review/tasks?${sp.toString()}`); };
+export const getReviewTask = (id: number) => fetchAPI<ReviewTaskItem>(`/memory-review/tasks/${id}`);
+export const createReviewTask = (data: { symbol?: string; stock_name?: string; source_memory_id?: number; source_reflection_id?: number; task_type: string; due_at?: string; trigger_reason: string; ai_suggested?: boolean }) => fetchAPI<ReviewTaskItem>("/memory-review/tasks", { method: "POST", body: JSON.stringify(data) });
+export const startReviewTask = (id: number) => fetchAPI<ReviewTaskItem>(`/memory-review/tasks/${id}/start`, { method: "POST" });
+export const dismissReviewTask = (id: number) => fetchAPI<ReviewTaskItem>(`/memory-review/tasks/${id}/dismiss`, { method: "POST" });
+export const completeReviewTask = (id: number, reflectionId: number) => fetchAPI<ReviewTaskItem>(`/memory-review/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ reflection_id: reflectionId }) });
+
+export const getWeeklyReflections = () => fetchAPI<{ items: WeeklyReflectionItem[]; data_as_of: string | null; data_status: string; message: string }>("/weekly-reflections");
+export const generateWeeklyReflection = (periodStart: string, periodEnd: string) => fetchAPI<WeeklyReflectionItem>("/weekly-reflections/generate", { method: "POST", body: JSON.stringify({ period_start: periodStart, period_end: periodEnd }) });
+export const updateWeeklyReflection = (id: number, content: WeeklyFacts) => fetchAPI<WeeklyReflectionItem>(`/weekly-reflections/${id}`, { method: "PATCH", body: JSON.stringify({ content }) });
+export const confirmWeeklyReflection = (id: number) => fetchAPI<WeeklyReflectionItem>(`/weekly-reflections/${id}/confirm`, { method: "POST" });
+export const deleteWeeklyReflection = (id: number) => fetchAPI<{ deleted: boolean }>(`/weekly-reflections/${id}`, { method: "DELETE" });
+
+export const getCompanionToday = () => fetchAPI<{ market: string; as_of: string | null; watch_count: number; companion_stock_count: number; memory_draft_count: number; reflection_due_count: number; disclaimer: string }>("/companion/today");
+export const getCompanionStocks = () => fetchAPI<{ items: Array<{ tracking_id: number; research_item_id: number | null; symbol: string; stock_name: string | null; status: string; legacy_label: string | null; updated_at: string | null }> }>("/companion/stocks");
+export const getCompanionStockContext = (symbol: string) => fetchAPI<Record<string, unknown>>(`/companion/stocks/${encodeURIComponent(symbol)}`);
+
+export const getMemoryReports = () => fetchAPI<{ items: Array<{ id: number; title: string; status: string; period_start: string | null; period_end: string | null; created_at: string | null }> }>("/memory-reports");
+export const getMemoryReport = (id: number) => fetchAPI<{ id: number; title: string; status: string; period_start: string | null; period_end: string | null; content: Record<string, unknown> }>(`/memory-reports/${id}`);
+export const generateMemoryReport = (data: { title: string; period_start?: string; period_end?: string; idempotency_key: string }) => fetchAPI<{ id: number; reused: boolean }>("/memory-reports/generate", { method: "POST", body: JSON.stringify(data) });
+export const deleteMemoryReport = (id: number) => fetchAPI<{ deleted: boolean }>(`/memory-reports/${id}`, { method: "DELETE" });

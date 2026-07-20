@@ -1,6 +1,6 @@
 """Tests for unified data coverage service."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -76,6 +76,11 @@ def test_ready_full_coverage():
             stock_id=stock.id,
             report_period="2025Q4",
             report_date=date(2025, 12, 31),
+            announcement_date=date(2026, 1, 30),
+            available_at=datetime(2026, 1, 30, 18),
+            availability_confidence="reported",
+            provider="test_fixture",
+            data_version="2025Q4-test",
             revenue=100,
             net_profit=20,
         )
@@ -119,6 +124,26 @@ def test_ready_full_coverage():
     assert coverage["coverage_level"] == "ready_full"
     assert coverage["has_real_score"] is True
     assert coverage["has_real_signal"] is True
+
+
+def test_financial_without_availability_evidence_is_not_ready():
+    db = _build_db()
+    stock = _seed_price_only(db)
+    db.add(
+        FinancialMetric(
+            stock_id=stock.id,
+            report_period="2025Q4",
+            period_end=date(2025, 12, 31),
+            availability_confidence="unknown",
+            revenue=100,
+        )
+    )
+    db.commit()
+
+    coverage = get_stock_data_coverage(db, stock.symbol)
+
+    assert coverage["has_financial"] is False
+    assert "财务数据未刷新" in coverage["blocking_reasons"]
 
 
 def test_bulk_coverage_and_market_summary():

@@ -1,0 +1,23 @@
+2026-07-15 PAGE-02D
+
+frontend: npm.cmd run typecheck
+exit: 0
+
+frontend: npm.cmd test -- --run
+exit: 0
+result: 2 test files passed, 7 tests passed
+
+frontend: npm.cmd run lint
+exit: 0
+warnings: 6 existing warnings outside research-list (admin/backtest/reports/stocks/Sidebar)
+
+frontend: npm.cmd run build
+exit: 0
+result: compiled, typechecked, generated 18 static pages
+
+runtime: restarted frontend at http://127.0.0.1:4101
+frontend PID: 14976
+backend: http://127.0.0.1:8001 (PID 25012 retained)
+
+browser: http://127.0.0.1:4101/research-list?preview=1
+result: 6 preview rows present; tab and drawer interaction verified; screenshots captured at 1440/1024/768/390.

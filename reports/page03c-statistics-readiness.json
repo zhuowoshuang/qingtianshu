@@ -1,0 +1,7 @@
+{
+  "data_mode": "empty",
+  "validation_stage": "batch_replay_only",
+  "minimum_statistics_sample_size": 30,
+  "formal_outcome_completion": {"next_open": 0, "holding_3d": 0, "holding_5d": 0, "holding_10d": 0},
+  "note": "The isolated database contains only synthetic fixtures; formal queries correctly exclude them."
+}

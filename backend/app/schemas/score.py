@@ -13,6 +13,13 @@ class StockScoreResponse(BaseModel):
     risk_score: Optional[float] = None
     rating: Optional[str] = None
     reason_summary: Optional[str] = None
+    score_source: Optional[str] = None
+    calculation_mode: str = "unknown"
+    completeness_score: Optional[float] = None
+    missing_fields: Optional[list[str]] = None
+    method_version: Optional[str] = None
+    batch_id: Optional[str] = None
+    as_of: Optional[date] = None
 
     class Config:
         from_attributes = True

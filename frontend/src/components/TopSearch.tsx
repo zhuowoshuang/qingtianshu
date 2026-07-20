@@ -34,7 +34,17 @@ function normalizeADataResult(item: any): StockSearchResult {
   };
 }
 
-export default function TopSearch() {
+interface TopSearchProps {
+  placeholder?: string;
+  /**
+   * Candidate research is A-share only.  Keep this at the search boundary so
+   * an otherwise shared global search cannot surface a Hong Kong result on
+   * that route.
+   */
+  aShareOnly?: boolean;
+}
+
+export default function TopSearch({ placeholder, aShareOnly = false }: TopSearchProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const [keyword, setKeyword] = useState("");
@@ -73,7 +83,7 @@ export default function TopSearch() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const dbResults = await searchStocks(trimmed);
+        const dbResults = await searchStocks(trimmed, aShareOnly ? "A_SHARE" : undefined);
         if (dbResults.length > 0) {
           setResults(dbResults);
           setShowDropdown(true);
@@ -101,7 +111,8 @@ export default function TopSearch() {
           const adataResults = await searchADataStocks(trimmed);
           const normalized = (adataResults || [])
             .filter((item) => item?.symbol)
-            .map(normalizeADataResult);
+            .map(normalizeADataResult)
+            .filter((item) => !aShareOnly || item.market === "A_SHARE");
 
           setResults(normalized);
           setNotice(normalized.length > 0 ? "补充数据源结果，仅用于辅助定位股票。" : "未找到匹配股票");
@@ -117,7 +128,7 @@ export default function TopSearch() {
         setShowDropdown(true);
       }
     }, 250);
-  }, []);
+  }, [aShareOnly]);
 
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -150,7 +161,7 @@ export default function TopSearch() {
           onFocus={() => {
             if (results.length > 0 || notice) setShowDropdown(true);
           }}
-          placeholder={t("common.searchPlaceholder")}
+          placeholder={placeholder || (aShareOnly ? "搜索股票、板块、代码（A股）" : t("common.searchPlaceholder"))}
           className="w-full search-input"
         />
         {keyword ? (

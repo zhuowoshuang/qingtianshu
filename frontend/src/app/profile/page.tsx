@@ -14,11 +14,16 @@ import {
   refreshMyWatchlistItem,
   testMyApiConfig,
   updateMyApiConfig,
+  changeMyPassword,
 } from "@/lib/api";
 import { Edit3, Loader2, LogOut, PlugZap, RefreshCw, Save, Star, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { signalTypeLabel } from "@/lib/utils";
 
 const tabs = ["账户信息", "我的 API 配置", "我的报告", "我的回测", "我的关注"] as const;
+
+const reportTypeLabel = (value?: string) => ({ DAILY_CANDIDATE: "每日候选报告", DAILY: "每日研究报告", STOCK: "单股研究摘要", STRATEGY: "策略验证报告" }[value || ""] || "研究报告");
+const reportStyleLabel = (value?: string) => ({ research_summary: "研究摘要", data_status: "数据状态说明" }[value || ""] || "通用研究报告");
 
 function testStatusLabel(status: string) {
   if (status === "ok") return "测试通过";
@@ -48,6 +53,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [watchRefreshingId, setWatchRefreshingId] = useState<number | null>(null);
   const [form, setForm] = useState({ name: "", provider: "", base_url: "", api_key: "", model_name: "", note: "", is_default: false });
+  const [passwordForm, setPasswordForm] = useState({ current: "", next: "", confirm: "" });
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const show = (type: "ok" | "err", text: string) => setMsg({ type, text });
 
@@ -166,6 +173,24 @@ export default function ProfilePage() {
 
   const usageItems = usage?.items || {};
 
+  const submitPasswordChange = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (passwordForm.next !== passwordForm.confirm) {
+      show("err", "两次输入的新密码不一致。");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await changeMyPassword(passwordForm.current, passwordForm.next);
+      setPasswordForm({ current: "", next: "", confirm: "" });
+      show("ok", "密码已更新，请妥善保管新密码。");
+    } catch (e: any) {
+      show("err", e.message || "密码修改失败。");
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -197,6 +222,13 @@ export default function ProfilePage() {
             <Info label="登录状态" value={user ? "已登录" : "未登录"} />
             <Info label="注册时间" value={profile?.created_at || "-"} />
             <Info label="最近登录" value={profile?.last_login_at || "暂无记录"} />
+            <form onSubmit={submitPasswordChange} className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <div className="text-sm font-semibold text-slate-800">修改密码</div>
+              <input required type="password" autoComplete="current-password" value={passwordForm.current} onChange={(e) => setPasswordForm((v) => ({ ...v, current: e.target.value }))} placeholder="当前密码" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+              <input required minLength={12} type="password" autoComplete="new-password" value={passwordForm.next} onChange={(e) => setPasswordForm((v) => ({ ...v, next: e.target.value }))} placeholder="新密码（至少12位，含大小写和数字）" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+              <input required minLength={12} type="password" autoComplete="new-password" value={passwordForm.confirm} onChange={(e) => setPasswordForm((v) => ({ ...v, confirm: e.target.value }))} placeholder="确认新密码" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+              <button disabled={changingPassword} type="submit" className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">{changingPassword ? "正在更新…" : "更新密码"}</button>
+            </form>
             <button
               onClick={logout}
               className="mt-2 inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
@@ -304,7 +336,7 @@ export default function ProfilePage() {
       {active === "我的报告" && (
         <Panel title="我的报告">
           {reports.length
-            ? reports.map((r) => <Info key={r.id} label={`${r.stock_code || "系统"} ${r.stock_name || r.title}`} value={`${r.report_type || "-"} / ${r.style || "通用"} / 下载 ${r.download_count || 0} 次 / ${r.created_at || ""}`} />)
+            ? reports.map((r) => <Info key={r.id} label={`${r.stock_code || "系统"} ${r.stock_name || r.title}`} value={`${reportTypeLabel(r.report_type)} / ${reportStyleLabel(r.style)} / 下载 ${r.download_count || 0} 次 / ${r.created_at || ""}`} />)
             : <Empty />}
         </Panel>
       )}
@@ -329,7 +361,7 @@ export default function ProfilePage() {
                         <Star className="h-4 w-4 text-amber-500" />
                         <span className="font-semibold text-slate-900">{item.stock_code} {item.stock_name || ""}</span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">{item.market || "-"} / {item.industry || "行业待补充"} / 快照 {item.snapshot?.snapshot_date || "暂无"}</p>
+                      <p className="mt-1 text-xs text-slate-500">{item.market === "A_SHARE" ? "A股" : item.market || "-"} / {item.industry || "行业待补充"} / 快照 {item.snapshot?.snapshot_date || "暂无"}</p>
                     </div>
                     <div className="flex gap-2">
                       <button onClick={() => refreshWatch(item)} disabled={watchRefreshingId === item.id} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 disabled:opacity-60">
@@ -346,8 +378,8 @@ export default function ProfilePage() {
                   <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                     <WatchMetric label="最新价格" value={item.snapshot?.price || "-"} />
                     <WatchMetric label="综合评分" value={item.snapshot?.total_score || "-"} />
-                    <WatchMetric label="研究评级" value={item.snapshot?.rating || "-"} />
-                    <WatchMetric label="信号状态" value={item.snapshot?.signal_type || "暂无"} />
+                    <WatchMetric label="研究评级" value={signalTypeLabel(item.snapshot?.rating || "DATA_INSUFFICIENT")} />
+                    <WatchMetric label="研究状态" value={signalTypeLabel(item.snapshot?.signal_type || "DATA_INSUFFICIENT")} />
                   </div>
 
                   <div className="mt-4 grid gap-3 xl:grid-cols-2">

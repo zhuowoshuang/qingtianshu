@@ -1,0 +1,10 @@
+﻿path,status,has_error,duration_ms
+/api/stocks?page=1&page_size=5,200,False,
+/api/signals?page=1&page_size=5,200,False,
+/api/dashboard,200,False,
+/api/pools?type=quality,200,False,
+/api/reports,200,False,
+/api/backtest/strategies,200,False,
+/api/stocks/000063,200,False,
+/api/stocks/000001,200,False,
+/api/stocks/002108,200,False,

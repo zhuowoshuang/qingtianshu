@@ -7,7 +7,7 @@ from datetime import date, datetime
 from statistics import median
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from app.services.dashboard_cockpit import build_observation_explanation
@@ -65,7 +65,8 @@ def _rank_scores(values_by_key: dict[str, float | None], *, higher_is_better: bo
         return {key: 0.0 for key in values_by_key}
     present.sort(key=lambda item: item[1], reverse=higher_is_better)
     if len(present) == 1:
-        return {present[0][0]: 100.0}
+        only_key = present[0][0]
+        return {key: 100.0 if key == only_key else 0.0 for key in values_by_key}
     denominator = len(present) - 1
     ranked: dict[str, float] = {}
     for index, (key, _value) in enumerate(present):
@@ -111,10 +112,13 @@ def _latest_complete_price_date(db: Session) -> date | None:
     rows = db.execute(
         text(
             """
-            SELECT trade_date, COUNT(*) AS row_count
-            FROM daily_prices
-            GROUP BY trade_date
-            ORDER BY trade_date DESC
+            SELECT dp.trade_date, COUNT(DISTINCT dp.stock_id) AS row_count
+            FROM daily_prices dp
+            JOIN stocks s ON s.id = dp.stock_id
+            WHERE s.market = 'A_SHARE'
+              AND s.status = 'ACTIVE'
+            GROUP BY dp.trade_date
+            ORDER BY dp.trade_date DESC
             LIMIT 12
             """
         )
@@ -130,6 +134,8 @@ def _latest_complete_price_date(db: Session) -> date | None:
 
 
 def _latest_valuation_date(db: Session) -> date | None:
+    if not inspect(db.get_bind()).has_table("valuation_snapshots_staging_v2"):
+        return None
     value = db.execute(
         text("SELECT MAX(trade_date) FROM valuation_snapshots_staging_v2 WHERE market = 'A'")
     ).scalar()
@@ -201,9 +207,52 @@ def _build_board_series(db: Session, price_as_of: date, limit: int = 12) -> dict
 
 
 def _fetch_snapshot_rows(db: Session, price_as_of: date) -> list[dict[str, Any]]:
+    inspector = inspect(db.get_bind())
+    has_valuation = inspector.has_table("valuation_snapshots_staging_v2")
+    has_industry_snapshot = inspector.has_table("stock_industry_snapshots")
+    valuation_cte = """
+            , latest_valuations AS (
+                SELECT vs.*
+                FROM valuation_snapshots_staging_v2 vs
+                JOIN (
+                    SELECT code, MAX(trade_date) AS latest_trade_date
+                    FROM valuation_snapshots_staging_v2
+                    WHERE market = 'A'
+                    GROUP BY code
+                ) latest
+                  ON latest.code = vs.code
+                 AND latest.latest_trade_date = vs.trade_date
+                WHERE vs.market = 'A'
+            )
+    """ if has_valuation else ""
+    industry_cte = """
+            , latest_industries AS (
+                SELECT sis.*
+                FROM stock_industry_snapshots sis
+                JOIN (
+                    SELECT symbol, MAX(id) AS latest_id
+                    FROM stock_industry_snapshots
+                    GROUP BY symbol
+                ) latest
+                  ON latest.symbol = sis.symbol
+                 AND latest.latest_id = sis.id
+            )
+    """ if has_industry_snapshot else ""
+    valuation_columns = (
+        "lv.pe_ratio, lv.pb_ratio, lv.trade_date AS valuation_trade_date,"
+        if has_valuation
+        else "NULL AS pe_ratio, NULL AS pb_ratio, NULL AS valuation_trade_date,"
+    )
+    industry_columns = (
+        "li.industry AS snapshot_industry, li.as_of_date AS industry_as_of,"
+        if has_industry_snapshot
+        else "NULL AS snapshot_industry, NULL AS industry_as_of,"
+    )
+    valuation_join = "LEFT JOIN latest_valuations lv ON lv.code = s.symbol" if has_valuation else ""
+    industry_join = "LEFT JOIN latest_industries li ON li.symbol = s.symbol" if has_industry_snapshot else ""
     rows = db.execute(
         text(
-            """
+            f"""
             WITH latest_score_dates AS (
                 SELECT stock_id, MAX(score_date) AS latest_score_date
                 FROM stock_scores
@@ -224,31 +273,9 @@ def _fetch_snapshot_rows(db: Session, price_as_of: date) -> list[dict[str, Any]]
                       AND inner_ss.score_date = ss.score_date
                       AND inner_ss.score_source = 'real_calculated'
                   )
-            ),
-            latest_valuations AS (
-                SELECT vs.*
-                FROM valuation_snapshots_staging_v2 vs
-                JOIN (
-                    SELECT code, MAX(trade_date) AS latest_trade_date
-                    FROM valuation_snapshots_staging_v2
-                    WHERE market = 'A'
-                    GROUP BY code
-                ) latest
-                  ON latest.code = vs.code
-                 AND latest.latest_trade_date = vs.trade_date
-                WHERE vs.market = 'A'
-            ),
-            latest_industries AS (
-                SELECT sis.*
-                FROM stock_industry_snapshots sis
-                JOIN (
-                    SELECT symbol, MAX(id) AS latest_id
-                    FROM stock_industry_snapshots
-                    GROUP BY symbol
-                ) latest
-                  ON latest.symbol = sis.symbol
-                 AND latest.latest_id = sis.id
             )
+            {valuation_cte}
+            {industry_cte}
             SELECT
                 s.id AS stock_id,
                 s.symbol,
@@ -259,11 +286,8 @@ def _fetch_snapshot_rows(db: Session, price_as_of: date) -> list[dict[str, Any]]
                 dp.close,
                 dp.turnover_rate,
                 prev.close AS prev_close,
-                lv.pe_ratio,
-                lv.pb_ratio,
-                lv.trade_date AS valuation_trade_date,
-                li.industry AS snapshot_industry,
-                li.as_of_date AS industry_as_of,
+                {valuation_columns}
+                {industry_columns}
                 ls.total_score,
                 ls.rating,
                 ls.score_date,
@@ -281,10 +305,8 @@ def _fetch_snapshot_rows(db: Session, price_as_of: date) -> list[dict[str, Any]]
                   AND prev_dp.trade_date < :price_as_of
                   AND prev_dp.close IS NOT NULL
               )
-            LEFT JOIN latest_valuations lv
-              ON lv.code = s.symbol
-            LEFT JOIN latest_industries li
-              ON li.symbol = s.symbol
+            {valuation_join}
+            {industry_join}
             LEFT JOIN latest_scores ls
               ON ls.stock_id = s.id
             WHERE s.market = 'A_SHARE'
@@ -588,19 +610,20 @@ def get_dashboard_four_boards(db: Session) -> dict[str, Any]:
     lowest_turnover_board = min(board_rows, key=lambda item: item["turnoverRateMedian"] if item["turnoverRateMedian"] is not None else 10**9)
     most_rising_board = max(board_rows, key=lambda item: item["upRatio"])
     most_pressure_board = max(board_rows, key=lambda item: item["valuationPressureScore"])
+    valuation_available = valuation_as_of is not None and any(board["peMedian"] is not None for board in board_rows)
     valuation_and_activity = {
-        "highestPEBoard": highest_pe_board["boardName"],
-        "lowestPEBoard": lowest_pe_board["boardName"],
+        "highestPEBoard": highest_pe_board["boardName"] if valuation_available else "暂不可用",
+        "lowestPEBoard": lowest_pe_board["boardName"] if valuation_available else "暂不可用",
         "highestTurnoverBoard": highest_turnover_board["boardName"],
         "lowestTurnoverBoard": lowest_turnover_board["boardName"],
         "mostRisingBoard": most_rising_board["boardName"],
-        "mostFallingPressureBoard": most_pressure_board["boardName"],
+        "mostFallingPressureBoard": most_pressure_board["boardName"] if valuation_available else "暂不可用",
         "marketTemperatureScore": round(market_temperature_score, 2),
         "marketTemperatureLabel": market_temperature_label,
         "shortNote": (
             f"{lowest_pe_board['boardName']}当前横向估值相对更低，"
             f"{highest_turnover_board['boardName']}在换手率维度更活跃。"
-        ),
+        ) if valuation_available else f"估值快照暂不可用；{highest_turnover_board['boardName']}在当前换手率样本中相对更活跃。",
     }
 
     comparison = {
@@ -647,15 +670,22 @@ def get_dashboard_four_boards(db: Session) -> dict[str, Any]:
         "页面未使用指数点位，四张卡均为板块内股票聚合结果。",
         "涨跌口径使用单只股票当日 close 对上一有效交易日 close，不使用 pre_close / close>open。",
         "成交额字段不可用，页面以 turnover_rate 中位数替代交易活跃度。",
-        "PE/PB 来自 valuation_snapshots_staging_v2，并单独暴露 valuationAsOf。",
+        "PE/PB 来自 valuation_snapshots_staging_v2；该数据域缺失时估值指标标记为暂不可用，不以零值补齐。",
         "右侧模块使用“估值与活跃度观察”替代北向资金、两融、主力资金等不可用字段。",
     ]
     warnings = []
+    if not valuation_available:
+        warnings.append("估值快照表或有效估值数据暂不可用，估值相关观察已降级。")
     if valuation_as_of and valuation_as_of != price_as_of:
         warnings.append("估值日期与行情日期不一致，页面已分开展示。")
     if score_as_of and score_as_of > price_as_of:
         warnings.append("scoreAsOf 为业务评分批次日期，可能晚于行情日，不视为未来数据污染。")
-    data_status = "ready" if price_coverage >= 0.8 and industry_coverage >= 0.9 else "partial"
+    cross_date = bool(
+        (valuation_as_of and valuation_as_of != price_as_of)
+        or (score_as_of and score_as_of != price_as_of)
+    )
+    readiness = "cross_date" if cross_date else "ready" if price_coverage >= 0.8 and industry_coverage >= 0.9 and valuation_available else "partial_ready"
+    data_status = "ready" if readiness == "ready" else "partial"
 
     return {
         "meta": {
@@ -664,6 +694,9 @@ def get_dashboard_four_boards(db: Session) -> dict[str, Any]:
             "generatedAt": datetime.now().isoformat(timespec="seconds"),
             "scoringAsOf": score_as_of.isoformat() if score_as_of else None,
             "dataStatus": data_status,
+            "readiness": readiness,
+            "batchId": f"score-{score_as_of}" if score_as_of else None,
+            "methodVersion": "four_boards_v1",
             "notes": notes,
         },
         "boards": board_rows,
@@ -678,6 +711,14 @@ def get_dashboard_four_boards(db: Session) -> dict[str, Any]:
             "valuationCoverage": valuation_coverage,
             "scoreCoverage": score_coverage,
             "industryCoverage": industry_coverage,
+            "crossDate": cross_date,
+            "readiness": readiness,
+            "coverageDefinitions": {
+                "price": {"numerator": sum(board["validPriceCount"] for board in board_rows), "denominator": total_stock_count, "asOf": price_as_of.isoformat()},
+                "valuation": {"numerator": sum(1 for row in snapshot_rows if _classify_board(row["symbol"]) and row.get("pe_ratio") not in (None, 0)), "denominator": total_stock_count, "asOf": valuation_as_of.isoformat() if valuation_as_of else None},
+                "score": {"numerator": sum(1 for row in snapshot_rows if _classify_board(row["symbol"]) and row.get("total_score") is not None), "denominator": total_stock_count, "asOf": score_as_of.isoformat() if score_as_of else None},
+                "industry": {"numerator": sum(1 for row in snapshot_rows if _classify_board(row["symbol"]) and (_normalize_industry_name(row.get("snapshot_industry")) or row.get("stock_industry"))), "denominator": total_stock_count, "asOf": price_as_of.isoformat()},
+            },
             "note": "覆盖率以四大板块股票池为口径；估值压力为横向相对分。",
             "warnings": warnings,
         },

@@ -1,0 +1,12 @@
+{
+  "status": "partially_verified",
+  "required_viewports": [1440, 1024, 768, 390],
+  "browser_control": "in-app browser",
+  "viewport_control_available": false,
+  "verified_pages": ["/dashboard", "/stocks"],
+  "verified_default_view": {
+    "dashboard": {"loaded": true, "data_status_panel": true, "cross_date_warning": true},
+    "stocks": {"loaded": true, "research_status_filter": true, "items_visible": true, "horizontal_overflow_observed": false}
+  },
+  "unverified": "The browser control surface does not expose viewport resizing; 1024/768/390 cannot be claimed as manually verified."
+}

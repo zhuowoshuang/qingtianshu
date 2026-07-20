@@ -1,0 +1,3 @@
+backend=26792
+frontend=1336
+database=F:\tools\ÈÚ×ÊÏÎ - ¸±±¾\tmp\page01d\page01d.db

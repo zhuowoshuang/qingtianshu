@@ -1,133 +1,136 @@
-# 清数智算 - 一键启动脚本
-# 用法: powershell -ExecutionPolicy Bypass -File scripts/start.ps1
+param(
+    [switch]$SkipBuild
+)
 
-$ErrorActionPreference = "Continue"
+$ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$BackendPort = 8010
+$BackendDir = Join-Path $ProjectRoot "backend"
+$FrontendDir = Join-Path $ProjectRoot "frontend"
+$RuntimeDir = Join-Path $ProjectRoot "tmp\runtime"
+$LogDir = Join-Path $ProjectRoot "logs"
+$BackendPort = 8001
 $FrontendPort = 4101
 
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  清数智算 - 智能投研工作台启动脚本" -ForegroundColor Cyan
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
+New-Item -ItemType Directory -Force -Path $RuntimeDir, $LogDir | Out-Null
 
-# Step 1: Clear .next cache
-Write-Host "[1/5] 清除前端构建缓存..." -ForegroundColor Yellow
-$nextDir = Join-Path $ProjectRoot "frontend\.next"
-if (Test-Path $nextDir) {
-    Remove-Item -Recurse -Force $nextDir
-    Write-Host "  已清除 .next 缓存" -ForegroundColor Green
-} else {
-    Write-Host "  无需清除" -ForegroundColor Gray
-}
-
-# Step 2: Check Python
-Write-Host "[2/5] 检查 Python..." -ForegroundColor Yellow
-$python = "python"
-try {
-    $pyVer = & $python --version 2>&1
-    Write-Host "  $pyVer" -ForegroundColor Green
-} catch {
-    Write-Host "  Python 未找到，请安装 Python 3.11+" -ForegroundColor Red
-    exit 1
-}
-
-# Step 3: Check Node
-Write-Host "[3/5] 检查 Node.js..." -ForegroundColor Yellow
-$node = "node"
-try {
-    $nodeVer = & $node --version 2>&1
-    Write-Host "  $nodeVer" -ForegroundColor Green
-} catch {
-    Write-Host "  Node.js 未找到，请安装 Node.js 18+" -ForegroundColor Red
-    exit 1
-}
-
-# Step 4: Start backend
-Write-Host "[4/5] 启动后端 (port $BackendPort)..." -ForegroundColor Yellow
-$backendDir = Join-Path $ProjectRoot "backend"
-$env:PYTHONPATH = $backendDir
-$env:MOCK_DATA = "true"
-$backendJob = Start-Job -ScriptBlock {
-    param($dir, $port, $pythonPath, $mockData)
-    Set-Location $dir
-    $env:PYTHONPATH = $pythonPath
-    $env:MOCK_DATA = $mockData
-    & python -m uvicorn app.main:app --host 127.0.0.1 --port $port --log-level warning
-} -ArgumentList $backendDir, $BackendPort, $backendDir, "true"
-
-Start-Sleep -Seconds 5
-$backendOk = $false
-for ($i = 0; $i -lt 10; $i++) {
-    try {
-        $health = Invoke-WebRequest -Uri "http://127.0.0.1:$BackendPort/api/health" -UseBasicParsing -TimeoutSec 2
-        if ($health.StatusCode -eq 200) {
-            $backendOk = $true
-            break
+function Stop-ManagedProcess([string]$PidFile) {
+    if (-not (Test-Path -LiteralPath $PidFile)) { return }
+    $savedPid = (Get-Content -LiteralPath $PidFile -Raw).Trim()
+    if ($savedPid -match '^\d+$') {
+        $process = Get-Process -Id ([int]$savedPid) -ErrorAction SilentlyContinue
+        if ($process) {
+            Stop-Process -Id $process.Id -Force
+            $process.WaitForExit(5000)
         }
-    } catch {
-        Start-Sleep -Seconds 2
+    }
+    Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
+}
+
+function Assert-PortAvailable([int]$Port) {
+    $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+    if ($listener) {
+        throw "Port $Port is already used by unmanaged PID(s): $($listener.OwningProcess -join ',')."
     }
 }
-if ($backendOk) {
-    Write-Host "  后端启动成功" -ForegroundColor Green
-} else {
-    Write-Host "  后端启动失败，请检查日志" -ForegroundColor Red
-    exit 1
-}
 
-# Step 5: Start frontend
-Write-Host "[5/5] 启动前端 (port $FrontendPort)..." -ForegroundColor Yellow
-$frontendDir = Join-Path $ProjectRoot "frontend"
-$env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:$BackendPort"
-$frontendJob = Start-Job -ScriptBlock {
-    param($dir, $port, $apiUrl)
-    Set-Location $dir
-    $env:NEXT_PUBLIC_API_URL = $apiUrl
-    & node node_modules/next/dist/bin/next dev -p $port
-} -ArgumentList $frontendDir, $FrontendPort, "http://127.0.0.1:$BackendPort"
-
-Start-Sleep -Seconds 8
-$frontendOk = $false
-for ($i = 0; $i -lt 10; $i++) {
-    try {
-        $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$FrontendPort" -UseBasicParsing -TimeoutSec 2
-        if ($resp.StatusCode -eq 200) {
-            $frontendOk = $true
-            break
+function Wait-Http([string]$Url, [int]$Attempts = 40) {
+    for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
+        try {
+            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
+            if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) { return }
+        } catch {
+            Start-Sleep -Milliseconds 750
         }
-    } catch {
-        Start-Sleep -Seconds 2
     }
-}
-if ($frontendOk) {
-    Write-Host "  前端启动成功" -ForegroundColor Green
-} else {
-    Write-Host "  前端启动失败，请检查日志" -ForegroundColor Red
-    exit 1
+    throw "Service did not become ready: $Url"
 }
 
-# Summary
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Green
-Write-Host "  启动完成！" -ForegroundColor Green
-Write-Host "========================================" -ForegroundColor Green
-Write-Host ""
-Write-Host "  前端: http://localhost:$FrontendPort" -ForegroundColor Cyan
-Write-Host "  后端: http://localhost:$BackendPort" -ForegroundColor Cyan
-Write-Host ""
-Write-Host "  开发账号请查看本地环境变量配置" -ForegroundColor Yellow
-Write-Host ""
-Write-Host "  按 Ctrl+C 停止服务" -ForegroundColor Gray
-Write-Host ""
+Write-Host "Qingshu: starting real-data local preview" -ForegroundColor Cyan
 
-# Keep running
+$pythonVersion = & python --version 2>&1
+$nodeVersion = & node --version 2>&1
+Write-Host "Python: $pythonVersion"
+Write-Host "Node: $nodeVersion"
+
+$backendPidFile = Join-Path $RuntimeDir "backend.pid"
+$frontendPidFile = Join-Path $RuntimeDir "frontend.pid"
+Stop-ManagedProcess $backendPidFile
+Stop-ManagedProcess $frontendPidFile
+Start-Sleep -Milliseconds 500
+Assert-PortAvailable $BackendPort
+Assert-PortAvailable $FrontendPort
+
+Push-Location $BackendDir
 try {
-    while ($true) {
-        Start-Sleep -Seconds 1
-    }
+    $env:PYTHONPATH = $BackendDir
+    $env:APP_ENV = "development"
+    $env:MOCK_DATA = "false"
+    $env:ADATA_USE_FIXTURES = "false"
+    alembic upgrade head
+    if ($LASTEXITCODE -ne 0) { throw "Database migration failed" }
 } finally {
-    Write-Host "正在停止服务..." -ForegroundColor Yellow
-    Stop-Job -Job $backendJob, $frontendJob -ErrorAction SilentlyContinue
-    Remove-Job -Job $backendJob, $frontendJob -Force -ErrorAction SilentlyContinue
+    Pop-Location
 }
+
+$env:BACKEND_URL = "http://127.0.0.1:$BackendPort"
+$env:NEXT_PUBLIC_API_BASE_URL = $env:BACKEND_URL
+$env:APP_ENV = "production"
+$env:NEXT_DIST_DIR = ".next-prod"
+$env:NEXT_TELEMETRY_DISABLED = "1"
+if (-not $SkipBuild) {
+    Push-Location $FrontendDir
+    try {
+        npm run build
+        if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
+    } finally {
+        Pop-Location
+    }
+}
+
+$standaloneDir = Join-Path $FrontendDir ".next-prod\standalone"
+$standaloneServer = Join-Path $standaloneDir "server.js"
+if (-not (Test-Path -LiteralPath $standaloneServer)) {
+    throw "Standalone frontend build is missing. Run without -SkipBuild first."
+}
+$standaloneDistDir = Join-Path $standaloneDir ".next-prod"
+New-Item -ItemType Directory -Force -Path $standaloneDistDir | Out-Null
+Copy-Item -LiteralPath (Join-Path $FrontendDir ".next-prod\static") -Destination $standaloneDistDir -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $FrontendDir "public") -Destination $standaloneDir -Recurse -Force
+
+$env:PYTHONPATH = $BackendDir
+$env:APP_ENV = "development"
+$env:MOCK_DATA = "false"
+$env:ADATA_USE_FIXTURES = "false"
+$backend = Start-Process -FilePath "python" `
+    -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$BackendPort", "--log-level", "info") `
+    -WorkingDirectory $BackendDir -PassThru -WindowStyle Hidden `
+    -RedirectStandardOutput (Join-Path $LogDir "backend.out.log") `
+    -RedirectStandardError (Join-Path $LogDir "backend.err.log")
+$backend.Id | Set-Content -LiteralPath $backendPidFile -Encoding ascii
+
+try {
+    Wait-Http "http://127.0.0.1:$BackendPort/api/health"
+
+    $env:APP_ENV = "production"
+    $env:BACKEND_URL = "http://127.0.0.1:$BackendPort"
+    $env:NEXT_PUBLIC_API_BASE_URL = $env:BACKEND_URL
+    $env:NEXT_DIST_DIR = ".next-prod"
+    $env:PORT = "$FrontendPort"
+    $env:HOSTNAME = "127.0.0.1"
+    $frontend = Start-Process -FilePath "node" `
+        -ArgumentList @(".next-prod/standalone/server.js") `
+        -WorkingDirectory $FrontendDir -PassThru -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $LogDir "frontend.out.log") `
+        -RedirectStandardError (Join-Path $LogDir "frontend.err.log")
+    $frontend.Id | Set-Content -LiteralPath $frontendPidFile -Encoding ascii
+    Wait-Http "http://127.0.0.1:$FrontendPort/login"
+} catch {
+    Stop-ManagedProcess $backendPidFile
+    Stop-ManagedProcess $frontendPidFile
+    throw
+}
+
+Write-Host "Backend: http://127.0.0.1:$BackendPort" -ForegroundColor Green
+Write-Host "Frontend: http://127.0.0.1:$FrontendPort" -ForegroundColor Green
+Write-Host "Logs: $LogDir"
+Write-Host "Real database mode. Provider gaps stay explicit; no fixture data is injected." -ForegroundColor Yellow

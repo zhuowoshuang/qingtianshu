@@ -1,0 +1,245 @@
+name: qingshu-production
+
+x-backend-environment: &backend-environment
+  APP_ENV: production
+  RELEASE_VERSION: ${RELEASE_VERSION:?RELEASE_VERSION is required}
+  DEBUG: "false"
+  DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+  CORS_ORIGINS: '["https://${PUBLIC_DOMAIN}"]'
+  TRUSTED_HOSTS: '["${PUBLIC_DOMAIN}"]'
+  ENABLE_API_DOCS: "false"
+  AUTH_COOKIE_SECURE: "true"
+  PUBLIC_REGISTRATION_ENABLED: "false"
+  DB_POOL_SIZE: "5"
+  DB_MAX_OVERFLOW: "5"
+  MOCK_DATA: "false"
+  ADATA_USE_FIXTURES: "false"
+  TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
+  IFIND_AUTH_TOKEN: ${IFIND_AUTH_TOKEN:-}
+  IFIND_MCP_BASE_URL: ${IFIND_MCP_BASE_URL:-}
+  AI_API_BASE_URL: ${AI_API_BASE_URL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-}
+  TZ: Asia/Shanghai
+
+x-backend-service: &backend-service
+  image: ${QINGSHU_BACKEND_IMAGE:-qingshu/backend}:${RELEASE_VERSION:?RELEASE_VERSION is required}
+  labels:
+    com.qingshu.release: ${RELEASE_VERSION:?RELEASE_VERSION is required}
+  build:
+    context: ../backend
+  environment: *backend-environment
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+  networks: [private]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --appendfsync everysec --requirepass \"$$REDIS_PASSWORD\""]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+  migrate:
+    image: ${QINGSHU_BACKEND_IMAGE:-qingshu/backend}:${RELEASE_VERSION:?RELEASE_VERSION is required}
+    labels:
+      com.qingshu.release: ${RELEASE_VERSION:?RELEASE_VERSION is required}
+    build:
+      context: ../backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.commands.bootstrap_production"]
+    environment: *backend-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+  sqlite-import:
+    profiles: ["tools"]
+    image: ${QINGSHU_BACKEND_IMAGE:-qingshu/backend}:${RELEASE_VERSION:?RELEASE_VERSION is required}
+    labels:
+      com.qingshu.release: ${RELEASE_VERSION:?RELEASE_VERSION is required}
+    build:
+      context: ../backend
+    command: ["python", "scripts/migrate_sqlite_to_postgres.py", "--source", "/import/source.db", "--target", "postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}", "--replace-target"]
+    environment: *backend-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ${SQLITE_IMPORT_PATH:-../backend/stock_agent.db}:/import/source.db:ro
+      - ./migration-evidence:/evidence
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    <<: *backend-service
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  backtest-worker:
+    <<: *backend-service
+    command: ["python", "-m", "app.commands.run_backtest_worker", "--poll-timeout", "5"]
+
+  data-pipeline-scheduler:
+    <<: *backend-service
+    command: ["python", "-m", "app.commands.run_data_pipeline_scheduler", "--retry-minutes", "5"]
+
+  frontend:
+    image: ${QINGSHU_FRONTEND_IMAGE:-qingshu/frontend}:${RELEASE_VERSION:?RELEASE_VERSION is required}
+    labels:
+      com.qingshu.release: ${RELEASE_VERSION:?RELEASE_VERSION is required}
+    build:
+      context: ../frontend
+      args:
+        APP_ENV: production
+        BACKEND_URL: http://api:8000
+    environment:
+      APP_ENV: production
+      RELEASE_VERSION: ${RELEASE_VERSION:?RELEASE_VERSION is required}
+      BACKEND_URL: http://api:8000
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      TZ: Asia/Shanghai
+    depends_on:
+      api:
+        condition: service_healthy
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2.8-alpine
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    depends_on:
+      frontend:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+  postgres-backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      TZ: Asia/Shanghai
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        while true; do
+          stamp=$$(date +%Y%m%d_%H%M%S)
+          tmp=/backups/qingshu_$${stamp}.dump.tmp
+          final=/backups/qingshu_$${stamp}.dump
+          pg_dump --format=custom --no-owner --no-acl --file="$$tmp"
+          pg_restore --list "$$tmp" >/dev/null
+          mv "$$tmp" "$$final"
+          (cd /backups && sha256sum "$$(basename "$$final")" > "$$(basename "$$final").sha256")
+          find /backups -type f -name 'qingshu_*.dump' -mtime +"$$BACKUP_RETENTION_DAYS" -delete
+          find /backups -type f -name 'qingshu_*.dump.sha256' -mtime +"$$BACKUP_RETENTION_DAYS" -delete
+          sleep 86400
+        done
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+    restart: unless-stopped
+    networks: [private]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  private:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

@@ -35,6 +35,8 @@ _AUTH_ERROR_KEYWORDS = (
 
 _COOLDOWN_RATE_LIMIT = 180
 _COOLDOWN_AUTH_ERROR = 600
+_COOLDOWN_EMPTY_RESPONSE = 900
+_MAX_CONSECUTIVE_EMPTY_RESPONSES = 3
 _LEGACY_STATE_PATH = Path(__file__).resolve().parents[2] / "data_cache" / "proxy_circuit_state.json"
 _STATE_PATH = Path(__file__).resolve().parents[2] / "data_cache" / "proxy_circuit_state_keyed.json"
 _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -50,6 +52,7 @@ class ProxyCircuitState:
     failure_count: int = 0
     success_count: int = 0
     empty_rows_count: int = 0
+    consecutive_empty_count: int = 0
     max_duration_ms: int = 0
     last_check_at: float = 0.0
     history: list[bool] = field(default_factory=list)
@@ -59,7 +62,10 @@ class ProxyCircuitState:
     api_name: str = ""
 
 
-_lock = threading.Lock()
+# snapshot_all() intentionally composes snapshot() for a consistent payload.
+# A re-entrant lock prevents the diagnostic/status path from deadlocking while
+# retaining process-local serialization for state-file reads and writes.
+_lock = threading.RLock()
 _history_window = 20
 
 
@@ -179,6 +185,7 @@ def record_success(key: str | None = None, duration_ms: int = 0) -> None:
         state = _load_state(k)
         state.status = "closed"
         state.failure_count = 0
+        state.consecutive_empty_count = 0
         state.last_error = ""
         state.last_failure_type = ""
         state.success_count += 1
@@ -193,9 +200,16 @@ def record_empty(key: str | None = None, duration_ms: int = 0) -> None:
         k = key or build_circuit_key("official", "api.tushare.pro", "default")
         state = _load_state(k)
         state.empty_rows_count += 1
+        state.consecutive_empty_count += 1
         state.last_check_at = time.time()
         state.max_duration_ms = max(state.max_duration_ms, duration_ms)
         _append_history(state, False)
+        if state.consecutive_empty_count >= _MAX_CONSECUTIVE_EMPTY_RESPONSES:
+            state.status = "open"
+            state.opened_at = time.time()
+            state.next_allowed_at = state.opened_at + _COOLDOWN_EMPTY_RESPONSE
+            state.last_failure_type = "empty_response"
+            state.last_error = "rows=0"
         _save_state(k, state)
 
 
@@ -204,6 +218,7 @@ def record_failure(error: str, key: str | None = None, duration_ms: int = 0) -> 
         k = key or build_circuit_key("official", "api.tushare.pro", "default")
         state = _load_state(k)
         state.failure_count += 1
+        state.consecutive_empty_count = 0
         state.last_error = (error or "")[:200]
         state.last_failure_type = _classify_error(error)
         state.last_check_at = time.time()
@@ -262,6 +277,7 @@ def snapshot(key: str | None = None) -> dict:
             "failureCount": state.failure_count,
             "successCount": state.success_count,
             "emptyRowsCount": state.empty_rows_count,
+            "consecutiveEmptyCount": state.consecutive_empty_count,
             "failureRate": failure_rate,
             "maxDurationMs": state.max_duration_ms,
             "lastCheckAt": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(state.last_check_at)) if state.last_check_at else "",

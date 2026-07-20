@@ -46,6 +46,15 @@ def _loads(value: str | None, fallback):
         return fallback
 
 
+def _number_or_none(value: str | int | float | None) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _snapshot_to_dict(snapshot: WatchlistSnapshot | None) -> dict | None:
     if not snapshot:
         return None
@@ -54,17 +63,17 @@ def _snapshot_to_dict(snapshot: WatchlistSnapshot | None) -> dict | None:
         "stock_code": snapshot.stock_code,
         "stock_name": snapshot.stock_name,
         "snapshot_date": str(snapshot.snapshot_date) if snapshot.snapshot_date else None,
-        "price": snapshot.price,
-        "change_pct": snapshot.change_pct,
+        "price": _number_or_none(snapshot.price),
+        "change_pct": _number_or_none(snapshot.change_pct),
         "market": snapshot.market,
         "industry": snapshot.industry,
         "sector": snapshot.sector,
-        "total_score": snapshot.total_score,
-        "quality_score": snapshot.quality_score,
-        "valuation_score": snapshot.valuation_score,
-        "growth_score": snapshot.growth_score,
-        "trend_score": snapshot.trend_score,
-        "risk_score": snapshot.risk_score,
+        "total_score": _number_or_none(snapshot.total_score),
+        "quality_score": _number_or_none(snapshot.quality_score),
+        "valuation_score": _number_or_none(snapshot.valuation_score),
+        "growth_score": _number_or_none(snapshot.growth_score),
+        "trend_score": _number_or_none(snapshot.trend_score),
+        "risk_score": _number_or_none(snapshot.risk_score),
         "rating": snapshot.rating,
         "signal_type": snapshot.signal_type,
         "risk_flags": _loads(snapshot.risk_flags, []),

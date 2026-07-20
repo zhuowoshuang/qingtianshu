@@ -1,0 +1,6 @@
+1:"$Sreact.fragment"
+2:I[22016,["/_next/static/chunks/0vww5oxr62-8z.js","/_next/static/chunks/031d4hdncmqdj.js","/_next/static/chunks/028cwvvi39qs4.js"],""]
+3:I[97367,["/_next/static/chunks/0vww5oxr62-8z.js","/_next/static/chunks/031d4hdncmqdj.js","/_next/static/chunks/028cwvvi39qs4.js"],"OutletBoundary"]
+4:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","main",null,{"className":"flex min-h-screen items-center justify-center bg-[#f4f8fb] p-6 text-slate-900","children":["$","section",null,{"className":"w-full max-w-md rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm","children":[["$","p",null,{"className":"text-sm font-semibold text-cyan-700","children":"未找到页面"}],["$","h1",null,{"className":"mt-2 text-2xl font-bold","children":"该页面不存在或已移动"}],["$","p",null,{"className":"mt-3 text-sm leading-6 text-slate-600","children":"请返回投研驾驶舱继续使用系统。"}],["$","$L2",null,{"href":"/dashboard","className":"mt-6 inline-flex rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800","children":"返回首页"}]]}]}],null,["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"h1VRhVI2eiWJaqpUxgOF7"}
+5:null

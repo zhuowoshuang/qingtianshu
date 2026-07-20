@@ -1,0 +1,20 @@
+{
+  "score_records": 5280,
+  "mode_counts": {
+    "partial_fundamental": 1002,
+    "full_fundamental": 21,
+    "price_driven": 4257
+  },
+  "unique_stock_counts": {
+    "partial_fundamental": 545,
+    "full_fundamental": 19,
+    "price_driven": 4242
+  },
+  "financial_unique_stocks": 545,
+  "full_evidence_unique_stocks": 21,
+  "stored_unknown_or_insufficient": 0,
+  "stored_full_without_required_financial": 0,
+  "stored_partial_without_financial": 0,
+  "classification_mismatches": 0,
+  "duplicate_symbol_count": 0
+}

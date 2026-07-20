@@ -33,6 +33,12 @@ function validatePassword(value: string): string | null {
   return null;
 }
 
+function validateRegistrationPassword(value: string): string | null {
+  if (value.length < 8) return "密码长度至少 8 位";
+  if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value)) return "密码需同时包含大写字母、小写字母和数字";
+  return null;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { user, loading: authLoading, login, register } = useAuth();
@@ -48,6 +54,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -57,10 +64,17 @@ export default function LoginPage() {
       const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
       if (saved?.identifier) {
         setIdentifier(saved.identifier || "");
-        setPassword(saved.password || "");
         setRememberMe(true);
+        localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier: saved.identifier }));
       }
     } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/auth/capabilities", { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => setRegistrationEnabled(Boolean(data?.registration_enabled)))
+      .catch(() => setRegistrationEnabled(false));
   }, []);
 
   useEffect(() => {
@@ -104,7 +118,7 @@ export default function LoginPage() {
         }
         // Save credentials if remember-me is checked
         if (rememberMe) {
-          try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier: normalizedIdentifier, password })); } catch { /* ignore */ }
+          try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier: normalizedIdentifier })); } catch { /* ignore */ }
         } else {
           try { localStorage.removeItem(REMEMBER_KEY); } catch { /* ignore */ }
         }
@@ -118,7 +132,7 @@ export default function LoginPage() {
         return;
       }
 
-      const passwordError = validatePassword(password);
+      const passwordError = validateRegistrationPassword(password);
       if (passwordError) {
         setError(passwordError);
         return;
@@ -151,16 +165,16 @@ export default function LoginPage() {
               <Image src="/brand/qingshu-full-logo.png" alt="清数智算" fill priority className="object-contain object-left" />
             </div>
             <div className="mt-10 space-y-5">
-              <p className="text-sm font-semibold text-cyan-700">真实用户体系 · 报告追踪 · 回测复用</p>
+              <p className="text-sm font-semibold text-cyan-700">决策陪伴 · 双层记忆 · 主动复盘</p>
               <h1 className="text-4xl font-bold leading-tight tracking-normal text-slate-950 sm:text-5xl">
                 清数智算投研工作台
               </h1>
               <p className="max-w-lg text-base leading-7 text-slate-600">
-                面向研究与辅助分析场景，沉淀用户 API 配置、个股研究报告、下载记录和策略回测历史。
+                面向A股个人研究场景，整理你的关注、判断、变化与复盘，并由你决定哪些内容进入长期记忆。
               </p>
             </div>
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
-              {["联合数据", "评分信号", "研究与回测"].map((item) => (
+              {["今日陪伴", "股票上下文对话", "记忆与复盘"].map((item) => (
                 <div key={item} className="rounded-lg border border-cyan-100 bg-white/80 px-4 py-4 shadow-sm">
                   <div className="text-sm font-semibold text-slate-900">{item}</div>
                   <div className="mt-2 h-1 w-10 rounded-full bg-cyan-500" />
@@ -186,7 +200,7 @@ export default function LoginPage() {
               >
                 登录
               </button>
-              <button
+              {registrationEnabled ? <button
                 type="button"
                 onClick={() => {
                   setMode("register");
@@ -197,7 +211,7 @@ export default function LoginPage() {
                 className={`h-11 flex-1 rounded-md text-sm font-semibold ${mode === "register" ? "bg-white text-cyan-700 shadow-sm" : "text-slate-500"}`}
               >
                 注册
-              </button>
+              </button> : null}
             </div>
 
             <form onSubmit={submit} className="space-y-4">
@@ -260,7 +274,7 @@ export default function LoginPage() {
                 >
                   {rememberMe && <Check className="h-3 w-3" />}
                 </span>
-                <span className="text-xs text-slate-500">记住账号和密码（仅保存在此设备）</span>
+                <span className="text-xs text-slate-500">记住账号（不会保存密码）</span>
               </label>
 
               <button

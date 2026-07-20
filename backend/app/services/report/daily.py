@@ -2,6 +2,8 @@
 每日策略报告 — 清数智算量化分析系统
 从20年华尔街投资专家视角生成专业级每日投资策略报告
 """
+from __future__ import annotations
+
 from datetime import date, datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import func as sqlfunc

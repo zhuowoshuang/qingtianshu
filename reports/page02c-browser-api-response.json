@@ -1,0 +1,7 @@
+[
+  {
+    "url": "http://127.0.0.1:4101/api/research-list?page=1&page_size=20",
+    "status": 200,
+    "body": "{\"total\":1,\"page\":1,\"page_size\":20,\"total_pages\":1,\"stats\":{\"total\":1,\"system_candidate\":1,\"user_added\":0,\"risk_change\":0,\"pending_review\":0,\"completed\":0},\"items\":[{\"id\":1,\"user_id\":1,\"symbol\":\"600000\",\"stock_name\":\"验收样本1\",\"source_type\":\"system_candidate\",\"source_history\":[\"user_added\"],\"candidate_batch_id\":2,\"candidate_item_id\":6,\"added_reason\":null,\"research_status\":\"priority_research\",\"planned_horizon\":null,\"user_note\":null,\"strategy_version\":null,\"signal_date\":null,\"target_open_date\":null,\"scenario_snapshot\":{\"sample_size\":204,\"p20\":0.0008367642684437016,\"p50\":0.0008912658520210393,\"p80\":0.00095336185236925,\"positive_ratio\":1.0,\"sample_start\":\"2025-10-01\",\"sample_end\":\"2026-07-13\",\"scenario_status\":\"available\"},\"outcome_progress\":[{\"horizon\":\"next_open\",\"status\":\"waiting\",\"actual_return\":null},{\"horizon\":\"t3\",\"status\":\"waiting\",\"actual_return\":null},{\"horizon\":\"t5\",\"status\":\"waiting\",\"actual_return\":null},{\"horizon\":\"t10\",\"status\":\"waiting\",\"actual_return\":null}],\"tracking_status\":\"not_tracking\",\"tracking_record_id\":null,\"added_at\":\"2026-07-15 02:10:20\",\"updated_at\":\"2026-07-15 02:10:20\"}]}"
+  }
+]

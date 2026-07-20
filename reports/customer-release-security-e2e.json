@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-07-19T10:44:04+08:00",
+  "slice_status": "completed_verified",
+  "product_public_ready": false,
+  "versions": {
+    "node_local": "24.18.0",
+    "node_container": "20.19-alpine",
+    "next": "16.2.10",
+    "react": "18.3.1",
+    "eslint": "9.39.5",
+    "postcss": "8.5.16",
+    "sharp": "0.34.5"
+  },
+  "supply_chain": {
+    "production_audit_exit": 0,
+    "production_vulnerabilities": 0,
+    "all_audit_exit": 0,
+    "all_vulnerabilities": 0
+  },
+  "frontend_verification": {
+    "test_files": 17,
+    "tests_passed": 53,
+    "typecheck_exit": 0,
+    "lint_errors": 0,
+    "lint_warnings": 0,
+    "build_exit": 0,
+    "build_engine": "turbopack"
+  },
+  "backend_affected_verification": {
+    "tests_passed": 87,
+    "warnings": 1,
+    "exit_code": 0
+  },
+  "runtime": {
+    "frontend_url": "http://127.0.0.1:4101",
+    "frontend_pid": 19692,
+    "backend_url": "http://127.0.0.1:8001",
+    "backend_pid": 29444,
+    "login_http": 200,
+    "image_optimizer_http": 200,
+    "image_content_type": "image/png",
+    "health_http": 200,
+    "health_status": "degraded",
+    "ready_http": 503
+  },
+  "browser": {
+    "requested_url": "http://127.0.0.1:4101/assistant?symbol=600519",
+    "final_url": "http://127.0.0.1:4101/login?redirect=%2Fassistant%3Fsymbol%3D600519",
+    "console_errors": 0
+  },
+  "security_headers": {
+    "x_powered_by_absent": true,
+    "server_absent": true,
+    "x_content_type_options": "nosniff",
+    "x_frame_options": "DENY",
+    "referrer_policy": "strict-origin-when-cross-origin",
+    "permissions_policy": "camera=(), microphone=(), geolocation=()",
+    "content_security_policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    "local_hsts_absent": true
+  },
+  "readiness_blockers": [
+    "redis_unavailable",
+    "async_backtest_disabled",
+    "durable_worker_missing",
+    "data_pipeline_scheduler_missing",
+    "market_data_not_ready"
+  ]
+}

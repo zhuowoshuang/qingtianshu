@@ -1,0 +1,7 @@
+{
+  "tracking_id": 1,
+  "persisted_event_count": 6,
+  "verified_types": ["tracking_completed", "review_task_created", "risk_triggered", "review_completed"],
+  "dedupe_constraint": "user_id + tracking_id + dedupe_key",
+  "repeated_business_event_does_not_duplicate": true
+}

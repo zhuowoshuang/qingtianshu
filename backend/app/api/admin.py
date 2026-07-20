@@ -1,5 +1,8 @@
 """管理员 API"""
+from __future__ import annotations
+
 import os
+import re
 import time
 from datetime import datetime, date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -27,6 +30,14 @@ router = APIRouter(prefix="/api/admin", tags=["管理"])
 class UserUpdateRequest(BaseModel):
     role: Optional[str] = None
     is_active: Optional[bool] = None
+
+
+class UserCreateRequest(BaseModel):
+    user_id: str
+    phone: str
+    password: str
+    display_name: str = ""
+    role: str = "user"
 
 
 class ResetPasswordRequest(BaseModel):
@@ -167,11 +178,56 @@ def list_users(admin: User = Depends(get_current_admin), db: Session = Depends(g
     ]
 
 
+def _active_admin_count(db: Session) -> int:
+    return (
+        db.query(func.count(User.id))
+        .filter(User.role == "admin", User.is_active.is_(True), User.status == "active")
+        .scalar()
+        or 0
+    )
+
+
+def _validate_managed_password(password: str) -> None:
+    if len(password) < 12 or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password) or not re.search(r"\d", password):
+        raise HTTPException(status_code=400, detail="密码至少12位，并包含大写字母、小写字母和数字")
+
+
+@router.post("/users", status_code=201)
+def create_user(req: UserCreateRequest, request: Request, admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    from app.api.auth import hash_password
+
+    user_id = req.user_id.strip()
+    phone = re.sub(r"\s+", "", req.phone)
+    if not 2 <= len(user_id) <= 32 or re.search(r"[<>{}'\";\\]", user_id):
+        raise HTTPException(status_code=400, detail="用户ID格式无效")
+    if not re.fullmatch(r"(?:\+?86)?1\d{10}", phone):
+        raise HTTPException(status_code=400, detail="手机号格式无效")
+    if req.role not in ("admin", "analyst", "user", "guest"):
+        raise HTTPException(status_code=400, detail="角色无效")
+    _validate_managed_password(req.password)
+    if db.query(User).filter((User.username == user_id) | (User.user_id == user_id) | (User.phone == phone)).first():
+        raise HTTPException(status_code=409, detail="用户ID或手机号已存在")
+    user = User(
+        username=user_id,
+        user_id=user_id,
+        phone=phone,
+        password_hash=hash_password(req.password),
+        display_name=req.display_name.strip() or user_id,
+        role=req.role,
+        status="active",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    log_operation(db, user=admin, action="create_user", target_type="user", target_id=user.id, message="managed user created", request=request)
+    return {"id": user.id, "user_id": user.user_id, "phone": user.phone, "display_name": user.display_name, "role": user.role, "status": user.status}
+
+
 @router.post("/users/{user_id}/reset-password")
 def reset_user_password(user_id: int, req: ResetPasswordRequest, admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     from app.api.auth import hash_password
-    if len(req.password) < 8:
-        raise HTTPException(status_code=400, detail="新密码至少 8 位")
+    _validate_managed_password(req.password)
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="用户不存在")
@@ -221,9 +277,14 @@ def update_user(user_id: int, req: UserUpdateRequest, admin: User = Depends(get_
     if req.role is not None:
         if req.role not in ("admin", "analyst", "user", "guest"):
             raise HTTPException(status_code=400, detail="角色必须是 admin、analyst、user 或 guest")
+        if user.role == "admin" and req.role != "admin" and user.is_active and user.status == "active" and _active_admin_count(db) <= 1:
+            raise HTTPException(status_code=409, detail="不能移除最后一个有效管理员")
         user.role = req.role
     if req.is_active is not None:
+        if not req.is_active and user.role == "admin" and user.is_active and user.status == "active" and _active_admin_count(db) <= 1:
+            raise HTTPException(status_code=409, detail="不能停用最后一个有效管理员")
         user.is_active = req.is_active
+        user.status = "active" if req.is_active else "disabled"
     db.commit()
     log_api_call(db, admin.id, admin.username, "system", f"/api/admin/users/{user_id}", "PUT", 200, 0, None)
     return {"status": "ok", "message": "用户已更新"}
@@ -237,7 +298,10 @@ def disable_user(user_id: int, admin: User = Depends(get_current_admin), db: Ses
         raise HTTPException(status_code=404, detail="用户不存在")
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="不能禁用自己")
+    if user.role == "admin" and user.is_active and user.status == "active" and _active_admin_count(db) <= 1:
+        raise HTTPException(status_code=409, detail="不能停用最后一个有效管理员")
     user.is_active = False
+    user.status = "disabled"
     db.commit()
     log_api_call(db, admin.id, admin.username, "system", f"/api/admin/users/{user_id}", "DELETE", 200, 0, None)
     return {"status": "ok", "message": "用户已禁用"}
@@ -946,6 +1010,23 @@ def admin_update_signal(signal_id: int, req: SignalUpdateRequest, admin: User = 
     sig = db.query(TradeSignal).filter(TradeSignal.id == signal_id).first()
     if not sig:
         raise HTTPException(status_code=404, detail="信号不存在")
+    forbidden_fields = {
+        "signal_type", "signal_strength", "suggested_position", "entry_price",
+        "target_price", "stop_loss_price", "holding_period",
+    }
+    requested_fields = req.model_dump(exclude_none=True)
+    blocked = sorted(forbidden_fields.intersection(requested_fields))
+    if blocked:
+        log_operation(
+            db,
+            user=admin,
+            action="admin_signal_semantic_block",
+            target_type="trade_signal",
+            target_id=sig.id,
+            status="failed",
+            message=f"blocked transaction semantic fields: {','.join(blocked)}",
+        )
+        raise HTTPException(status_code=400, detail="交易执行字段只能由评分流水线生成，管理员后台不允许直接修改")
     if req.signal_type is not None:
         sig.signal_type = req.signal_type
     if req.signal_strength is not None:
@@ -1292,14 +1373,20 @@ def export_audit_logs(
 
 @router.post("/api-configs/{config_id}/check")
 def check_api_config(config_id: int, request: Request, admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    import json
     from app.core.config import decrypt_api_key
 
     config = db.query(ApiConfig).filter(ApiConfig.id == config_id).first()
     if not config:
         raise HTTPException(status_code=404, detail="配置不存在")
     model_name = None
-    if config.config_json and "model" in config.config_json:
-        model_name = config.config_json
+    if config.config_json:
+        try:
+            parsed = json.loads(config.config_json)
+            if isinstance(parsed, dict):
+                model_name = parsed.get("model")
+        except json.JSONDecodeError:
+            model_name = None
     try:
         api_key = decrypt_api_key(config.api_key)
     except Exception as exc:

@@ -1,0 +1,18 @@
+PAGE-03B command record (2026-07-15, workspace F:\tools\融资衔 - 副本)
+
+[PASS] backend | python -m compileall -q app | exit 0
+[PASS] backend | python -m pytest -q tests/test_strategy_validation.py tests/test_candidate_loop_round3a.py | exit 0 | 7 passed in 1.30s
+[PASS] frontend | npm test -- --run | exit 0 | 2 files, 7 passed
+[PASS] frontend | npm run lint | exit 0 | 5 pre-existing warnings (admin hook dependency; reports image; stocks dependency; Sidebar image x2)
+[PASS] frontend | npm run typecheck | exit 0
+[PASS] frontend | npm run build | exit 0 | route /backtest built (11.6 kB)
+
+[FAIL, corrected] frontend restart | Start-Process redirected stdout and stderr to the same file | exit 1
+Cause: PowerShell forbids the same file for RedirectStandardOutput and RedirectStandardError.
+Correction: restarted with separate %TEMP%\\page03b-frontend.out.log and %TEMP%\\page03b-frontend.err.log.
+
+[FAIL, corrected] browser screenshot at 390px | Page.captureScreenshot timeout
+Cause: browser screenshot capture timed out after the initial mobile page rendered with an oversized intrinsic grid item.
+Correction: added min-w-0 to the AuthGuard main flex item and the two PAGE-03 grid cards, rebuilt and restarted the frontend. Browser DOM measurement after correction: viewport 390px, document scrollWidth 385px, body scrollWidth 385px.
+
+[PASS] browser | /backtest?preview=1 | preview notice, concentrated/diversified switch, replay selector, candidate detail drawer, console logs []

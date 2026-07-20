@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import func
@@ -147,6 +147,17 @@ def _bulk_financial_stats(db: Session, stock_ids: list[int]) -> dict[int, dict[s
     rows = db.query(FinancialMetric).filter(FinancialMetric.stock_id.in_(stock_ids)).all()
     result: dict[int, dict[str, Any]] = {}
     for row in rows:
+        available_at = getattr(row, "available_at", None)
+        if isinstance(available_at, datetime):
+            available_date = available_at.date()
+        elif isinstance(available_at, date):
+            available_date = available_at
+        elif getattr(row, "availability_confidence", None) == "reported":
+            available_date = row.announcement_date or row.report_date
+        else:
+            available_date = None
+        if available_date is None:
+            continue
         payload = result.setdefault(
             row.stock_id,
             {
@@ -157,12 +168,12 @@ def _bulk_financial_stats(db: Session, stock_ids: list[int]) -> dict[int, dict[s
             },
         )
         payload["financial_count"] += 1
-        sort_date = row.report_date or date.min
+        sort_date = available_date
         sort_key = (sort_date, row.id or 0)
         if sort_key >= payload["_sort_key"]:
             payload["_sort_key"] = sort_key
             payload["latest_financial_period"] = row.report_period
-            payload["latest_financial_date"] = row.report_date
+            payload["latest_financial_date"] = available_date
     for payload in result.values():
         payload.pop("_sort_key", None)
     return result
@@ -337,12 +348,12 @@ def summarize_market_data_coverage(db: Session) -> dict[str, Any]:
     fm_stocks = db.query(func.count(func.distinct(FinancialMetric.stock_id))).scalar() or 0
     latest_financial_row = (
         db.query(FinancialMetric)
-        .filter(FinancialMetric.report_date.isnot(None))
-        .order_by(FinancialMetric.report_date.desc(), FinancialMetric.id.desc())
+        .filter(FinancialMetric.available_at.isnot(None))
+        .order_by(FinancialMetric.available_at.desc(), FinancialMetric.id.desc())
         .first()
     )
     latest_financial_period = latest_financial_row.report_period if latest_financial_row else None
-    latest_financial_date = latest_financial_row.report_date if latest_financial_row else None
+    latest_financial_date = latest_financial_row.available_at if latest_financial_row else None
 
     ti_total = db.query(TechnicalIndicator).count()
     ti_stocks = db.query(func.count(func.distinct(TechnicalIndicator.stock_id))).scalar() or 0

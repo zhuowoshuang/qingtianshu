@@ -1,0 +1,14 @@
+{
+  "dataNature": "preview",
+  "storage": "frontend_memory_only",
+  "database_write": false,
+  "production_enabled": false,
+  "tracking_records": 10,
+  "system_candidates": 7,
+  "manual_watches": 3,
+  "simulated_positions": 2,
+  "pending_reviews": 2,
+  "review_records": 2,
+  "risk_alerts": 3,
+  "source": "frontend/src/features/tracking/preview-data.ts"
+}

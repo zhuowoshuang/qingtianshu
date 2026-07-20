@@ -1,0 +1,11 @@
+﻿risk_id,severity,title,evidence_finding,evidence,recommendation,status
+R-001,P0,评分来源语义不足,real_calculated 可包含价格驱动降级评分，可能被误解为完整基本面评分,score_source 与 batch_score.py,暂停对外投资结论；增加完整性分层与强制提示,待修复
+R-002,P0,生产链路未现场验证,本机无服务监听、无浏览器走查，无法证明登录、权限、接口和页面闭环,端口检查、启动尝试、无浏览器能力,部署隔离环境后执行真实用户验收,未验证
+R-003,P1,基本面覆盖不足,8421只股票中仅545只存在财务指标记录,audit-data-summary.csv,补齐来源或明确数据覆盖边界,待修复
+R-004,P1,估值字段缺失,最新估值快照中342行PE/PB同时为空,audit-data-summary.csv,区分缺失、过期与不可用，不用默认值掩盖,待修复
+R-005,P1,行情字段完整性,daily_prices.pre_close 全量缺失；当前OHLC异常行已为0,audit-data-summary.csv,修复采集契约并阻断不完整数据进入计算,待修复
+R-006,P1,异步回测依赖,生产 compose 依赖 Redis worker，但本机未验证运行态,infra/docker-compose.production.yml; app/core/redis.py,部署后做队列、重试、恢复与监控验收,未验证
+R-007,P2,工程质量警告,lint 有依赖数组与 img 警告；无 typecheck 脚本,npm run lint/typecheck,补齐类型检查并清理警告,待改进
+R-008,P2,产品入口重叠,评分库与免费股票库定位和数据边界可能让用户困惑,前端路由与功能矩阵,合并或明确入口职责,建议
+R-009,P2,供应商授权与成本证据不足,代码有 Tushare 适配器，iFinD 明确未配置，未见授权/预算证明,data_provider 目录与配置,补齐供应商合同、预算、限频和数据血缘记录,未验证
+R-010,P3,部署可复现性,Docker CLI 不可用，无法验证生产 compose,docker compose config,在 CI/部署环境验证镜像与迁移,未验证

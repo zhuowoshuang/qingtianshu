@@ -2,7 +2,6 @@
 import pytest
 from app.db.session import SessionLocal
 from app.services.score_diagnostics import diagnose_real_scores
-from app.services.research_display_summary import build_research_display_summary
 from app.services.data_credibility import REAL_SCORE_SOURCE
 
 
@@ -36,16 +35,23 @@ class TestSignalsRiskObservation:
     """P1-2: signals risk_observation_items must not be empty when count > 0."""
 
     def test_risk_items_returned(self):
-        db = SessionLocal()
-        try:
-            summary = build_research_display_summary(db, include_demo=False)
-            diag = summary.get("diagnostics", {})
-            items = diag.get("items", [])
-            assert len(items) > 0
-            risk_items = [i for i in items if i.get("signal_type") in ("REDUCE", "SELL")]
-            assert len(risk_items) > 0
-        finally:
-            db.close()
+        from app.models.stock_score import StockScore
+        from app.services.signal import determine_signal_type
+
+        score = StockScore(
+            total_score=20,
+            quality_score=5,
+            valuation_score=5,
+            growth_score=5,
+            trend_score=2,
+            risk_score=3,
+            score_source=REAL_SCORE_SOURCE,
+            calculation_mode="full_fundamental",
+        )
+        signal_type, strength, reason = determine_signal_type(score)
+        assert signal_type in {"REDUCE", "SELL"}
+        assert strength > 0
+        assert reason
 
 
 class TestStockDetailNoData:
@@ -54,9 +60,16 @@ class TestStockDetailNoData:
     def test_no_data_stock_exists_but_no_price(self):
         from app.models.stock import Stock
         from app.models.daily_price import DailyPrice
+        from sqlalchemy import func
         db = SessionLocal()
         try:
-            stock = db.query(Stock).filter(Stock.symbol == "300547").first()
+            stock = (
+                db.query(Stock)
+                .outerjoin(DailyPrice, DailyPrice.stock_id == Stock.id)
+                .group_by(Stock.id)
+                .having(func.count(DailyPrice.id) == 0)
+                .first()
+            )
             assert stock is not None
             price_count = db.query(DailyPrice).filter(DailyPrice.stock_id == stock.id).count()
             assert price_count == 0

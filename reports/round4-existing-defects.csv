@@ -1,0 +1,17 @@
+defect_id,severity,location,description,impact,status,resolution
+D001,HIGH,backend/app/services/candidate_loop.py:202-203,NameError: 'value' is not defined in len([value for ...]) comprehension,Fatal - /api/candidates/today returns 500,RESOLVED,Changed to len([1 for ...])
+D002,HIGH,backend/app/models/candidate.py,Missing columns: source_scope candidate_count failure_reason in CandidateBatch,Cannot report batch-level statistics,OPEN,Add via Alembic migration
+D003,HIGH,backend/app/models/candidate.py,Missing columns: invalidation_conditions source in CandidateItem,Cannot track candidate invalidation or source,OPEN,Add via Alembic migration
+D004,HIGH,None,No research_items table exists,User research list cannot be persisted,OPEN,Create via Alembic migration
+D005,HIGH,None,No tracking_records table exists,User tracking/simulated positions cannot be persisted,OPEN,Create via Alembic migration
+D006,MEDIUM,backend/app/models/candidate.py,Missing columns: scenario_status method_version in HorizonScenario,Cannot differentiate insufficient vs available scenarios,OPEN,Add via Alembic migration
+D007,MEDIUM,backend/app/models/candidate.py,Missing columns: entry_date exit_date excess_return calculated_at in RealizedOutcome,Incomplete outcome tracking,OPEN,Add via Alembic migration
+D008,MEDIUM,frontend/src/components/Sidebar.tsx,Navigation does not match Round 4 spec (研究信号 and 策略股票池 still visible),Wrong user flow,OPEN,Restructure sidebar
+D009,MEDIUM,frontend/src/app/signals/page.tsx,Signals page shows 6705+ entries as primary user view,Overwhelming for users should be research-list,OPEN,Redirect to /research-list
+D010,MEDIUM,frontend/src/app/stocks/page.tsx,Stock library shows HK filter and is named 个股评分库,Wrong market scope and name,OPEN,Remove HK filter rename to 全市场研究库
+D011,MEDIUM,frontend/src/app/backtest/page.tsx,Backtest page is generic stock tool not strategy validation,Misaligned with candidate research loop,OPEN,Reskin to 策略验证
+D012,LOW,frontend/src/app/pools/page.tsx,Strategy pool page is in main nav for regular users,Internal/admin page in user nav,OPEN,Remove from sidebar
+D013,LOW,frontend/src/app/dashboard/page.tsx,Dashboard does not show candidate batch status,Missing bridge to research loop,OPEN,Add candidate summary card
+D014,LOW,All user-facing pages,HK market references visible in filters and text,Round 4 is A-share only,OPEN,Filter HK from user pages
+D015,MEDIUM,backend/app/services/candidate_loop.py,Only 1 historical candidate batch exists,Strategy validation has minimal history,OPEN,Generate more historical batches or mark as preliminary
+D016,LOW,backend/app/services/candidate_loop.py,_peer_return uses internal peer average not official index,Misleading benchmark label,OPEN,Rename to internal benchmark

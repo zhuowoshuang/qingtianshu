@@ -1,0 +1,11 @@
+{
+  "reflection_id": 1,
+  "user_id": 3,
+  "review_task_id": 1,
+  "source_memory_id": 6,
+  "user_confirmed": true,
+  "data_as_of": "2026-07-15",
+  "snapshot_immutable": true,
+  "user_conclusion": "事实不足，暂无法判断原研究假设是否成立。",
+  "market_fact_boundary": "价格变化不会被解释为公司基本面变化"
+}

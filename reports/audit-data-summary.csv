@@ -1,0 +1,16 @@
+﻿audit_at,metric,value,unit,evidence
+2026-07-19T05:26:28.330964+00:00,stocks,8429,rows,backend/stock_agent.db
+2026-07-19T05:26:28.330964+00:00,stock_scores,12992,rows,backend/stock_agent.db
+2026-07-19T05:26:28.330964+00:00,stock_scores_real_calculated,12992,rows,stock_scores.score_source
+2026-07-19T05:26:28.330964+00:00,trade_signals,12992,rows,backend/stock_agent.db
+2026-07-19T05:26:28.330964+00:00,daily_prices,1312263,rows,backend/stock_agent.db
+2026-07-19T05:26:28.330964+00:00,daily_price_distinct_stocks,8246,stocks,daily_prices.stock_id
+2026-07-19T05:26:28.330964+00:00,financial_metrics,1083,rows,backend/stock_agent.db
+2026-07-19T05:26:28.330964+00:00,financial_metric_distinct_stocks,545,stocks,financial_metrics.stock_id
+2026-07-19T05:26:28.330964+00:00,latest_valuation_rows,8334,rows,valuation_snapshots_staging_v2
+2026-07-19T05:26:28.330964+00:00,latest_valuation_pe_pb_both_missing,342,rows,valuation_snapshots_staging_v2
+2026-07-19T05:26:28.330964+00:00,invalid_ohlc_rows,0,rows,daily_prices constraints query
+2026-07-19T05:26:28.330964+00:00,daily_price_pre_close_missing,294906,rows,daily_prices.pre_close
+2026-07-19T05:26:28.330964+00:00,latest_stock_score_date,2026-07-15,date,MAX(stock_scores.score_date)
+2026-07-19T05:26:28.330964+00:00,latest_signal_date,2026-07-15,date,MAX(trade_signals.signal_date)
+2026-07-19T05:26:28.330964+00:00,latest_price_date,2026-07-15,date,MAX(daily_prices.trade_date)

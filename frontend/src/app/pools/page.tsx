@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ChevronDown, ChevronRight, Search } from "lucide-react";
 
 import PageShell from "@/components/layout/PageShell";
+import DataStatusPanel from "@/components/DataStatusPanel";
 import DataStatusBadge from "@/components/ui/DataStatusBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
@@ -131,12 +132,18 @@ export default function PoolsPage() {
   const [expandedScheme, setExpandedScheme] = useState<string | null>(null);
   const [filterText, setFilterText] = useState("");
   const [debouncedFilter, setDebouncedFilter] = useState("");
+  // 客户端分页：allItems 全量返回，超 pageSize 时只渲染当前页，避免大列表 DOM 膨胀卡顿
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(50);
 
   // 防抖：逐字输入时延迟 250ms 才触发 useMemo 重算，避免大列表卡顿
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedFilter(filterText.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [filterText]);
+
+  // 筛选变化时回到第 1 页，避免停留在空页
+  useEffect(() => { setPage(1); }, [debouncedFilter]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -171,6 +178,15 @@ export default function PoolsPage() {
     );
   }, [data?.allItems, debouncedFilter]);
 
+  // 客户端分页：只渲染当前页切片，避免超 200 行时 DOM 膨胀
+  const totalItems = filteredItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredItems, safePage, pageSize],
+  );
+
   return (
     <PageShell
       title="策略观察池"
@@ -178,6 +194,13 @@ export default function PoolsPage() {
       onRefresh={() => void fetchData()}
       refreshing={loading}
     >
+      <DataStatusPanel
+        dataStatus={data?.meta?.dataMode === "real_calculated" ? "available" : data?.meta?.dataMode === "partial" ? "partial" : "insufficient"}
+        calculationMode={data?.meta?.dataMode}
+        asOf={data?.meta?.batchDate}
+        source={data?.sourceStatus?.source}
+        missingFields={data?.sourceStatus?.missingFields || []}
+      />
       <div className="card-info flex flex-wrap items-center gap-3">
         <DataStatusBadge label={`数据状态：${mapDataStatus(data?.meta?.dataMode)}`} tone={data?.meta?.dataMode === "partial" ? "pending" : "database"} />
         <DataStatusBadge label="样本范围：候选样本池" tone="database" />
@@ -272,7 +295,7 @@ export default function PoolsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredItems.map((item) => (
+                      {pagedItems.map((item) => (
                         <tr key={`${item.schemeId}-${item.symbol}`} className="cursor-pointer transition-colors hover:bg-[var(--bg-surface)]" onClick={() => router.push(item.detailUrl)}>
                           <td>
                             <div className="font-semibold text-[var(--text-primary)]">{item.name}</div>
@@ -303,6 +326,31 @@ export default function PoolsPage() {
                 </div>
               </div>
             )}
+
+            {/* 全部策略观察列表分页：超 pageSize 才显示，避免大列表 DOM 膨胀 */}
+            {totalItems > pageSize ? (
+              <div className="card flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  第 {safePage} 页 / 共 {totalPages} 页（{totalItems} 只）
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 disabled:opacity-40 hover:bg-slate-50"
+                  >
+                    上一页
+                  </button>
+                  <button
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage >= totalPages}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 disabled:opacity-40 hover:bg-slate-50"
+                  >
+                    下一页
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="card">

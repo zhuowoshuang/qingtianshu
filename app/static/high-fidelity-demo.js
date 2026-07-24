@@ -32,7 +32,8 @@ window.QSKlineConfig={
   var $=function(s){return document.querySelector(s)}, $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
   var toastTimer,profilePageRequested=false,todayPageRequested=false,marketReviewPageRequested=false;
   /* 图表统一色板：上涨红/下跌绿/平盘灰/主题蓝/对比系列绿（COMPARE_GREEN 仅用于行业中位等对比系列，与下跌绿区分语义） */
-  var CHART_UP_RED='#f3262d',CHART_DOWN_GREEN='#079a56',CHART_FLAT_GRAY='#bcc3ce',CHART_PRIMARY_BLUE='#1768ef',CHART_COMPARE_GREEN='#10a25d';
+  var CHART_UP_RED=QSCharts.colors.up,CHART_DOWN_GREEN=QSCharts.colors.down,CHART_FLAT_GRAY=QSCharts.colors.flat,CHART_PRIMARY_BLUE=QSCharts.colors.primary,CHART_COMPARE_GREEN=QSCharts.colors.compare;
+  var setup=QSCharts.setup,line=QSCharts.line,radar=QSCharts.radar;
   function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show')},1900)}
   function showPage(name){
     if(name!=='score')toggleKlineExpand(false);
@@ -470,13 +471,6 @@ window.QSKlineConfig={
     ensureResearchSession().then(function(){return researchRequest('/me/ai-research/runs/current');}).then(function(payload){if(payload&&payload.item)applyResearchRun(payload.item,true);else refreshDimensionAvailability();}).catch(function(){refreshDimensionAvailability();});
   })();
 
-  function setup(canvas){var r=window.devicePixelRatio||1,w=canvas.clientWidth||300,h=canvas.clientHeight||120;canvas.width=w*r;canvas.height=h*r;var c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);return {c:c,w:w,h:h}}
-  function line(canvas,points,color,fill){
-    if(!canvas.offsetParent)return;var s=setup(canvas),c=s.c,w=s.w,h=s.h,arr=points.map(Number),min=Math.min.apply(null,arr),max=Math.max.apply(null,arr),range=max-min||1,pad=4;
-    c.beginPath();arr.forEach(function(v,i){var x=pad+i*(w-pad*2)/(arr.length-1),y=h-pad-(v-min)*(h-pad*2)/range;i?c.lineTo(x,y):c.moveTo(x,y)});
-    c.strokeStyle=color;c.lineWidth=2;c.lineJoin='round';c.lineCap='round';c.stroke();
-    if(fill){c.lineTo(w-pad,h-pad);c.lineTo(pad,h-pad);c.closePath();var g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,color+'2e');g.addColorStop(1,color+'00');c.fillStyle=g;c.fill()}
-  }
   /*
    * 今日观察接口预留
    *
@@ -763,7 +757,7 @@ window.QSKlineConfig={
   var stockPageRequested=false;
   var stockState={symbol:'300750.SZ',name:'宁德时代',market:'A股',searchItems:[],activeSearchIndex:-1,searchSequence:0,loadSequence:0,loading:false};
   var stockWatchState={symbol:null,inWatchlist:false,loading:false,mode:'idle'};
-  var topMetricComparisonState={series:[],pendingDraw:false};
+  var topMetricComparisonState={series:[]};
   function stockRequest(endpoint,params){
     var url=new URL(endpoint,stockConfig.baseURL);
     Object.keys(params||{}).forEach(function(key){if(params[key]!==undefined&&params[key]!==null)url.searchParams.set(key,params[key])});
@@ -857,8 +851,7 @@ window.QSKlineConfig={
   }
   function drawTopMetricComparison(){
     var cv=$('#topMetricComparisonChart'),series=topMetricComparisonState.series||[];
-    if(!cv||!cv.offsetParent){topMetricComparisonState.pendingDraw=true;return}
-    topMetricComparisonState.pendingDraw=false;
+    if(!cv||!cv.offsetParent)return;
     var s=setup(cv),c=s.c,w=s.w,h=s.h;
     if(!series.length){c.fillStyle='#8b99ad';c.font='12px Microsoft YaHei';c.textAlign='center';c.fillText('同行统计数据暂不可用',w/2,h/2);return}
     var left=8,right=8,top=25,bottom=h-40,plotHeight=Math.max(50,bottom-top),groupWidth=(w-left-right)/series.length,colors=[CHART_PRIMARY_BLUE,'#72a7f5',CHART_COMPARE_GREEN];
@@ -1137,21 +1130,6 @@ window.QSKlineConfig={
   $('#klineExpand').addEventListener('click',function(){toggleKlineExpand()});
   $('#klineBackdrop').addEventListener('click',function(){toggleKlineExpand(false)});
   document.addEventListener('keydown',function(event){if(event.key==='Escape')toggleKlineExpand(false)});
-  function radar(cv){
-    if(!cv.offsetParent)return;var s=setup(cv),c=s.c,w=s.w,h=s.h,labels=(cv.getAttribute('data-labels')||'A,B,C,D,E').split(','),values=(cv.getAttribute('data-values')||'80,80,80,80,80').split(',').map(Number),values2=cv.getAttribute('data-values2')?cv.getAttribute('data-values2').split(',').map(Number):null,n=labels.length,cx=w/2,cy=h/2+4,r=Math.min(w,h)*.32;
-    function point(i,rr){var a=-Math.PI/2+i*Math.PI*2/n;return [cx+Math.cos(a)*rr,cy+Math.sin(a)*rr]}
-    c.font='11px Microsoft YaHei';c.textAlign='center';c.textBaseline='middle';
-    for(var level=1;level<=5;level++){c.beginPath();for(var i=0;i<n;i++){var pt=point(i,r*level/5);i?c.lineTo(pt[0],pt[1]):c.moveTo(pt[0],pt[1])}c.closePath();c.strokeStyle='#dfe7f3';c.stroke()}
-    for(var j=0;j<n;j++){var end=point(j,r);c.beginPath();c.moveTo(cx,cy);c.lineTo(end[0],end[1]);c.strokeStyle='#e5ebf4';c.stroke();
-      var cosA=Math.cos(-Math.PI/2+j*Math.PI*2/n),lp=point(j,r+22),label=labels[j],tw=c.measureText(label).width;
-      c.textAlign=cosA>.3?'left':cosA<-.3?'right':'center';
-      var lx=lp[0];if(c.textAlign==='left')lx=Math.max(6,Math.min(lx,w-6-tw));else if(c.textAlign==='right')lx=Math.min(w-6,Math.max(lx,6+tw));else lx=Math.max(6+tw/2,Math.min(w-6-tw/2,lx));
-      var ly=Math.max(10,Math.min(h-10,lp[1]));
-      c.fillStyle='#344a6a';c.fillText(label,lx,ly)}
-    c.textAlign='center';
-    function area(vals,color,fill){c.beginPath();vals.forEach(function(v,i){var pnt=point(i,r*v/100);i?c.lineTo(pnt[0],pnt[1]):c.moveTo(pnt[0],pnt[1])});c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=color;c.lineWidth=2;c.stroke();vals.forEach(function(v,i){var pnt=point(i,r*v/100);c.fillStyle=color;c.beginPath();c.arc(pnt[0],pnt[1],2.4,0,Math.PI*2);c.fill()})}
-    if(values2)area(values2,CHART_COMPARE_GREEN,'rgba(16,162,93,.07)');area(values,CHART_PRIMARY_BLUE,'rgba(23,104,239,.11)')
-  }
   function drawAll(){
     $$('.sparkline').forEach(function(cv){line(cv,cv.getAttribute('data-points').split(','),cv.getAttribute('data-color')||CHART_PRIMARY_BLUE,cv.getAttribute('data-fill'))});
     $$('.radar').forEach(radar);drawTopMetricComparison();priceChart();volumeChart()

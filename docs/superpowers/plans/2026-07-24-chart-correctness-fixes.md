@@ -149,10 +149,10 @@ cv.getAttribute('data-color')||CHART_PRIMARY_BLUE
 ```bash
 cd "F:\tools\3.3 realyy\3.4html展示\3.4html展示\qingtianshu-main\qingtianshu-main"
 node --check app/static/high-fidelity-demo.js && echo SYNTAX_OK
-grep -n "'#f3262d'\|'#079a56'\|'#2774ed'\|'#1768ef'\|'#10a25d'\|'#d6dbe4'\|'#cfd6e1'" app/static/high-fidelity-demo.js || echo NO_LITERALS_LEFT
+grep -n "'#f3262d'\|'#079a56'\|'#2774ed'\|'#1768ef'\|'#10a25d'\|'#d6dbe4'\|'#cfd6e1'" app/static/high-fidelity-demo.js
 ```
 
-预期：`SYNTAX_OK`；`NO_LITERALS_LEFT`（JS 中这些带引号的十六进制字面量清零）。
+预期：`SYNTAX_OK`；grep 输出**恰好两行**——① 常量声明行 `var CHART_UP_RED='#f3262d',...`（字面量的合法来源）；② `marketLine` 函数体内的 `'#1768ef'`（Task 2 将连同该死代码一并删除，本任务不动）。除这两行外不得有任何其他匹配。
 
 - [ ] **Step 4: 浏览器冒烟验证**
 
@@ -355,11 +355,11 @@ git commit -m "fix(charts): 雷达图标签按角度对齐并钳制画布内，�
 
 ```bash
 node --check app/static/high-fidelity-demo.js && echo SYNTAX_OK
-grep -n "marketLine\|function grid\|'#f3262d'\|'#079a56'\|'#2774ed'\|'#1768ef'\|'#10a25d'\|'#d6dbe4'\|'#cfd6e1'" app/static/high-fidelity-demo.js || echo ALL_CLEAN
+grep -n "marketLine\|function grid\|'#f3262d'\|'#079a56'\|'#2774ed'\|'#1768ef'\|'#10a25d'\|'#d6dbe4'\|'#cfd6e1'" app/static/high-fidelity-demo.js | grep -v "var CHART_UP_RED" || echo ALL_CLEAN
 grep -n "CHART_UP_RED\|CHART_DOWN_GREEN\|CHART_FLAT_GRAY\|CHART_PRIMARY_BLUE\|CHART_COMPARE_GREEN" app/static/high-fidelity-demo.js | head -25
 ```
 
-预期：`SYNTAX_OK`、`ALL_CLEAN`；常量引用点 ≥15 处。
+预期：`SYNTAX_OK`、`ALL_CLEAN`（唯一合法残留——常量声明行——已被第二段 grep 排除）；常量引用点 ≥15 处。
 
 - [ ] **Step 2: 六页全量回归**
 

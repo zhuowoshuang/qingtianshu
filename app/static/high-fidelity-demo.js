@@ -477,7 +477,6 @@ window.QSKlineConfig={
     c.strokeStyle=color;c.lineWidth=2;c.lineJoin='round';c.lineCap='round';c.stroke();
     if(fill){c.lineTo(w-pad,h-pad);c.lineTo(pad,h-pad);c.closePath();var g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,color+'2e');g.addColorStop(1,color+'00');c.fillStyle=g;c.fill()}
   }
-  function grid(c,w,h,pad){c.strokeStyle='#e7edf6';c.lineWidth=1;for(var i=1;i<5;i++){var y=pad+i*(h-pad*2)/5;c.beginPath();c.moveTo(pad,y);c.lineTo(w-pad,y);c.stroke()}}
   /*
    * 今日观察接口预留
    *
@@ -1147,13 +1146,9 @@ window.QSKlineConfig={
     function area(vals,color,fill){c.beginPath();vals.forEach(function(v,i){var pnt=point(i,r*v/100);i?c.lineTo(pnt[0],pnt[1]):c.moveTo(pnt[0],pnt[1])});c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=color;c.lineWidth=2;c.stroke();vals.forEach(function(v,i){var pnt=point(i,r*v/100);c.fillStyle=color;c.beginPath();c.arc(pnt[0],pnt[1],2.4,0,Math.PI*2);c.fill()})}
     if(values2)area(values2,CHART_COMPARE_GREEN,'rgba(16,162,93,.07)');area(values,CHART_PRIMARY_BLUE,'rgba(23,104,239,.11)')
   }
-  function marketLine(){
-    var cv=$('#marketLine');if(!cv||!cv.offsetParent)return;var s=setup(cv),c=s.c,w=s.w,h=s.h,p=20;grid(c,w,h,p);var a=[45,55,43,52,41,59,47],b=[9000,11000,9700,10500,9200,13000,11200];
-    [[a,'#1768ef'],[b,'#08a05a']].forEach(function(d){var min=Math.min.apply(null,d[0]),max=Math.max.apply(null,d[0]),range=max-min||1;c.beginPath();d[0].forEach(function(v,i){var x=p+i*(w-p*2)/(d[0].length-1),y=h-p-(v-min)*(h-p*2)/range;i?c.lineTo(x,y):c.moveTo(x,y)});c.strokeStyle=d[1];c.lineWidth=2;c.stroke();d[0].forEach(function(v,i){var x=p+i*(w-p*2)/(d[0].length-1),y=h-p-(v-min)*(h-p*2)/range;c.fillStyle=d[1];c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill()})})
-  }
   function drawAll(){
     $$('.sparkline').forEach(function(cv){line(cv,cv.getAttribute('data-points').split(','),cv.getAttribute('data-color')||CHART_PRIMARY_BLUE,cv.getAttribute('data-fill'))});
-    $$('.radar').forEach(radar);drawTopMetricComparison();priceChart();volumeChart();marketLine()
+    $$('.radar').forEach(radar);drawTopMetricComparison();priceChart();volumeChart()
   }
   window.addEventListener('resize',function(){clearTimeout(window._drawTimer);window._drawTimer=setTimeout(drawAll,90)});
   if(window.ResizeObserver){

@@ -1081,12 +1081,12 @@ window.QSKlineConfig={
     klineState.visibleBars=Math.max(12,Math.min(klineState.data.length,next));renderKlineStatus();priceChart();volumeChart();
   }
   function priceChart(){
-    var cv=$('#priceChart');if(!cv||!cv.offsetParent||!klineState.data.length)return;var s=setup(cv),c=s.c,w=s.w,h=s.h,p={l:48,r:12,t:12,b:25},rows=visibleKlineRows(),plotW=w-p.l-p.r,plotH=h-p.t-p.b,high=Math.max.apply(null,rows.map(function(x){return x.high})),low=Math.min.apply(null,rows.map(function(x){return x.low})),margin=(high-low)*.08||1;
+    var cv=$('#priceChart');if(!cv||!cv.offsetParent||!klineState.data.length)return;var s=setup(cv),c=s.c,w=s.w,h=s.h,p={l:48,r:12,t:12,b:25},rows=visibleKlineRows(),allRows=klineState.data,maOffset=allRows.length-rows.length,plotW=w-p.l-p.r,plotH=h-p.t-p.b,high=Math.max.apply(null,rows.map(function(x){return x.high})),low=Math.min.apply(null,rows.map(function(x){return x.low})),margin=(high-low)*.08||1;
     high+=margin;low-=margin;var range=high-low,mapY=function(v){return p.t+(high-v)/range*plotH},step=plotW/rows.length,bodyW=Math.max(2,Math.min(10,step*.62));
     c.font='10px Microsoft YaHei';c.textAlign='right';c.textBaseline='middle';
     for(var level=0;level<5;level++){var y=p.t+level*plotH/4,value=high-level*range/4;c.strokeStyle='#e7edf6';c.lineWidth=1;c.beginPath();c.moveTo(p.l,y);c.lineTo(w-p.r,y);c.stroke();c.fillStyle='#8290a6';c.fillText(value.toFixed(2),p.l-5,y)}
     rows.forEach(function(row,i){var x=p.l+step*(i+.5),color=row.close>=row.open?CHART_UP_RED:CHART_DOWN_GREEN,top=mapY(Math.max(row.open,row.close)),bottom=mapY(Math.min(row.open,row.close));c.strokeStyle=color;c.fillStyle=color;c.beginPath();c.moveTo(x,mapY(row.high));c.lineTo(x,mapY(row.low));c.stroke();c.fillRect(x-bodyW/2,top,bodyW,Math.max(2,bottom-top))});
-    [[5,CHART_UP_RED],[10,CHART_PRIMARY_BLUE],[20,'#795add']].forEach(function(def){var values=movingAverage(rows,def[0]),started=false;c.beginPath();values.forEach(function(v,i){if(v===null)return;var x=p.l+step*(i+.5),y=mapY(v);if(started)c.lineTo(x,y);else{c.moveTo(x,y);started=true}});c.strokeStyle=def[1];c.lineWidth=1.4;c.stroke()});
+    [[5,CHART_UP_RED],[10,CHART_PRIMARY_BLUE],[20,'#795add']].forEach(function(def){var values=movingAverage(allRows,def[0]).slice(maOffset),started=false;c.beginPath();values.forEach(function(v,i){if(v===null)return;var x=p.l+step*(i+.5),y=mapY(v);if(started)c.lineTo(x,y);else{c.moveTo(x,y);started=true}});c.strokeStyle=def[1];c.lineWidth=1.4;c.stroke()});
     c.textAlign='center';c.textBaseline='top';c.fillStyle='#8290a6';var ticks=Math.min(5,rows.length);for(var t=0;t<ticks;t++){var idx=Math.round(t*(rows.length-1)/(ticks-1||1)),x=p.l+step*(idx+.5);c.fillText(formatKlineTime(rows[idx].time,klineState.period),x,h-p.b+7)}
   }
   function volumeChart(){

@@ -938,7 +938,7 @@ window.QSKlineConfig={
   }
   function loadStock(symbol,options){
     options=options||{};if(stockState.loading&&!options.force)return Promise.resolve(null);
-    var loadSequence=++stockState.loadSequence,nextSymbol=symbol||stockState.symbol;stockState.loading=true;stockState.symbol=nextSymbol;if(klineState.symbol!==nextSymbol)klineState.visibleBars=null;klineState.symbol=nextSymbol;var hero=$('#stockHero'),status=$('#stockDataStatus');if(hero)hero.classList.add('stock-loading');setIndustryLoading();if(status){status.classList.remove('stock-error');status.textContent='正在并行加载 '+stockState.symbol+' 的行情、K线与行业对比…'}
+    var loadSequence=++stockState.loadSequence,nextSymbol=symbol||stockState.symbol;stockState.loading=true;stockState.symbol=nextSymbol;if(klineState.symbol!==nextSymbol){klineState.visibleBars=null;klineState.panOffset=0}klineState.symbol=nextSymbol;var hero=$('#stockHero'),status=$('#stockDataStatus');if(hero)hero.classList.add('stock-loading');setIndustryLoading();if(status){status.classList.remove('stock-error');status.textContent='正在并行加载 '+stockState.symbol+' 的行情、K线与行业对比…'}
     var scoreTask=stockRequest(stockEndpoint(stockConfig.endpoints.scoreCard,stockState.symbol)).then(function(data){
       if(loadSequence!==stockState.loadSequence)return null;
       renderStockCard(data);syncStockWatchButton(stockState.symbol);if($('#page-score').classList.contains('active'))updateStockURL();window.QSReloadStockIntelligence({symbol:stockState.symbol});return data;
@@ -1007,7 +1007,7 @@ window.QSKlineConfig={
     adjust:'qfq'
   },window.QSKlineConfig||{});
   var periodNames={'1m':'分时','1d':'日K','1w':'周K','1M':'月K','1Y':'年K'};
-  var klineState={symbol:klineConfig.symbol,period:'1d',data:[],loading:false,meta:{},requestSequence:0,visibleBars:null,statusText:''};
+  var klineState={symbol:klineConfig.symbol,period:'1d',data:[],loading:false,meta:{},requestSequence:0,visibleBars:null,panOffset:0,statusText:''};
   function normalizeKlines(payload){
     var source=payload&&payload.data?payload.data:payload;
     if(source&&source.items)source=source.items;
@@ -1061,20 +1061,23 @@ window.QSKlineConfig={
   function defaultVisibleBars(){return Math.min(58,klineState.data.length||58)}
   function visibleKlineRows(){
     var count=klineState.visibleBars===null?defaultVisibleBars():Math.max(12,Math.min(klineState.visibleBars,klineState.data.length));
-    return klineState.data.slice(-count);
+    var end=Math.max(0,klineState.data.length-(klineState.panOffset||0)),start=Math.max(0,end-count);
+    return klineState.data.slice(start,end);
   }
   function renderKlineStatus(){
     var node=$('#klineStatus');if(!node)return;
     var count=klineState.data.length?visibleKlineRows().length:0;
-    node.textContent=klineState.statusText+(count?' · 显示 '+count+' 根':'');
+    node.textContent=klineState.statusText+(count?' · 显示 '+count+' 根':'')+((klineState.panOffset||0)>0?' · 历史视图（双击复位）':'');
   }
   function zoomKline(direction){
     if(!klineState.data.length)return;
     var current=visibleKlineRows().length,next=direction==='reset'?defaultVisibleBars():Math.round(current*(direction==='in'?.72:1.38));
-    klineState.visibleBars=Math.max(12,Math.min(klineState.data.length,next));renderKlineStatus();priceChart();volumeChart();
+    klineState.visibleBars=Math.max(12,Math.min(klineState.data.length,next));
+    klineState.panOffset=direction==='reset'?0:Math.max(0,Math.min(klineState.panOffset||0,klineState.data.length-klineState.visibleBars));
+    renderKlineStatus();priceChart();volumeChart();
   }
   function priceChart(){
-    var cv=$('#priceChart');if(!cv||!cv.offsetParent||!klineState.data.length)return;var s=setup(cv),c=s.c,w=s.w,h=s.h,p={l:48,r:12,t:12,b:25},rows=visibleKlineRows(),allRows=klineState.data,maOffset=allRows.length-rows.length,plotW=w-p.l-p.r,plotH=h-p.t-p.b,high=Math.max.apply(null,rows.map(function(x){return x.high})),low=Math.min.apply(null,rows.map(function(x){return x.low})),margin=(high-low)*.08||1;
+    var cv=$('#priceChart');if(!cv||!cv.offsetParent||!klineState.data.length)return;var s=setup(cv),c=s.c,w=s.w,h=s.h,p={l:48,r:12,t:12,b:25},rows=visibleKlineRows(),allRows=klineState.data,maOffset=allRows.length-(klineState.panOffset||0)-rows.length,plotW=w-p.l-p.r,plotH=h-p.t-p.b,high=Math.max.apply(null,rows.map(function(x){return x.high})),low=Math.min.apply(null,rows.map(function(x){return x.low})),margin=(high-low)*.08||1;
     high+=margin;low-=margin;var range=high-low,mapY=function(v){return p.t+(high-v)/range*plotH},step=plotW/rows.length,bodyW=Math.max(2,Math.min(10,step*.62));
     c.font='10px Microsoft YaHei';c.textAlign='right';c.textBaseline='middle';
     for(var level=0;level<5;level++){var y=p.t+level*plotH/4,value=high-level*range/4;c.strokeStyle='#e7edf6';c.lineWidth=1;c.beginPath();c.moveTo(p.l,y);c.lineTo(w-p.r,y);c.stroke();c.fillStyle='#8290a6';c.fillText(value.toFixed(2),p.l-5,y)}
@@ -1094,7 +1097,7 @@ window.QSKlineConfig={
   var klineCache=new Map();
   function loadKline(period,options){
     options=options||{};
-    var requestSequence=++klineState.requestSequence,periodChanged=klineState.period!==period;klineState.period=period;klineState.loading=true;if(periodChanged)klineState.visibleBars=null;
+    var requestSequence=++klineState.requestSequence,periodChanged=klineState.period!==period;klineState.period=period;klineState.loading=true;if(periodChanged){klineState.visibleBars=null;klineState.panOffset=0}
     $$('.chart-tabs [data-period]').forEach(function(button){var active=button.getAttribute('data-period')===period;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active))});
     var cacheKey=klineState.symbol+'|'+period+'|'+klineConfig.adjust;
     if(!options.force){
@@ -1127,6 +1130,25 @@ window.QSKlineConfig={
   $$('[data-kline-zoom]').forEach(function(button){button.addEventListener('click',function(){zoomKline(button.getAttribute('data-kline-zoom'))})});
   $('#priceChart').addEventListener('wheel',function(event){if(!klineState.data.length)return;event.preventDefault();zoomKline(event.deltaY<0?'in':'out')},{passive:false});
   $('#priceChart').addEventListener('dblclick',function(){zoomKline('reset')});
+  var klineDrag=null,klineDragRaf=0;
+  function klineStepPx(){var rows=visibleKlineRows();if(!rows.length)return 8;var cv=$('#priceChart'),w=cv?cv.clientWidth:600;return Math.max(2,(w-60)/rows.length)}
+  $('#priceChart').addEventListener('mousedown',function(event){
+    if(!klineState.data.length)return;event.preventDefault();
+    klineDrag={x:event.clientX,pan:klineState.panOffset||0,moved:false};
+  });
+  window.addEventListener('mousemove',function(event){
+    if(!klineDrag)return;
+    var dx=event.clientX-klineDrag.x;if(Math.abs(dx)<3&&!klineDrag.moved)return;
+    klineDrag.moved=true;klineState.crosshair=null;
+    if(klineDragRaf)return;
+    klineDragRaf=requestAnimationFrame(function(){
+      klineDragRaf=0;if(!klineDrag)return;
+      var maxOffset=Math.max(0,klineState.data.length-visibleKlineRows().length);
+      klineState.panOffset=Math.max(0,Math.min(maxOffset,klineDrag.pan+Math.round((event.clientX-klineDrag.x)/klineStepPx())));
+      renderKlineStatus();priceChart();volumeChart();
+    });
+  });
+  window.addEventListener('mouseup',function(){if(klineDrag&&klineDrag.moved)priceChart();klineDrag=null});
   $('#klineExpand').addEventListener('click',function(){toggleKlineExpand()});
   $('#klineBackdrop').addEventListener('click',function(){toggleKlineExpand(false)});
   document.addEventListener('keydown',function(event){if(event.key==='Escape')toggleKlineExpand(false)});

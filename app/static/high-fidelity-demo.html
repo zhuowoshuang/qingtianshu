@@ -10,7 +10,7 @@
 <body>
 <div class="app">
   <aside class="sidebar">
-    <div class="brand"><div class="logo"><i></i><i></i><i></i></div><div><strong>清数智算</strong><small>AI智能投研平台</small></div></div>
+    <div class="brand"><div class="logo"><img src="/static/brand/qingshu-app-icon.png" alt="清数智算"></div><div><strong>清数智算</strong><small>智能投研工作台</small></div></div>
     <nav class="nav" aria-label="主导航">
       <button class="active" data-page="today"><span class="nav-ico">◔</span><span>今日观察</span><span class="nav-arrow">›</span></button>
       <button data-page="score"><span class="nav-ico">☆</span><span>个股评分库</span><span class="nav-arrow">›</span></button>
@@ -76,12 +76,12 @@
         <div class="metrics-pair"><span>今开</span><b data-stock-field="open">--</b><span>昨收</span><b data-stock-field="previousClose">--</b><span>换手率</span><b data-stock-field="turnoverRatePct">--</b></div>
         <div class="metrics-pair"><span>最高</span><b data-stock-field="high">--</b><span>最低</span><b data-stock-field="low">--</b><span>市盈率(TTM)</span><b data-stock-field="heroPeTtm">--</b></div>
         <div class="metrics-pair"><span>成交量</span><b data-stock-field="volumeShares">--</b><span>成交额</span><b data-stock-field="amountCny">--</b><span>总市值</span><b data-stock-field="totalMarketCapCny">--</b></div>
-        <button class="btn" type="button" disabled title="关注功能将在后续阶段接入">关注功能待接入</button>
+        <button class="btn stock-watch-button" id="stockWatchButton" type="button" disabled>检查关注状态…</button>
       </article>
       <div class="score-layout">
         <div class="score-content">
           <div class="score-top">
-            <article class="card stock-chart" id="klineCard"><div class="card-title"><h3>股价走势</h3><div class="kline-title-actions"><div class="chart-tabs" role="tablist" aria-label="K线周期"><button data-period="1m" role="tab">分时</button><button class="active" data-period="1d" role="tab" aria-selected="true">日K</button><button data-period="1w" role="tab">周K</button><button data-period="1M" role="tab">月K</button><button data-period="1Y" role="tab">年K</button></div><button class="btn kline-expand" id="klineExpand" aria-label="放大K线图" aria-expanded="false" title="放大K线图">⛶<span class="kline-expand-label">放大</span></button></div></div><div class="card-body"><div class="kline-meta"><div class="tiny"><b class="up" id="ma5Label">MA5 --</b>　<b class="blue" id="ma10Label">MA10 --</b>　<b style="color:#795add" id="ma20Label">MA20 --</b></div><span class="kline-status" id="klineStatus">日K · 正在连接真实行情…</span></div><canvas id="priceChart" class="price-chart" aria-label="个股K线图"></canvas><canvas id="volumeChart" class="volume-chart" aria-label="个股成交量图"></canvas></div></article>
+            <article class="card stock-chart" id="klineCard"><div class="card-title"><h3>股价走势</h3><div class="kline-title-actions"><div class="chart-tabs" role="tablist" aria-label="K线周期"><button data-period="1m" role="tab">分时</button><button class="active" data-period="1d" role="tab" aria-selected="true">日K</button><button data-period="1w" role="tab">周K</button><button data-period="1M" role="tab">月K</button><button data-period="1Y" role="tab">年K</button></div><button class="btn kline-expand" id="klineExpand" aria-label="放大K线图" aria-expanded="false" title="放大K线图">⛶<span class="kline-expand-label">放大</span></button></div></div><div class="card-body"><div class="kline-meta"><div class="tiny"><b class="up" id="ma5Label">MA5 --</b>　<b class="blue" id="ma10Label">MA10 --</b>　<b style="color:#795add" id="ma20Label">MA20 --</b></div><div class="kline-meta-actions"><span class="kline-status" id="klineStatus">日K · 正在连接真实行情…</span><div class="kline-zoom-controls" aria-label="K线缩放"><button type="button" data-kline-zoom="out" aria-label="缩小K线">−</button><button type="button" data-kline-zoom="reset" aria-label="重置K线缩放">重置</button><button type="button" data-kline-zoom="in" aria-label="放大K线">＋</button></div></div></div><canvas id="priceChart" class="price-chart" aria-label="个股K线图"></canvas><canvas id="volumeChart" class="volume-chart" aria-label="个股成交量图"></canvas></div></article>
             <div>
               <div class="ratio-grid"><div class="ratio"><small>PE (TTM)</small><strong data-stock-metric="peTtm">--</strong><span class="muted">实时估值</span></div><div class="ratio"><small>PB (LF)</small><strong data-stock-metric="pbLf">--</strong><span class="muted">最新账面口径</span></div><div class="ratio"><small>加权ROE（报告期）</small><strong data-stock-metric="roeWeightedReport">--</strong><span class="muted" data-stock-field="reportName">最新财报</span></div><div class="ratio"><small>营收同比</small><strong data-stock-metric="revenueYoy">--</strong><span class="muted" data-stock-field="reportName">最新财报</span></div><div class="ratio"><small>归母净利润同比</small><strong data-stock-metric="parentNetProfitYoy">--</strong><span class="muted" data-stock-field="reportName">最新财报</span></div></div>
               <article class="card valuation-compare-card">
@@ -112,42 +112,36 @@
             </div>
           </article>
           <article class="card reports stock-intelligence">
-            <div class="card-title"><h3>财报与研报 <small class="muted">· 后续逐项接入</small></h3><span class="pill blue" data-stock-field="intelSymbol">--</span></div>
+            <div class="card-title"><h3>市场与研报 <small class="muted">· 关键词直达 + 行业AI精选</small></h3><span class="pill blue" data-stock-field="intelSymbol">--</span></div>
             <div class="card-body reports-grid">
               <section class="intel-panel" aria-labelledby="stockNewsTitle">
-                <div class="intel-head"><div><h4 id="stockNewsTitle">市场新闻</h4><p>点击新闻，前往东方财富、同花顺等原平台查看</p></div><span class="pill">外部资讯 ↗</span></div>
+                <div class="intel-head"><div><h4 id="stockNewsTitle">公告、市场与研报</h4><p>按当前股票关键词直达七大资讯平台</p></div><span class="pill">关键词直达 ↗</span></div>
                 <div class="news-list" id="stockNewsList" aria-live="polite">
-                  <div class="empty-state">新闻资讯将在后续阶段接入真实接口</div>
+                  <div class="empty-state">正在生成当前股票的外部检索入口</div>
                 </div>
               </section>
               <section class="intel-panel ai-panel" aria-labelledby="stockInsightTitle">
-                <div class="intel-head"><div><h4 id="stockInsightTitle">AI精选 · 政策与利好</h4><p>由其他AI分析筛选，管理员审核后推送</p></div><span class="pill blue">管理员推送</span></div>
+                <div class="intel-head"><div><h4 id="stockInsightTitle">行业AI精选 · 5条</h4><p>联网搜索后由大模型筛选，每三天更新一次</p></div><span class="pill blue" id="stockInsightStatus">三天一更</span></div>
                 <div class="insight-list" id="stockInsightList" aria-live="polite">
-                  <div class="empty-state">AI精选将在后续阶段接入真实研究请求</div>
+                  <div class="empty-state">进入个股后自动读取行业精选</div>
                 </div>
               </section>
             </div>
           </article>
         </div>
-        <aside class="score-side"><article class="card"><div class="card-title"><h3>数据状态</h3></div><div class="stock-status-panel"><strong data-stock-field="statusTitle">正在核对数据</strong><p class="muted" data-stock-field="statusTime">--</p><div class="stock-status-list"><div class="stock-status-item ok">✓ 基本行情与五周期K线使用真实接口</div><div class="stock-status-item ok">✓ PE、PB及最新报告期财务指标使用真实接口</div><div class="stock-status-item pending" id="industryStatusItem">行业五维对比正在计算</div><div class="stock-status-item pending">关注和AI研究后续接入</div></div></div><div class="judgement"><h3>口径说明</h3><p>顶部 ROE 为最新报告期加权值；五维模块中的 ROE、ROIC 与经营指标按 TTM 或单季度口径重新计算。</p><small class="muted" data-stock-field="warningSummary">暂无额外提示</small></div></article></aside>
       </div>
       <p class="footer-note">清数智算，仅供参考</p>
     </section>
 
     <section class="page" id="page-research">
       <h1>AI研究</h1>
-      <article class="card research-form"><div class="field"><label>研究标的</label><input id="researchTarget" value="宁德时代  300750.SZ" placeholder="例如：宁德时代 300750.SZ"></div><div class="field"><label>研究问题</label><textarea id="researchQuestion" placeholder="例如：宁德时代未来12-18个月的投资价值如何？"></textarea></div><button class="btn primary" id="startResearch" style="height:57px;font-size:17px">✦ 开始研究</button></article>
-      <article class="card parallel"><div class="layers"><i></i><i></i><i></i></div><div><h3 style="margin-bottom:4px">并行分析 <small>（需手动启动）</small></h3><p class="muted" style="margin:0" id="parallelHint">开启后将同时对 5 大分析维度进行并行研究。五维共享同一证据快照时间点，主对话保持精简，详细结论在右侧维度弹窗查看。</p></div><div style="text-align:center"><b>可选增强</b><button class="btn block" style="margin-top:10px" id="startParallelAnalysis" type="button">启动并行分析</button></div></article>
+      <article class="card research-form"><div class="field"><label>研究标的</label><input id="researchTarget" value="宁德时代  300750.SZ" placeholder="单标的：宁德时代 300750.SZ；多标的用分号分隔"></div><div class="field"><label>研究问题</label><textarea id="researchQuestion" placeholder="例如：宁德时代未来12-18个月的投资价值如何？"></textarea></div><button class="btn primary" id="startResearch" style="height:57px;font-size:17px">✦ 开始研究</button></article>
+      <article class="card parallel"><div class="layers"><i></i><i></i><i></i></div><div><h3 style="margin-bottom:4px">详细回答 <small>（五维并行）</small></h3><p class="muted" style="margin:0" id="parallelHint">一次并行生成五维结构化小节，再基于同一快照完成一次综合写作。</p></div><div style="text-align:center"><b>可选增强</b><button class="btn block" style="margin-top:10px" id="startParallelAnalysis" type="button">生成详细回答</button></div></article>
       <div class="research-work">
-        <article class="card assistant-card"><div class="assistant-head"><div class="bot">AI</div><div><h3 style="margin:0">AI研究助手　<small class="muted" id="researchAssistantMeta">等待研究问题</small></h3></div><span style="margin-left:auto" class="muted tiny" id="researchEvidenceMeta">证据快照未建立</span></div><div class="assistant-copy" id="assistantCopy"><p class="muted">请填写研究标的与问题后开始。主回答默认精简；右侧五维可按需深化，结果以弹窗展示并可再次查看。</p></div><div class="suggestions"><b>您可以继续问我：</b><div class="chips" style="margin-top:8px"><button class="chip" type="button">与行业可比公司对比</button><button class="chip" type="button">未来12个月业绩预测</button><button class="chip" type="button">机构观点与评级汇总</button><button class="chip" type="button">关键财务指标趋势</button><button class="chip" type="button">潜在风险点梳理</button></div></div><div class="message-box"><textarea id="researchFollowup" rows="1" placeholder="继续提问或补充研究需求，Enter 发送，Shift+Enter 换行"></textarea><button class="send" id="researchSend" type="button" aria-label="发送">➤</button></div></article>
-        <aside><article class="card" style="padding:12px 16px;margin-bottom:10px"><h3 style="margin:0">五大分析维度 <small>（可并行启动）</small></h3><p class="muted" style="margin:2px 0 0" id="dimensionHint">无标的时禁用；有标的后可按需启动。提示词边界后续可替换。</p></article><div class="dimension-list">
-          <article class="card dimension" data-dim="fundamentals"><div class="dim-icon">▥</div><div><h4>基本面分析</h4><p>财务表现、盈利质量、成长能力、经营效率等</p><small class="muted dim-status">●　未启动</small></div><button class="btn small dim-start" type="button" data-dim="fundamentals">启动分析</button></article>
-          <article class="card dimension" data-dim="technical"><div class="dim-icon">↗</div><div><h4>技术面分析</h4><p>趋势走势、量价结构、技术指标、支撑阻力等</p><small class="muted dim-status">●　未启动</small></div><button class="btn small dim-start" type="button" data-dim="technical">启动分析</button></article>
-          <article class="card dimension" data-dim="industry"><div class="dim-icon">◫</div><div><h4>行业分析</h4><p>行业格局、市场空间、竞争态势、产业链分析</p><small class="muted dim-status">●　未启动</small></div><button class="btn small dim-start" type="button" data-dim="industry">启动分析</button></article>
-          <article class="card dimension" data-dim="valuation"><div class="dim-icon">◒</div><div><h4>估值分析</h4><p>估值水平、历史分位、相对估值、合理区间等</p><small class="muted dim-status">●　未启动</small></div><button class="btn small dim-start" type="button" data-dim="valuation">启动分析</button></article>
-          <article class="card dimension" data-dim="risk"><div class="dim-icon">⬟</div><div><h4>风险分析</h4><p>经营风险、财务风险、政策风险、市场风险等</p><small class="muted dim-status">●　未启动</small></div><button class="btn small dim-start" type="button" data-dim="risk">启动分析</button></article>
-        </div></aside>
+        <article class="card assistant-card"><div class="assistant-head"><div class="bot">AI</div><div><h3 style="margin:0">AI研究助手　<small class="muted" id="researchAssistantMeta">等待研究问题</small></h3></div><span style="margin-left:auto" class="muted tiny" id="researchEvidenceMeta">证据快照未建立</span></div><div class="assistant-copy" id="assistantCopy"><p class="muted">请填写研究标的与问题后开始。主回答默认精简；右侧问题相关证据可按需核验。</p></div><div class="suggestions"><b>您可以继续问我：</b><div class="chips" style="margin-top:8px"><button class="chip" type="button">与行业可比公司对比</button><button class="chip" type="button">未来12个月业绩预测</button><button class="chip" id="analystExpectationsAction" type="button">分析师预期与评级汇总</button><button class="chip" type="button">关键财务指标趋势</button><button class="chip" type="button">潜在风险点梳理</button></div></div><div class="message-box"><textarea id="researchFollowup" rows="1" placeholder="继续提问或补充研究需求，Enter 发送，Shift+Enter 换行"></textarea><button class="send" id="researchSend" type="button" aria-label="发送">➤</button></div></article>
+         <aside><article class="card" style="padding:12px 16px;margin-bottom:10px"><h3 style="margin:0">五维研究 <small>（结果随 run 保存）</small></h3><p class="muted" style="margin:2px 0 0" id="dimensionHint">五维先生成结构化小节；详细回答会读齐五维后再统一写作。</p></article><div class="dimension-list" id="dimensionList"></div></aside>
       </div>
+      <article class="card" style="margin-top:16px"><h3 style="margin:0 0 6px">待补证与后台补齐</h3><p class="muted" id="evidenceTaskSummary">正在读取补证任务…</p><div id="evidenceTaskList" class="dimension-list"></div></article>
       <p class="footer-note">研究结论仅供参考，不构成任何投资建议</p>
     </section>
 
@@ -159,10 +153,14 @@
             <div class="watch-search-box"><input id="watchSearchInput" type="search" autocomplete="off" placeholder="搜索股票名称、代码或拼音" aria-label="搜索股票" aria-controls="watchSearchResults" aria-expanded="false"><div id="watchSearchResults" class="watch-search-results" role="listbox" aria-label="股票搜索结果"></div></div>
             <input id="watchAddSymbol" type="hidden"><input id="watchAddName" type="hidden">
             <select id="watchAddStatus" aria-label="关注状态"><option value="holding">持仓中</option><option value="watching" selected>观望中</option><option value="researching">研究中</option><option value="cleared">已清仓</option></select>
-            <input id="watchAddReason" maxlength="1000" autocomplete="off" placeholder="填写关注理由" required>
+             <input id="watchAddReason" maxlength="1000" autocomplete="off" placeholder="填写关注理由" required>
+             <input id="watchAddPsychologicalPrice" type="number" min="0" step="0.0001" placeholder="心理价位（可选）">
+             <input id="watchAddPurchasePrice" type="number" min="0" step="0.0001" placeholder="实际买入价（可选）">
+             <input id="watchAddHoldingQuantity" type="number" min="0" step="1" placeholder="持仓数（可选）">
+             <input id="watchAddSellPrice" type="number" min="0" step="0.0001" placeholder="卖出价（可选）">
             <button class="btn primary" id="watchAddSubmit" type="submit" disabled>加入关注</button>
           </form>
-          <article class="card watch-table"><table><thead><tr><th><input id="watchSelectAll" type="checkbox" aria-label="选择当前列表全部股票"></th><th>股票 / 代码</th><th>最新价</th><th>日涨跌</th><th>状态</th><th>关注理由</th><th>行业 / 板块</th><th>最近更新</th><th>操作</th></tr></thead><tbody id="watchRows"><tr class="watch-loading"><td colspan="9">正在读取关注股票…</td></tr></tbody></table><div id="watchRecordCount" class="muted watch-record-count">正在读取关注股票…</div></article>
+          <article class="card watch-table"><table><thead><tr><th><input id="watchSelectAll" type="checkbox" aria-label="选择当前列表全部股票"></th><th>股票 / 代码</th><th>最新价</th><th>日涨跌</th><th>状态</th><th>关注理由</th><th>心理价 / 买入价 / 持仓</th><th>行业 / 板块</th><th>最近更新</th><th>操作</th></tr></thead><tbody id="watchRows"><tr class="watch-loading"><td colspan="10">正在读取关注股票…</td></tr></tbody></table><div id="watchRecordCount" class="muted watch-record-count">正在读取关注股票…</div></article>
         </div>
         <aside class="watch-side">
           <article class="card"><div class="card-title"><h3>关注概览 <span class="info">?</span></h3></div><div class="card-body watch-summary"><div class="summary-box"><span>我的关注</span><strong class="blue" id="watchTotalCount">—</strong></div><div class="summary-box"><span>持仓中</span><strong class="down" id="watchHoldingCount">—</strong></div><div class="summary-box"><span>观望中</span><strong class="orange" id="watchWatchingCount">—</strong></div><div class="summary-box"><span>研究中</span><strong class="blue" id="watchResearchingCount">—</strong></div></div></article>
@@ -189,15 +187,34 @@
         </aside></div>
       </div>
       <div class="review-pane" id="review-market">
-        <h2 style="font-size:18px">本周复盘（06.23 - 06.29）　<span class="muted" style="font-size:12px">数据截至 2025-06-29（周日）</span></h2>
-        <div class="review-grid"><div>
-          <article class="card"><div class="market-cards"><div class="market-card"><b>上证指数</b><strong class="up">3,426.18</strong><p class="up">+0.68%</p><canvas class="sparkline" data-color="#f3262d" data-points="18,30,26,40,29,33,41,38,47,49,58"></canvas><small>周涨跌 23.16 点</small></div><div class="market-card"><b>深证成指</b><strong class="up">10,894.21</strong><p class="up">+0.92%</p><canvas class="sparkline" data-color="#f3262d" data-points="20,34,27,40,31,38,45,41,49,51,60"></canvas><small>周涨跌 99.34 点</small></div><div class="market-card"><b>创业板指</b><strong class="up">2,268.67</strong><p class="up">+1.35%</p><canvas class="sparkline" data-color="#f3262d" data-points="18,39,29,44,36,42,48,44,54,55,64"></canvas><small>周涨跌 30.26 点</small></div><div class="market-card"><b>沪深300</b><strong class="up">3,959.88</strong><p class="up">+0.55%</p><canvas class="sparkline" data-color="#f3262d" data-points="20,31,25,38,29,36,42,39,48,50,57"></canvas><small>周涨跌 30.73 点</small></div><div class="market-card"><b>科创50</b><strong class="up">1,052.34</strong><p class="up">+1.42%</p><canvas class="sparkline" data-color="#f3262d" data-points="19,37,27,43,34,39,48,42,51,54,62"></canvas><small>周涨跌 14.72 点</small></div></div></article>
-          <div class="review-row"><article class="card"><div class="card-title"><h3>板块强弱</h3></div><div class="card-body two-cols"><div><b>涨幅TOP5</b><ol class="numbered"><li><span>军工装备 <b class="up" style="float:right">+5.62%</b></span></li><li><span>创新药 <b class="up" style="float:right">+4.38%</b></span></li><li><span>光伏设备 <b class="up" style="float:right">+3.92%</b></span></li><li><span>AI算力 <b class="up" style="float:right">+3.21%</b></span></li><li><span>半导体 <b class="up" style="float:right">+2.78%</b></span></li></ol></div><div><b class="down">跌幅TOP5</b><ol class="numbered"><li><span>贵金属 <b class="down" style="float:right">-3.21%</b></span></li><li><span>煤炭开采 <b class="down" style="float:right">-2.65%</b></span></li><li><span>航运港口 <b class="down" style="float:right">-2.18%</b></span></li><li><span>房地产开发 <b class="down" style="float:right">-1.89%</b></span></li><li><span>传统零售 <b class="down" style="float:right">-1.42%</b></span></li></ol></div></div></article><article class="card"><div class="card-title"><h3>市场结构总结</h3></div><div class="card-body" style="display:flex;align-items:center;gap:20px"><div class="donut-market"></div><div><p><i class="dot up"></i>上涨<br><b>2,532家（48.16%）</b></p><p style="color:#aeb6c3"><i class="dot"></i>平盘<br><b>316家（6.04%）</b></p><p><i class="dot down"></i>下跌<br><b>2,523家（45.80%）</b></p></div></div></article><article class="card"><div class="card-title"><h3>资金与风格</h3></div><div class="card-body"><table><tr><td>主力资金</td><td class="up">+186.72</td></tr><tr><td>北向资金</td><td class="up">+72.36</td></tr><tr><td>融资净买入</td><td class="up">+54.21</td></tr><tr><td>ETF净流入</td><td class="up">+38.65</td></tr></table><table style="margin-top:10px"><tr><td>成长风格</td><td class="up">+1.32%</td></tr><tr><td>均衡风格</td><td class="up">+0.73%</td></tr><tr><td>价值风格</td><td class="down">-0.28%</td></tr></table></div></article></div>
-          <div class="grid-2" style="margin-top:12px"><article class="card"><div class="card-title"><h3>本周核心事件</h3></div><div class="card-body"><table><tr><td>06.24</td><td>国务院常务会议：研究推动数字经济高质量发展相关举措</td><td><span class="pill green">偏正面</span></td></tr><tr><td>06.25</td><td>国家发改委：加快推动“两重两新”项目建设进度</td><td><span class="pill green">偏正面</span></td></tr><tr><td>06.26</td><td>美联储官员讲话：通胀仍高于目标，需保持耐心</td><td><span class="pill">中性</span></td></tr><tr><td>06.27</td><td>工信部：推动人工智能赋能制造业高质量发展</td><td><span class="pill green">偏正面</span></td></tr></table></div></article><article class="card line-panel"><div class="card-title"><h3>市场情绪与成交</h3></div><div class="card-body"><div style="display:flex;justify-content:space-around"><span>市场情绪<strong style="display:block;font-size:20px">58</strong></span><span>日均成交额<strong style="display:block;font-size:20px">12,460</strong></span><span>换手率中位数<strong style="display:block;font-size:20px">1.82%</strong></span></div><canvas id="marketLine"></canvas></div></article></div>
-          <article class="card" style="margin-top:12px"><div class="card-title"><h3>市场结论</h3></div><div class="card-body">本周A股整体震荡上行，结构性机会为主，政策面持续发力支撑市场信心，增量资金温和流入。市场情绪维持中性偏暖，板块方面，科技成长与部分政策受益方向表现较好，但高位题材分化加剧，轮动加快。整体来看，市场仍处于震荡修复阶段，建议保持均衡配置，关注业绩确定性与政策主线的共振机会。</div></article>
-        </div><aside class="stack"><article class="card"><div class="card-title"><h3>本周市场复盘概览</h3></div><div class="card-body"><canvas class="radar market-score" data-values="60,65,58,40,55" data-labels="赚钱效应,资金面,情绪面,风险水平,趋势强度"></canvas></div></article><article class="card"><div class="card-title"><h3>市场亮点</h3></div><div class="card-body"><ul class="bullet-list"><li>军工、创新药等方向表现活跃，板块轮动加快</li><li>北向资金本周净流入 72.36 亿元，连续 2 周净流入</li><li>AI算力、半导体保持较高热度</li><li>市场成交量温和放大，情绪保持中性偏暖</li></ul></div></article><article class="card"><div class="card-title"><h3>主要风险点</h3></div><div class="card-body"><ul class="bullet-list"><li>外部地缘政治不确定性仍存</li><li>部分高位题材股出现回调，分化加剧</li><li>美元指数反弹，对外资流动有一定影响</li><li>经济数据恢复节奏仍需观察</li></ul></div></article><article class="card"><div class="card-title"><h3>下周观察方向</h3></div><div class="card-body"><ul class="bullet-list"><li>关注7月政治局会议及重要政策信号</li><li>留意中报预告期个股业绩分化</li><li>观察北向资金流向与外资动态</li><li>关注美联储议息会议及外围市场走向</li></ul></div></article></aside></div>
+        <div class="page-title-row market-review-heading">
+          <div><h2 id="marketReviewTitle" style="font-size:18px;margin:0">本周市场复盘</h2><p class="muted" id="marketReviewStatus" style="margin:5px 0 0">正在读取有来源的市场复盘…</p></div>
+          <button class="btn small" id="refreshMarketReview" type="button">刷新候选事件</button>
+        </div>
+        <div class="market-review-source-strip" id="marketReviewSources" aria-label="复盘数据源状态"></div>
+        <div class="market-review-overview-grid">
+          <div>
+            <article class="card"><div class="card-title"><h3>主要指数</h3></div><div class="card-body"><div class="market-cards" id="marketReviewIndices"><p class="muted">正在读取 Tushare 指数行情…</p></div></div></article>
+            <div class="review-row market-review-summary-row">
+              <article class="card"><div class="card-title"><h3>板块强弱</h3></div><div class="card-body two-cols"><div><b>涨幅 TOP5</b><ol class="numbered" id="marketReviewSectorLeaders"><li class="muted">等待申万行业数据</li></ol></div><div><b class="down">跌幅 TOP5</b><ol class="numbered" id="marketReviewSectorLaggards"><li class="muted">等待申万行业数据</li></ol></div></div></article>
+              <article class="card"><div class="card-title"><h3>市场结构总览</h3></div><div class="card-body" id="marketReviewBreadth"><p class="muted">正在读取全市场涨跌数据…</p></div></article>
+              <article class="card"><div class="card-title"><h3>资金与风格</h3></div><div class="card-body" id="marketReviewFunds"><p class="muted">正在读取资金和风格数据…</p></div></article>
+            </div>
+          </div>
+          <aside>
+            <article class="card market-review-radar-card"><div class="card-title"><h3>本周市场复盘概述</h3></div><div class="card-body"><canvas class="radar market-score" id="marketReviewRadar" data-labels="赚钱效应,资金面,情绪面,风险水平,趋势强度" data-values="0,0,0,0,0"></canvas><p class="tiny" id="marketReviewRadarMethod">正在根据 Tushare 行情计算…</p></div></article>
+          </aside>
+        </div>
+        <div class="market-review-content-grid">
+          <article class="card"><div class="card-title"><h3>本周核心事件</h3></div><div class="card-body"><div class="evidence-review-list" id="marketReviewCoreEvents"><p class="muted">等待官方信息和公告…</p></div></div></article>
+          <div class="stack">
+            <article class="card"><div class="card-title"><h3>市场亮点</h3></div><div class="card-body"><div class="evidence-review-list" id="marketReviewHighlights"><p class="muted">等待有数据依据的结论…</p></div></div></article>
+            <article class="card"><div class="card-title"><h3>主要风险点</h3></div><div class="card-body"><div class="evidence-review-list" id="marketReviewRisks"><p class="muted">等待有数据依据的风险事件…</p></div></div></article>
+            <article class="card"><div class="card-title"><h3>下周观察方向</h3></div><div class="card-body"><div class="evidence-review-list" id="marketReviewDirections"><p class="muted">正在读取官方发布日程…</p></div></div></article>
+          </div>
+        </div>
+        <p class="footer-note">所有结论均保留来源、发布时间、原文链接和影响板块；标题与行情仅作为证据，不构成投资建议。</p>
       </div>
-      <p class="footer-note">演示数据，仅供参考</p>
     </section>
 
     <section class="page" id="page-profile">
@@ -211,7 +228,9 @@
 
 <div class="kline-backdrop" id="klineBackdrop" aria-hidden="true"></div>
 <nav class="mobile-nav" aria-label="移动端导航"><button class="active" data-page="today">今日</button><button data-page="score">评分</button><button data-page="research">AI研究</button><button data-page="watch">关注</button><button data-page="review">复盘</button><button data-page="profile">我的</button></nav>
-<div class="toast" id="toast" role="status">操作成功</div>
+  <div data-intent="analyst_expectations" hidden></div>
+  <div class="toast" id="toast" role="status">操作成功</div>
+  <script src="/static/qs-charts.js" defer></script>
   <script src="/static/high-fidelity-demo.js" defer></script>
 </body>
 </html>

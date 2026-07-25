@@ -14,6 +14,8 @@ from app.utils import json_dumps, utc_now, write_json
 
 class Database:
     SYSTEM_EDITOR_ID = "system-market-editor"
+    SCHEMA_BASELINE_MIGRATION = "0001_schema_baseline"
+    MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
     def __init__(self, path: Path, workspace_root: Path):
         self.path = Path(path)
@@ -30,6 +32,14 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.workspace_root.mkdir(parents=True, exist_ok=True)
         with self.connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    migration_id TEXT PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                )
+                """
+            )
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS users (
@@ -71,6 +81,10 @@ class Database:
                     thesis TEXT,
                     focus_status TEXT NOT NULL DEFAULT 'watching'
                         CHECK(focus_status IN ('holding', 'watching', 'researching', 'cleared')),
+                    psychological_price TEXT,
+                    purchase_price TEXT,
+                    holding_quantity INTEGER,
+                    sell_price TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, symbol)
@@ -951,7 +965,37 @@ class Database:
                 "TEXT NOT NULL DEFAULT 'watching' "
                 "CHECK(focus_status IN ('holding', 'watching', 'researching', 'cleared'))",
             )
+            self._ensure_column(connection, "watchlist", "psychological_price", "TEXT")
+            self._ensure_column(connection, "watchlist", "purchase_price", "TEXT")
+            self._ensure_column(connection, "watchlist", "holding_quantity", "INTEGER")
+            self._ensure_column(connection, "watchlist", "sell_price", "TEXT")
             self._backfill_stock_domains(connection)
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO schema_migrations(migration_id, applied_at)
+                VALUES (?, ?)
+                """,
+                (self.SCHEMA_BASELINE_MIGRATION, utc_now()),
+            )
+            self._apply_pending_migrations(connection)
+
+    def _apply_pending_migrations(self, connection: sqlite3.Connection) -> None:
+        """Apply forward-only SQL migrations after the legacy baseline schema exists."""
+        applied = {
+            str(row["migration_id"])
+            for row in connection.execute(
+                "SELECT migration_id FROM schema_migrations"
+            ).fetchall()
+        }
+        for path in sorted(self.MIGRATIONS_DIR.glob("*.sql")):
+            migration_id = path.stem
+            if migration_id in applied:
+                continue
+            connection.executescript(path.read_text(encoding="utf-8"))
+            connection.execute(
+                "INSERT INTO schema_migrations(migration_id, applied_at) VALUES (?, ?)",
+                (migration_id, utc_now()),
+            )
 
     @staticmethod
     def _ensure_column(
@@ -1184,6 +1228,42 @@ class Database:
         with self.connect() as connection:
             return self._row(connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
+    def set_user_phone(self, user_id: str, phone_e164: str) -> dict[str, Any]:
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE users
+                SET phone_e164 = ?, phone_verification_status = 'unverified',
+                    phone_verified_at = NULL
+                WHERE id = ?
+                """,
+                (phone_e164, user_id),
+            )
+        return self.get_user(user_id)  # type: ignore[return-value]
+
+    def create_payment_order_draft(
+        self, user_id: str, product_code: str
+    ) -> dict[str, Any]:
+        user = self.get_user(user_id)
+        if not user or not user.get("phone_e164"):
+            raise ValueError("phone_required")
+        order_id = str(uuid4())
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO payment_orders(
+                    id, user_id, provider, product_code, phone_e164, status,
+                    payment_enabled, created_at, updated_at
+                ) VALUES (?, ?, 'alipay', ?, ?, 'draft', 0, ?, ?)
+                """,
+                (order_id, user_id, product_code, user["phone_e164"], now, now),
+            )
+            row = connection.execute(
+                "SELECT * FROM payment_orders WHERE id = ?", (order_id,)
+            ).fetchone()
+        return self._row(row)  # type: ignore[return-value]
+
     @staticmethod
     def _session_token_hash(token: str) -> str:
         return hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -1323,6 +1403,10 @@ class Database:
         market: str | None,
         thesis: str | None,
         focus_status: str | None = None,
+        psychological_price: Any | None = None,
+        purchase_price: Any | None = None,
+        holding_quantity: int | None = None,
+        sell_price: Any | None = None,
     ) -> dict[str, Any]:
         now = utc_now()
         with self.connect() as connection:
@@ -1330,14 +1414,19 @@ class Database:
                 """
                 INSERT INTO watchlist(
                     user_id, symbol, name, market, thesis, focus_status,
+                    psychological_price, purchase_price, holding_quantity, sell_price,
                     created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, COALESCE(?, 'watching'), ?, ?)
+                VALUES (?, ?, ?, ?, ?, COALESCE(?, 'watching'), ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, symbol) DO UPDATE SET
                     name = excluded.name,
                     market = excluded.market,
                     thesis = COALESCE(excluded.thesis, watchlist.thesis),
                     focus_status = COALESCE(?, watchlist.focus_status),
+                    psychological_price = COALESCE(excluded.psychological_price, watchlist.psychological_price),
+                    purchase_price = COALESCE(excluded.purchase_price, watchlist.purchase_price),
+                    holding_quantity = COALESCE(excluded.holding_quantity, watchlist.holding_quantity),
+                    sell_price = COALESCE(excluded.sell_price, watchlist.sell_price),
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -1347,6 +1436,10 @@ class Database:
                     market,
                     thesis,
                     focus_status,
+                    str(psychological_price) if psychological_price is not None else None,
+                    str(purchase_price) if purchase_price is not None else None,
+                    holding_quantity,
+                    str(sell_price) if sell_price is not None else None,
                     now,
                     now,
                     focus_status,
@@ -2147,6 +2240,384 @@ class Database:
             item[key.removesuffix("_json")] = json.loads(raw) if raw else None
         return item
 
+    def create_ai_research_run(
+        self,
+        *,
+        run_id: str,
+        user_id: str,
+        conversation_id: str,
+        targets: list[dict[str, Any]],
+        question: str,
+        snapshot: dict[str, Any],
+        dimensions: dict[str, Any],
+    ) -> dict[str, Any]:
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO ai_research_runs(
+                    run_id, user_id, conversation_id, targets_json, question,
+                    status, detail_status, snapshot_json, dimensions_json,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 'running', 'idle', ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    user_id,
+                    conversation_id,
+                    json_dumps(targets),
+                    question.strip(),
+                    json_dumps(snapshot),
+                    json_dumps(dimensions),
+                    now,
+                    now,
+                ),
+            )
+        return self.get_ai_research_run(user_id, run_id)  # type: ignore[return-value]
+
+    def create_ai_research_submission(
+        self,
+        *,
+        user_id: str,
+        conversation_id: str,
+        idempotency_key: str,
+        request_fingerprint: str,
+        targets: list[dict[str, Any]],
+        question: str,
+        snapshot: dict[str, Any],
+        dimensions: dict[str, Any],
+        workspace_path: str | Path,
+    ) -> tuple[dict[str, Any], bool]:
+        """Atomically persist a research run, executable task and outbox record."""
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                """
+                SELECT * FROM ai_research_runs
+                WHERE user_id = ? AND idempotency_key = ?
+                """,
+                (user_id, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                item = self._ai_research_row(existing)
+                if item is None:
+                    raise RuntimeError("research idempotency lookup failed")
+                if item.get("request_fingerprint") != request_fingerprint:
+                    raise ValueError("idempotency_key_reused")
+                task = connection.execute(
+                    "SELECT id FROM research_tasks WHERE run_id = ?",
+                    (item["run_id"],),
+                ).fetchone()
+                if task is None:
+                    raise RuntimeError("research task is missing")
+                item["task_id"] = str(task["id"])
+                return item, True
+
+            run_id = str(uuid4())
+            task_id = str(uuid4())
+            connection.execute(
+                """
+                INSERT INTO runs(
+                    id, user_id, intent, model_tier, status, input_json,
+                    workspace_path, created_at
+                ) VALUES (?, ?, 'ai_research', 'deep', 'running', ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    user_id,
+                    json_dumps(
+                        {
+                            "conversation_id": conversation_id,
+                            "targets": targets,
+                            "question": question.strip(),
+                            "workflow": "five_dimensions_then_one_synthesis_v1",
+                        }
+                    ),
+                    str(workspace_path),
+                    now,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO ai_research_runs(
+                    run_id, user_id, conversation_id, targets_json, question,
+                    status, execution_status, detail_status, snapshot_json,
+                    dimensions_json, idempotency_key, request_fingerprint,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 'running', 'pending', 'idle', ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    user_id,
+                    conversation_id,
+                    json_dumps(targets),
+                    question.strip(),
+                    json_dumps(snapshot),
+                    json_dumps(dimensions),
+                    idempotency_key,
+                    request_fingerprint,
+                    now,
+                    now,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO research_tasks(
+                    id, run_id, user_id, task_kind, status, payload_json,
+                    available_at, created_at, updated_at
+                ) VALUES (?, ?, ?, 'main', 'pending', '{}', ?, ?, ?)
+                """,
+                (task_id, run_id, user_id, now, now, now),
+            )
+            connection.execute(
+                """
+                INSERT INTO research_task_outbox(id, task_id, stream_name, created_at)
+                VALUES (?, ?, 'qingshu:research', ?)
+                """,
+                (str(uuid4()), task_id, now),
+            )
+            row = connection.execute(
+                "SELECT * FROM ai_research_runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+        item = self._ai_research_row(row)
+        if item is None:
+            raise RuntimeError("research submission was not persisted")
+        item["task_id"] = task_id
+        return item, False
+
+    def list_pending_research_outbox(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT outbox.id AS outbox_id, outbox.task_id, outbox.stream_name,
+                    outbox.publish_attempt_count, task.status AS task_status
+                FROM research_task_outbox AS outbox
+                JOIN research_tasks AS task ON task.id = outbox.task_id
+                WHERE outbox.published_at IS NULL
+                  AND task.status IN ('pending', 'retry_wait')
+                ORDER BY outbox.created_at ASC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def mark_research_outbox_published(self, outbox_id: str) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE research_task_outbox
+                SET published_at = ?, publish_attempt_count = publish_attempt_count + 1,
+                    last_error = NULL
+                WHERE id = ? AND published_at IS NULL
+                """,
+                (utc_now(), outbox_id),
+            )
+
+    def record_research_outbox_failure(self, outbox_id: str, error: str) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE research_task_outbox
+                SET publish_attempt_count = publish_attempt_count + 1, last_error = ?
+                WHERE id = ? AND published_at IS NULL
+                """,
+                (error[:240], outbox_id),
+            )
+
+    def pending_research_outbox_count(self) -> int:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS count FROM research_task_outbox WHERE published_at IS NULL"
+            ).fetchone()
+        return int(row["count"])
+
+    def claim_research_task(
+        self, task_id: str, worker_id: str, lease_seconds: int = 300
+    ) -> dict[str, Any] | None:
+        now = datetime.now(timezone.utc)
+        lease_expires_at = (now + timedelta(seconds=lease_seconds)).isoformat(
+            timespec="seconds"
+        )
+        now_text = now.isoformat(timespec="seconds")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE research_tasks
+                SET status = 'leased', lease_owner = ?, lease_expires_at = ?,
+                    attempt_count = attempt_count + 1, updated_at = ?
+                WHERE id = ? AND status IN ('pending', 'retry_wait')
+                  AND available_at <= ?
+                """,
+                (worker_id, lease_expires_at, now_text, task_id, now_text),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM research_tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return self._research_task_row(row)
+
+    def finish_research_task(self, task_id: str, status: str, error: str | None = None) -> None:
+        if status not in {"completed", "failed", "cancelled", "expired"}:
+            raise ValueError("invalid terminal research task status")
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE research_tasks
+                SET status = ?, lease_owner = NULL, lease_expires_at = NULL,
+                    last_error = ?, updated_at = ?, finished_at = ?
+                WHERE id = ? AND status = 'leased'
+                """,
+                (status, error[:240] if error else None, now, now, task_id),
+            )
+
+    def get_research_task(self, task_id: str) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM research_tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return self._research_task_row(row)
+
+    @staticmethod
+    def _research_task_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        item = dict(row)
+        item["payload"] = json.loads(item.pop("payload_json") or "{}")
+        return item
+
+    def transition_ai_research_run(
+        self,
+        *,
+        user_id: str,
+        run_id: str,
+        expected_version: int,
+        allowed_execution_statuses: tuple[str, ...],
+        execution_status: str,
+    ) -> dict[str, Any] | None:
+        if not allowed_execution_statuses:
+            raise ValueError("allowed_execution_statuses is required")
+        placeholders = ", ".join("?" for _ in allowed_execution_statuses)
+        assignments = [
+            "execution_status = ?",
+            "version = version + 1",
+            "updated_at = ?",
+        ]
+        values: list[Any] = [execution_status, utc_now()]
+        if execution_status in {"completed", "failed"}:
+            assignments.append("status = ?")
+            values.append(execution_status)
+        values.extend(
+            [
+                run_id,
+                user_id,
+                expected_version,
+                *allowed_execution_statuses,
+            ]
+        )
+        with self.connect() as connection:
+            cursor = connection.execute(
+                f"""
+                UPDATE ai_research_runs SET {", ".join(assignments)}
+                WHERE run_id = ? AND user_id = ? AND version = ?
+                  AND execution_status IN ({placeholders})
+                """,
+                values,
+            )
+        if cursor.rowcount == 0:
+            return None
+        return self.get_ai_research_run(user_id, run_id)
+
+    def get_ai_research_run(
+        self, user_id: str, run_id: str
+    ) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM ai_research_runs
+                WHERE run_id = ? AND user_id = ?
+                """,
+                (run_id, user_id),
+            ).fetchone()
+        return self._ai_research_row(row)
+
+    def latest_ai_research_run(
+        self, user_id: str, conversation_id: str | None = None
+    ) -> dict[str, Any] | None:
+        where = "user_id = ?"
+        params: list[Any] = [user_id]
+        if conversation_id:
+            where += " AND conversation_id = ?"
+            params.append(conversation_id)
+        with self.connect() as connection:
+            row = connection.execute(
+                f"""
+                SELECT * FROM ai_research_runs
+                WHERE {where}
+                ORDER BY created_at DESC, rowid DESC
+                LIMIT 1
+                """,
+                params,
+            ).fetchone()
+        return self._ai_research_row(row)
+
+    def update_ai_research_run(
+        self,
+        *,
+        user_id: str,
+        run_id: str,
+        status: str | None = None,
+        detail_status: str | None = None,
+        dimensions: dict[str, Any] | None = None,
+        main_answer: str | None = None,
+        detailed_answer: str | None = None,
+        error: str | None = None,
+        finished: bool = False,
+    ) -> dict[str, Any] | None:
+        assignments = ["updated_at = ?"]
+        values: list[Any] = [utc_now()]
+        for column, value in (
+            ("status", status),
+            ("detail_status", detail_status),
+            ("dimensions_json", json_dumps(dimensions) if dimensions is not None else None),
+            ("main_answer", main_answer),
+            ("detailed_answer", detailed_answer),
+            ("error", error),
+        ):
+            if value is not None:
+                assignments.append(f"{column} = ?")
+                values.append(value)
+        if finished:
+            assignments.append("finished_at = ?")
+            values.append(utc_now())
+        values.extend((run_id, user_id))
+        with self.connect() as connection:
+            cursor = connection.execute(
+                f"""
+                UPDATE ai_research_runs SET {", ".join(assignments)}
+                WHERE run_id = ? AND user_id = ?
+                """,
+                values,
+            )
+        if cursor.rowcount == 0:
+            return None
+        return self.get_ai_research_run(user_id, run_id)
+
+    @staticmethod
+    def _ai_research_row(
+        row: sqlite3.Row | None,
+    ) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        item = dict(row)
+        item["targets"] = json.loads(item.pop("targets_json") or "[]")
+        item["snapshot"] = json.loads(item.pop("snapshot_json") or "{}")
+        item["dimensions"] = json.loads(item.pop("dimensions_json") or "{}")
+        return item
+
     def list_user_runs(
         self, user_id: str, limit: int = 500
     ) -> list[dict[str, Any]]:
@@ -2364,6 +2835,28 @@ class Database:
         if not market_date:
             return
         with self.connect() as connection:
+            existing = connection.execute(
+                """
+                SELECT payload_json
+                FROM market_breadth_snapshots
+                WHERE market_date = ?
+                """,
+                (market_date,),
+            ).fetchone()
+            if existing is not None:
+                previous = json.loads(existing["payload_json"])
+                previous_turnover = (previous.get("turnover") or {}).get(
+                    "total_amount_cny"
+                )
+                incoming_turnover = (payload.get("turnover") or {}).get(
+                    "total_amount_cny"
+                )
+                if (
+                    previous_turnover is not None
+                    and incoming_turnover is not None
+                    and float(incoming_turnover) < float(previous_turnover)
+                ):
+                    return
             connection.execute(
                 """
                 INSERT INTO market_breadth_snapshots(
@@ -2560,6 +3053,23 @@ class Database:
             item["summary"] = json.loads(raw_summary) if raw_summary else None
             items.append(item)
         return items
+
+    def latest_background_job(self, job_name: str) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM background_job_runs
+                WHERE job_name = ?
+                ORDER BY started_at DESC, rowid DESC LIMIT 1
+                """,
+                (job_name,),
+            ).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        raw_summary = item.pop("summary_json")
+        item["summary"] = json.loads(raw_summary) if raw_summary else None
+        return item
 
     def save_data_health_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
         snapshot_id = str(uuid4())
@@ -3354,6 +3864,177 @@ class Database:
                 parameters,
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def save_market_review_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
+        snapshot_id = str(snapshot.get("id") or uuid4())
+        generated_at = str(snapshot.get("generated_at") or utc_now())
+        conclusions = snapshot.get("conclusions") or {}
+        rows = []
+        for section in (
+            "core_events",
+            "highlights",
+            "risks",
+            "watch_directions",
+        ):
+            for ordinal, item in enumerate(conclusions.get(section) or [], start=1):
+                rows.append(
+                    (
+                        str(item.get("id") or uuid4()),
+                        snapshot_id,
+                        section,
+                        ordinal,
+                        str(item["text"]),
+                        str(item["source"]),
+                        item.get("published_at"),
+                        str(item["url"]),
+                        json_dumps(item.get("affected_sectors") or []),
+                        json_dumps(item.get("evidence_ids") or []),
+                        generated_at,
+                    )
+                )
+        with self.connect() as connection:
+            existing = connection.execute(
+                """
+                SELECT id FROM market_review_snapshots
+                WHERE period_start = ? AND period_end = ? AND status = ?
+                """,
+                (
+                    snapshot["period_start"],
+                    snapshot["period_end"],
+                    snapshot["status"],
+                ),
+            ).fetchone()
+            if existing is not None:
+                snapshot_id = str(existing["id"])
+                connection.execute(
+                    "DELETE FROM market_review_conclusions WHERE snapshot_id = ?",
+                    (snapshot_id,),
+                )
+                rows = [
+                    (row[0], snapshot_id, *row[2:])
+                    for row in rows
+                ]
+            connection.execute(
+                """
+                INSERT INTO market_review_snapshots(
+                    id, period_start, period_end, status, generation_mode,
+                    source_status_json, metrics_json, generated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(period_start, period_end, status) DO UPDATE SET
+                    generation_mode = excluded.generation_mode,
+                    source_status_json = excluded.source_status_json,
+                    metrics_json = excluded.metrics_json,
+                    generated_at = excluded.generated_at
+                """,
+                (
+                    snapshot_id,
+                    snapshot["period_start"],
+                    snapshot["period_end"],
+                    snapshot["status"],
+                    snapshot.get("generation_mode") or "deterministic_extract",
+                    json_dumps(snapshot.get("source_status") or {}),
+                    json_dumps(snapshot.get("metrics") or {}),
+                    generated_at,
+                ),
+            )
+            resolved = connection.execute(
+                """
+                SELECT id FROM market_review_snapshots
+                WHERE period_start = ? AND period_end = ? AND status = ?
+                """,
+                (
+                    snapshot["period_start"],
+                    snapshot["period_end"],
+                    snapshot["status"],
+                ),
+            ).fetchone()
+            if resolved is None:
+                raise RuntimeError("市场复盘快照主记录保存失败")
+            snapshot_id = str(resolved["id"])
+            rows = [(row[0], snapshot_id, *row[2:]) for row in rows]
+            connection.execute(
+                "DELETE FROM market_review_conclusions WHERE snapshot_id = ?",
+                (snapshot_id,),
+            )
+            if rows:
+                connection.executemany(
+                    """
+                    INSERT INTO market_review_conclusions(
+                        id, snapshot_id, section, ordinal, text, source,
+                        published_at, url, affected_sectors_json,
+                        evidence_ids_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows,
+                )
+        saved = self.get_market_review_snapshot(
+            period_start=str(snapshot["period_start"]),
+            period_end=str(snapshot["period_end"]),
+            status=str(snapshot["status"]),
+        )
+        if saved is None:
+            raise RuntimeError("市场复盘快照保存失败")
+        return saved
+
+    def get_market_review_snapshot(
+        self,
+        *,
+        period_start: str | None = None,
+        period_end: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any] | None:
+        clauses = []
+        parameters: list[Any] = []
+        if period_start:
+            clauses.append("period_start = ?")
+            parameters.append(period_start)
+        if period_end:
+            clauses.append("period_end = ?")
+            parameters.append(period_end)
+        if status:
+            clauses.append("status = ?")
+            parameters.append(status)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self.connect() as connection:
+            row = connection.execute(
+                f"""
+                SELECT * FROM market_review_snapshots{where}
+                ORDER BY period_end DESC,
+                    CASE status WHEN 'formal' THEN 0 ELSE 1 END,
+                    generated_at DESC
+                LIMIT 1
+                """,
+                parameters,
+            ).fetchone()
+            if row is None:
+                return None
+            conclusion_rows = connection.execute(
+                """
+                SELECT * FROM market_review_conclusions
+                WHERE snapshot_id = ?
+                ORDER BY section, ordinal
+                """,
+                (row["id"],),
+            ).fetchall()
+        result = dict(row)
+        result["source_status"] = json.loads(result.pop("source_status_json") or "{}")
+        result["metrics"] = json.loads(result.pop("metrics_json") or "{}")
+        result["conclusions"] = {
+            "core_events": [],
+            "highlights": [],
+            "risks": [],
+            "watch_directions": [],
+        }
+        for conclusion_row in conclusion_rows:
+            item = dict(conclusion_row)
+            item["affected_sectors"] = json.loads(
+                item.pop("affected_sectors_json") or "[]"
+            )
+            item["evidence_ids"] = json.loads(
+                item.pop("evidence_ids_json") or "[]"
+            )
+            result["conclusions"][item["section"]].append(item)
+        return result
 
     def save_sentiment_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
         snapshot_id = str(uuid4())

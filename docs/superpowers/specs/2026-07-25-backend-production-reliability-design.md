@@ -12,7 +12,7 @@
 
 Docker Compose 新增 Redis 与 `qingshu-worker`。API 服务在同一 SQLite 事务中创建研究 run、写入任务记录和 outbox 记录；投递 Redis 仅是加速路径。worker 消费 Redis Stream，并在启动和轮询时扫描未投递或超时中的 SQLite 任务，保证 Redis 故障或进程重启后任务仍可恢复。
 
-任务记录具有 `pending`、`running`、`retry_wait`、`completed`、`failed`、`cancelled`、`expired` 状态。每次状态变更使用 run 的整数版本号和期望旧状态进行 compare-and-set；不满足条件即返回冲突而不覆盖结果。创建研究任务要求客户端提供 `Idempotency-Key`，键在用户范围内绑定请求摘要；同键同请求返回原 run，不同请求返回冲突。
+任务记录具有 `pending`、`running`、`retry_wait`、`completed`、`failed`、`cancelled`、`expired` 状态。由于既有 `ai_research_runs.status` 的 CHECK 枚举不能安全扩展，新状态机使用新增的 `execution_status` 字段；公开 API 以该字段作为任务状态，旧 `status` 仅为旧调用方保留。每次状态变更使用 run 的整数版本号和期望旧状态进行 compare-and-set；不满足条件即返回冲突而不覆盖结果。创建研究任务要求客户端提供 `Idempotency-Key`，键在用户范围内绑定请求摘要；同键同请求返回原 run，不同请求返回冲突。
 
 每个用户同一时间最多一个运行中的 AI 研究任务。默认单 run 最大三次尝试；模型成本达到 per-run 或 per-user rolling-window 预算时，在调用前拒绝或取消任务。worker 在每一步和模型调用前检查取消标记、尝试次数、运行时限及预算。模型和供应商调用写入审计记录，但日志只保留类型、耗时、状态、模型、用量与脱敏错误摘要，不写入密钥、Cookie、完整提示词或用户持仓。
 

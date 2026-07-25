@@ -1007,7 +1007,7 @@ window.QSKlineConfig={
     adjust:'qfq'
   },window.QSKlineConfig||{});
   var periodNames={'1m':'分时','1d':'日K','1w':'周K','1M':'月K','1Y':'年K'};
-  var klineState={symbol:klineConfig.symbol,period:'1d',data:[],loading:false,meta:{},requestSequence:0,visibleBars:null,panOffset:0,statusText:''};
+  var klineState={symbol:klineConfig.symbol,period:'1d',data:[],loading:false,meta:{},requestSequence:0,visibleBars:null,panOffset:0,crosshair:null,statusText:''};
   function normalizeKlines(payload){
     var source=payload&&payload.data?payload.data:payload;
     if(source&&source.items)source=source.items;
@@ -1149,6 +1149,42 @@ window.QSKlineConfig={
     });
   });
   window.addEventListener('mouseup',function(){if(klineDrag&&klineDrag.moved)priceChart();klineDrag=null});
+  function chartCtx(cv){var r=window.devicePixelRatio||1,c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return {c:c,w:cv.clientWidth,h:cv.clientHeight}}
+  function redrawKlineWithCrosshair(){priceChart();volumeChart();drawKlineCrosshair()}
+  function drawKlineCrosshair(){
+    var st=klineState.crosshair;if(!st||!klineState.data.length)return;
+    var rows=visibleKlineRows();if(!rows.length)return;
+    var i=Math.max(0,Math.min(rows.length-1,st.index)),row=rows[i];
+    var pcv=$('#priceChart');if(!pcv||!pcv.offsetParent)return;
+    var s=chartCtx(pcv),c=s.c,w=s.w,h=s.h,p={l:48,r:12,t:12,b:25},plotW=w-p.l-p.r,plotH=h-p.t-p.b,step=plotW/rows.length,x=p.l+step*(i+.5);
+    var high=Math.max.apply(null,rows.map(function(r2){return r2.high})),low=Math.min.apply(null,rows.map(function(r2){return r2.low})),margin=(high-low)*.08||1;high+=margin;low-=margin;var range=high-low;
+    c.setLineDash([4,3]);c.strokeStyle='#8b99ad';c.lineWidth=1;
+    c.beginPath();c.moveTo(x,p.t);c.lineTo(x,h-p.b);c.stroke();
+    var my=Math.max(p.t,Math.min(h-p.b,st.y||p.t)),priceAtY=high-(my-p.t)/plotH*range;
+    c.beginPath();c.moveTo(p.l,my);c.lineTo(w-p.r,my);c.stroke();c.setLineDash([]);
+    c.font='10px Microsoft YaHei';c.textAlign='right';c.textBaseline='middle';
+    var priceText=priceAtY.toFixed(2),ptw=c.measureText(priceText).width;
+    c.fillStyle='#526680';c.fillRect(w-p.r-ptw-8,my-8,ptw+8,16);c.fillStyle='#fff';c.fillText(priceText,w-p.r-4,my);
+    var allRows=klineState.data,startIdx=allRows.length-(klineState.panOffset||0)-rows.length,prev=allRows[startIdx+i-1],prevClose=prev?prev.close:row.open,chg=prevClose?(row.close-prevClose)/prevClose*100:0,up=chg>=0;
+    var lines=[String(row.time).slice(0,10),'开 '+row.open.toFixed(2)+'　高 '+row.high.toFixed(2),'低 '+row.low.toFixed(2)+'　收 '+row.close.toFixed(2),'涨跌 '+(up?'+':'')+chg.toFixed(2)+'%','量 '+numberText(row.volume/1000000,2)+' 万手'];
+    var bw=Math.max.apply(null,lines.map(function(t){return c.measureText(t).width}))+16,bx=p.l+8,by=p.t+8,bh=lines.length*15+10;
+    c.fillStyle='rgba(255,255,255,.94)';c.fillRect(bx,by,bw,bh);c.strokeStyle='#d5e0ef';c.strokeRect(bx+.5,by+.5,bw,bh);
+    c.textAlign='left';lines.forEach(function(t,li){c.fillStyle=li===3?(up?CHART_UP_RED:CHART_DOWN_GREEN):'#243957';c.fillText(t,bx+8,by+12+li*15)});
+    var vcv=$('#volumeChart');
+    if(vcv&&vcv.offsetParent){var vs=chartCtx(vcv),vc=vs.c;vc.strokeStyle='#8b99ad';vc.setLineDash([4,3]);vc.lineWidth=1;vc.beginPath();vc.moveTo(x,0);vc.lineTo(x,vs.h);vc.stroke();vc.setLineDash([])}
+  }
+  var klineCrossRaf=0;
+  $('#priceChart').addEventListener('mousemove',function(event){
+    if(klineDrag||!klineState.data.length)return;
+    var rect=this.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top,rows=visibleKlineRows();if(!rows.length)return;
+    var step=(rect.width-48-12)/rows.length,index=Math.max(0,Math.min(rows.length-1,Math.round((x-48)/step-.5)));
+    klineState.crosshair={index:index,y:y};
+    if(klineCrossRaf)return;
+    klineCrossRaf=requestAnimationFrame(function(){klineCrossRaf=0;redrawKlineWithCrosshair()});
+  });
+  $('#priceChart').addEventListener('mouseleave',function(){
+    if(!klineState.crosshair)return;klineState.crosshair=null;priceChart();volumeChart();
+  });
   $('#klineExpand').addEventListener('click',function(){toggleKlineExpand()});
   $('#klineBackdrop').addEventListener('click',function(){toggleKlineExpand(false)});
   document.addEventListener('keydown',function(event){if(event.key==='Escape')toggleKlineExpand(false)});

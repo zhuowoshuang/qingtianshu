@@ -26,7 +26,7 @@ window.QSCharts=(function(){
     function annotate(vals,color,out){
       c.font='10px Microsoft YaHei';vals.forEach(function(v,i){
         if(!Number.isFinite(v)||v===0)return;
-        var rr=out?r*v/100+12:Math.max(10,r*v/100-12),pnt=point(i,rr),a=Math.cos(-Math.PI/2+i*Math.PI*2/n),txt=String(Math.round(v)),tw=c.measureText(txt).width;
+        var rrOut=r*v/100+12,rr=out?(rrOut>r+9?Math.max(10,r*v/100-12):rrOut):Math.max(10,r*v/100-12),pnt=point(i,rr),a=Math.cos(-Math.PI/2+i*Math.PI*2/n),txt=String(Math.round(v)),tw=c.measureText(txt).width;
         c.textAlign=a>.3?'left':a<-.3?'right':'center';
         var lx=pnt[0];if(c.textAlign==='left')lx=Math.max(6,Math.min(lx,w-6-tw));else if(c.textAlign==='right')lx=Math.min(w-6,Math.max(lx,6+tw));else lx=Math.max(6+tw/2,Math.min(w-6-tw/2,lx));
         var ly=Math.max(10,Math.min(h-10,pnt[1]));

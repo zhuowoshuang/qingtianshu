@@ -23,6 +23,18 @@ window.QSCharts=(function(){
     c.textAlign='center';
     function area(vals,color,fill){c.beginPath();vals.forEach(function(v,i){var pnt=point(i,r*v/100);i?c.lineTo(pnt[0],pnt[1]):c.moveTo(pnt[0],pnt[1])});c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=color;c.lineWidth=2;c.stroke();vals.forEach(function(v,i){var pnt=point(i,r*v/100);c.fillStyle=color;c.beginPath();c.arc(pnt[0],pnt[1],2.4,0,Math.PI*2);c.fill()})}
     if(values2)area(values2,colors.compare,'rgba(16,162,93,.07)');area(values,colors.primary,'rgba(23,104,239,.11)')
+    function annotate(vals,color,out){
+      c.font='10px Microsoft YaHei';vals.forEach(function(v,i){
+        if(!Number.isFinite(v)||v===0)return;
+        var rr=out?r*v/100+12:Math.max(10,r*v/100-12),pnt=point(i,rr),a=Math.cos(-Math.PI/2+i*Math.PI*2/n),txt=String(Math.round(v)),tw=c.measureText(txt).width;
+        c.textAlign=a>.3?'left':a<-.3?'right':'center';
+        var lx=pnt[0];if(c.textAlign==='left')lx=Math.max(6,Math.min(lx,w-6-tw));else if(c.textAlign==='right')lx=Math.min(w-6,Math.max(lx,6+tw));else lx=Math.max(6+tw/2,Math.min(w-6-tw/2,lx));
+        var ly=Math.max(10,Math.min(h-10,pnt[1]));
+        c.fillStyle=color;c.fillText(txt,lx,ly);
+      });
+    }
+    if(values2)annotate(values2,colors.compare,false);annotate(values,colors.primary,true);
+    c.textAlign='center';
   }
   return {colors:colors,setup:setup,line:line,radar:radar};
 })();

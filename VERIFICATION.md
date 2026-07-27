@@ -460,6 +460,9 @@
 
 - `python -m pytest tests/test_production_operations.py tests/test_deployment_configuration.py -q`
   ：5 passed；存在 1 条已知 `StarletteDeprecationWarning`。
+- `python -m pytest -q`：完整测试推进到 100%，无失败；9 项 PostgreSQL 条件集成
+  用例因未向该进程注入 `TEST_POSTGRES_URL` 显示为 skipped。真实 PostgreSQL
+  迁移、事务和导入测试已在隔离的 `postgres:16.4-bookworm` 容器中单独通过。
 - `python -m compileall -q app scripts`：通过。
 - `POSTGRES_PASSWORD=<进程内临时值> docker compose config --quiet`：通过。未设置
   密码时真实结果为按设计快速失败，不回退 SQLite。

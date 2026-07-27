@@ -456,3 +456,22 @@
 - 更多美股公司 CIK、官方财务和同行样本覆盖；
 - 价格规则的跨市场/跨制度稳健性、事件与基本面联合校准、交易成本模拟和持续漂移监控；
 - 自动交易和任何收益承诺。
+# 2026-07-27 生产拓扑与发布前验证（Asia/Shanghai）
+
+- `python -m pytest tests/test_production_operations.py tests/test_deployment_configuration.py -q`
+  ：5 passed；存在 1 条已知 `StarletteDeprecationWarning`。
+- `python -m compileall -q app scripts`：通过。
+- `POSTGRES_PASSWORD=<进程内临时值> docker compose config --quiet`：通过。未设置
+  密码时真实结果为按设计快速失败，不回退 SQLite。
+- 三个 PowerShell 运维脚本通过 AST 语法解析。
+- `git diff --check`：通过。
+- 本地完整 Compose：PostgreSQL、Redis、Web、Worker、Nginx、cloudflared 均为
+  healthy，迁移 head 为 `0011_worker_heartbeats`。
+- 临时 HTTPS
+  `https://deaf-controversial-rise-refinance.trycloudflare.com` 执行
+  `scripts/production_smoke.py`：6/6 通过，覆盖 health、readiness、页面、
+  A 股搜索、评分卡和今日观察日期。
+- SQLite 到真实 PostgreSQL 导入：65 张表行数一致；第二次导入新增 0 行；
+  源 SHA-256 为
+  `75d6358471f75b5aadfa0445aef4c7c16992e8c903fda68e555bb7ee3f5fe682`。
+- 腾讯云服务器发布尚待账号 MFA 扫码；此项完成前不得将服务器部署标记为完成。

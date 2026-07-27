@@ -30,6 +30,9 @@ dev = [
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+  "postgres: requires a real PostgreSQL service",
+]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

@@ -46,6 +46,14 @@ class Database:
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.workspace_root.mkdir(parents=True, exist_ok=True)
+        if self.runtime.backend == "postgresql":
+            from app.migrations.runner import MigrationRunner
+
+            MigrationRunner(self.runtime.database_url).apply_all()
+            with self.connect() as connection:
+                self._supersede_duplicate_data_refresh_tasks(connection)
+                self._backfill_watchlist_items_v2(connection)
+            return
         with self.connect() as connection:
             connection.execute(
                 """
@@ -2631,8 +2639,16 @@ class Database:
     ) -> tuple[dict[str, Any], bool]:
         """Atomically persist a research run, executable task and outbox record."""
         now = utc_now()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self.transaction(write=True) as connection:
+            if self.runtime.backend == "postgresql":
+                connection.execute(
+                    """
+                    SELECT pg_advisory_xact_lock(
+                        hashtextextended(?, 0)
+                    )
+                    """,
+                    (f"research:{user_id}:{idempotency_key}",),
+                )
             existing = connection.execute(
                 """
                 SELECT * FROM ai_research_runs
@@ -2818,8 +2834,16 @@ class Database:
             raise ValueError("data_refresh_idempotency_key_required")
         now = utc_now()
         payload_json = json_dumps(payload)
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self.transaction(write=True) as connection:
+            if self.runtime.backend == "postgresql":
+                connection.execute(
+                    """
+                    SELECT pg_advisory_xact_lock(
+                        hashtextextended(?, 0)
+                    )
+                    """,
+                    (f"data-refresh:{idempotency_key}",),
+                )
             existing = connection.execute(
                 """
                 SELECT * FROM data_refresh_tasks
@@ -3024,8 +3048,7 @@ class Database:
             + timedelta(seconds=max(0, int(delay_seconds)))
         ).isoformat(timespec="seconds")
         now = utc_now()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self.transaction(write=True) as connection:
             row = connection.execute(
                 """
                 SELECT attempt_count, max_attempts FROM data_refresh_tasks
@@ -3068,8 +3091,7 @@ class Database:
 
     def reclaim_expired_data_refresh_tasks(self) -> int:
         now = utc_now()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self.transaction(write=True) as connection:
             rows = connection.execute(
                 """
                 SELECT id FROM data_refresh_tasks
@@ -3347,13 +3369,18 @@ class Database:
     def expire_timed_out_research_tasks(self) -> int:
         now = utc_now()
         with self.connect() as connection:
+            timeout_predicate = (
+                "created_at + make_interval(secs => timeout_seconds) <= ?"
+                if self.runtime.backend == "postgresql"
+                else "julianday(created_at) + (timeout_seconds / 86400.0) "
+                "<= julianday(?)"
+            )
             rows = connection.execute(
-                """
+                f"""
                 SELECT id, run_id
                 FROM research_tasks
                 WHERE status IN ('pending', 'leased', 'retry_wait')
-                  AND julianday(created_at) + (timeout_seconds / 86400.0)
-                      <= julianday(?)
+                  AND {timeout_predicate}
                 """,
                 (now,),
             ).fetchall()

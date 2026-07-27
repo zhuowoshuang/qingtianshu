@@ -30,3 +30,13 @@ def test_postgres_sql_adapter_preserves_escaped_single_quote() -> None:
     assert adapt_sql("SELECT 'it''s ?' AS literal WHERE id = ?") == (
         "SELECT 'it''s ?' AS literal WHERE id = %s"
     )
+
+
+def test_postgres_sql_adapter_replaces_sqlite_rowid_only_outside_literals() -> None:
+    assert adapt_sql(
+        "SELECT 'rowid' AS label FROM runs "
+        "ORDER BY runs.created_at DESC, runs.rowid DESC"
+    ) == (
+        "SELECT 'rowid' AS label FROM runs "
+        "ORDER BY runs.created_at DESC, runs.ctid DESC"
+    )

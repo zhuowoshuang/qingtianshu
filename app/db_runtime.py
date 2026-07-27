@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
+from datetime import date, datetime
 from pathlib import Path
+import re
 import sqlite3
 from threading import Lock
 from typing import Any, Literal
@@ -11,6 +13,21 @@ from psycopg_pool import ConnectionPool
 
 
 Backend = Literal["sqlite", "postgresql"]
+
+
+def _adapt_insert_or_ignore(sql: str) -> str:
+    if not re.search(r"\bINSERT\s+OR\s+IGNORE\s+INTO\b", sql, re.IGNORECASE):
+        return sql
+    translated = re.sub(
+        r"\bINSERT\s+OR\s+IGNORE\s+INTO\b",
+        "INSERT INTO",
+        sql,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    terminator = ";" if translated.rstrip().endswith(";") else ""
+    body = translated.rstrip().removesuffix(";").rstrip()
+    return f"{body} ON CONFLICT DO NOTHING{terminator}"
 
 
 def adapt_sql(sql: str) -> str:
@@ -75,12 +92,26 @@ def adapt_sql(sql: str) -> str:
         elif char == '"':
             output.append(char)
             in_double_quote = True
+        elif (
+            sql[index : index + 5].lower() == "rowid"
+            and (index == 0 or not (sql[index - 1].isalnum() or sql[index - 1] == "_"))
+            and (
+                index + 5 == len(sql)
+                or not (
+                    sql[index + 5].isalnum()
+                    or sql[index + 5] == "_"
+                )
+            )
+        ):
+            output.append("ctid")
+            index += 5
+            continue
         elif char == "?":
             output.append("%s")
         else:
             output.append(char)
         index += 1
-    return "".join(output)
+    return _adapt_insert_or_ignore("".join(output))
 
 
 class PostgresConnection:
@@ -88,16 +119,56 @@ class PostgresConnection:
         self._connection = connection
 
     def execute(self, sql: str, params: Any = None):
-        return self._connection.execute(adapt_sql(sql), params)
+        if sql.strip().rstrip(";").upper() == "BEGIN IMMEDIATE":
+            return PostgresCursor(self._connection.execute("SELECT 1"))
+        return PostgresCursor(self._connection.execute(adapt_sql(sql), params))
 
     def executemany(self, sql: str, params_seq: Any):
-        return self._connection.executemany(adapt_sql(sql), params_seq)
+        return PostgresCursor(
+            self._connection.executemany(adapt_sql(sql), params_seq)
+        )
 
     def executescript(self, sql: str):
         return self._connection.execute(sql)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._connection, name)
+
+
+def _normalize_postgres_value(value: Any) -> Any:
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return value
+
+
+def _normalize_postgres_row(row: Any) -> Any:
+    if isinstance(row, dict):
+        return {
+            key: _normalize_postgres_value(value)
+            for key, value in row.items()
+        }
+    return row
+
+
+class PostgresCursor:
+    def __init__(self, cursor: Any):
+        self._cursor = cursor
+
+    def fetchone(self):
+        return _normalize_postgres_row(self._cursor.fetchone())
+
+    def fetchall(self):
+        return [
+            _normalize_postgres_row(row)
+            for row in self._cursor.fetchall()
+        ]
+
+    def __iter__(self):
+        for row in self._cursor:
+            yield _normalize_postgres_row(row)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._cursor, name)
 
 
 class _SQLiteConnectionContext(AbstractContextManager[sqlite3.Connection]):

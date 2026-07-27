@@ -25,6 +25,7 @@ def test_initialize_records_idempotent_schema_baseline(tmp_path):
         "0008_public_data_refresh_tasks",
         "0009_portfolio_ledger_contract",
         "0010_ai_research_workflows",
+        "0011_worker_heartbeats",
     ]
 
 

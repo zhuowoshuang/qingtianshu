@@ -23,7 +23,7 @@ def test_empty_postgres_reaches_unique_head() -> None:
 
     applied = runner.apply_all()
 
-    assert applied == [runner.expected_head]
+    assert applied == [path.stem for path in runner.paths]
     assert runner.current_head() == runner.expected_head
     assert runner.apply_all() == []
 

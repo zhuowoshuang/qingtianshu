@@ -70,3 +70,20 @@ def test_readiness_checks_database_schema_and_local_redis_policy(client) -> None
         "status": "ready",
         "checks": {"database": True, "schema": True, "redis": True},
     }
+
+
+def test_readiness_rejects_stale_migration_head(client) -> None:
+    database = client.app.state.database
+    with database.connect() as connection:
+        connection.execute(
+            """
+            DELETE FROM schema_migrations
+            WHERE migration_id = ?
+            """,
+            (database.expected_schema_head(),),
+        )
+
+    response = client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.json()["checks"]["schema"] is False

@@ -43,6 +43,16 @@ class Database:
     def transaction(self, *, write: bool = False):
         return self.runtime.connect(write=write)
 
+    def expected_schema_head(self) -> str:
+        if self.runtime.backend == "postgresql":
+            from app.migrations.runner import MigrationRunner
+
+            return MigrationRunner(self.runtime.database_url).expected_head
+        paths = sorted(self.MIGRATIONS_DIR.glob("*.sql"))
+        if not paths:
+            return self.SCHEMA_BASELINE_MIGRATION
+        return paths[-1].stem
+
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.workspace_root.mkdir(parents=True, exist_ok=True)

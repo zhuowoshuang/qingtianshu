@@ -9,6 +9,7 @@ import pytest
 from app.db import Database
 from app.db_runtime import DatabaseRuntime
 from app.migrations.runner import MigrationRunner
+from app.services.worker_heartbeat import WorkerHeartbeat
 
 
 pytestmark = pytest.mark.postgres
@@ -123,3 +124,12 @@ def test_postgres_expires_timed_out_research_task(tmp_path) -> None:
 
     assert database.expire_timed_out_research_tasks() == 1
     assert database.get_research_task(run["task_id"])["status"] == "expired"
+
+
+def test_postgres_worker_heartbeat_is_queryable(tmp_path) -> None:
+    database = postgres_database(tmp_path)
+    heartbeat = WorkerHeartbeat(database)
+
+    heartbeat.record("postgres-worker", state="idle", successful=True)
+
+    assert heartbeat.is_fresh("postgres-worker", max_age_seconds=15) is True

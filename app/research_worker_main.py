@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+import signal
 import socket
 import time
 
@@ -15,6 +15,7 @@ from app.services.data_refresh_queue import (
     RecoverableDataRefreshError,
 )
 from app.services.research_worker import RecoverableResearchError, ResearchWorker
+from app.services.worker_heartbeat import WorkerHeartbeat
 
 
 def main() -> None:
@@ -78,13 +79,30 @@ def main() -> None:
         worker_id,
         execute_data_refresh,
     )
-    heartbeat = Path("/tmp/qingshu-worker.heartbeat")
-    while True:
-        research_processed = worker.run_once()
-        data_processed = data_worker.run_once()
-        heartbeat.touch()
-        if research_processed == 0 and data_processed == 0:
-            time.sleep(0.1)
+    heartbeat = WorkerHeartbeat(application.state.database)
+    stopping = False
+
+    def request_stop(_signum, _frame) -> None:
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+    heartbeat.record(worker_id, state="starting")
+    try:
+        while not stopping:
+            research_processed = worker.run_once()
+            data_processed = data_worker.run_once()
+            processed = research_processed + data_processed
+            heartbeat.record(
+                worker_id,
+                state="working" if processed else "idle",
+                successful=processed > 0,
+            )
+            if processed == 0:
+                time.sleep(0.1)
+    finally:
+        heartbeat.record(worker_id, state="stopped")
 
 
 if __name__ == "__main__":

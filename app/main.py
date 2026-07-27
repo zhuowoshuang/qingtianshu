@@ -1410,8 +1410,9 @@ def create_app(
                 migration = connection.execute(
                     """
                     SELECT 1 FROM schema_migrations
-                    WHERE migration_id = '0007_research_task_observability'
-                    """
+                    WHERE migration_id = ?
+                    """,
+                    (database.expected_schema_head(),),
                 ).fetchone()
                 checks["schema"] = migration is not None
         except Exception:

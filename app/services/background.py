@@ -5,6 +5,8 @@ from queue import Empty, Full, Queue
 import threading
 import time
 from typing import Any, Callable, Iterator
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from app.config import Settings
 from app.db import Database
@@ -26,12 +28,37 @@ from app.services.data_health import DataHealthService
 from app.services.live_market import LiveMarketService
 from app.services.analysis import MarketAnalysisService
 from app.services.market_news import MarketNewsService
+from app.services.market_review import MarketReviewService
 from app.services.research_reports import ResearchReportService
 from app.services.research_outcomes import ResearchOutcomeService
 from app.services.tushare_snapshots import TushareSnapshotService
 from app.services.li_zong_strategy_service import LiZongStrategyService
 from app.catalog import normalize_symbol
 from app.utils import utc_now
+
+
+SHANGHAI_TIMEZONE = ZoneInfo("Asia/Shanghai")
+
+
+def is_china_pre_market_refresh_due(
+    now: datetime,
+    last_started_at: datetime | None,
+    *,
+    hour: int,
+    minute: int,
+) -> bool:
+    """Return whether today's shared A-share warmup is still required.
+
+    The schedule intentionally uses a weekday gate only. The market provider remains
+    authoritative for exchange closures and will retain its last valid snapshot when
+    a holiday produces no new quote.
+    """
+    china_now = now.astimezone(SHANGHAI_TIMEZONE)
+    if china_now.weekday() >= 5 or (china_now.hour, china_now.minute) < (hour, minute):
+        return False
+    if last_started_at is None:
+        return True
+    return last_started_at.astimezone(SHANGHAI_TIMEZONE).date() < china_now.date()
 
 
 class EventBroker:
@@ -70,6 +97,29 @@ class EventBroker:
 
 
 class BackgroundScheduler:
+    INITIAL_DUE_DELAYS = {
+        "market_intraday_refresh": 0,
+        "data_quality_audit": 15,
+        "a_share_information_refresh": 30,
+        "market_pulse_article": 60,
+        "a_share_filing_refresh": 90,
+        "business_structure_refresh": 120,
+        "shareholder_structure_refresh": 150,
+        "analyst_expectations_refresh": 180,
+        "a_share_fundamentals_refresh": 210,
+        "us_equity_fundamentals_refresh": 240,
+        "earnings_quality_refresh": 270,
+        "financial_driver_refresh": 300,
+        "peer_valuation_refresh": 330,
+        "outlook_calibration_refresh": 360,
+        "stock_research_reports_refresh": 390,
+        "research_outcomes_backfill": 420,
+        "market_news_refresh": 450,
+        "evidence_tasks_process": 480,
+        "market_review_candidates_refresh": 540,
+        "li_zong_strategy_refresh": 510,
+    }
+
     def __init__(
         self,
         database: Database,
@@ -91,6 +141,7 @@ class BackgroundScheduler:
         research_reports: ResearchReportService,
         research_outcomes: ResearchOutcomeService,
         market_news: MarketNewsService,
+        market_review: MarketReviewService,
         evidence_tasks: EvidenceTaskService,
         data_health: DataHealthService,
         broker: EventBroker,
@@ -117,6 +168,7 @@ class BackgroundScheduler:
         self.research_reports = research_reports
         self.research_outcomes = research_outcomes
         self.market_news = market_news
+        self.market_review = market_review
         self.evidence_tasks = evidence_tasks
         self.data_health = data_health
         self.broker = broker
@@ -125,6 +177,17 @@ class BackgroundScheduler:
         self.li_zong_strategy = li_zong_strategy
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._market_review_thread: threading.Thread | None = None
+        self._running_job_lock = threading.Lock()
+        self._running_jobs: set[str] = set()
+        self._skipped_running_counts: dict[str, int] = {}
+
+    @classmethod
+    def initial_due_times(cls, started_at: float) -> dict[str, float]:
+        return {
+            job_name: started_at + delay
+            for job_name, delay in cls.INITIAL_DUE_DELAYS.items()
+        }
 
     def start(self) -> None:
         if not self.settings.background_jobs_enabled or self.is_running:
@@ -136,20 +199,39 @@ class BackgroundScheduler:
             daemon=True,
         )
         self._thread.start()
+        self._market_review_thread = threading.Thread(
+            target=self._market_review_loop,
+            kwargs={
+                "initial_delay_seconds": self.INITIAL_DUE_DELAYS[
+                    "market_review_candidates_refresh"
+                ]
+            },
+            name="qingshu-market-review-scheduler",
+            daemon=True,
+        )
+        self._market_review_thread.start()
 
     def stop(self) -> None:
         self._stop.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=10)
+        if self._market_review_thread and self._market_review_thread.is_alive():
+            self._market_review_thread.join(timeout=10)
 
     @property
     def is_running(self) -> bool:
         return bool(self._thread and self._thread.is_alive())
 
     def status(self) -> dict[str, Any]:
+        with self._running_job_lock:
+            skipped_running_counts = dict(self._skipped_running_counts)
         return {
             "enabled": self.settings.background_jobs_enabled,
             "running": self.is_running,
+            "market_review_running": bool(
+                self._market_review_thread
+                and self._market_review_thread.is_alive()
+            ),
             "market_refresh_seconds": self.settings.background_market_refresh_seconds,
             "article_check_seconds": self.settings.background_article_check_seconds,
             "a_share_info_refresh_seconds": self.settings.background_info_refresh_seconds,
@@ -165,6 +247,15 @@ class BackgroundScheduler:
             "research_refresh_seconds": self.settings.background_research_refresh_seconds,
             "research_outcome_refresh_seconds": self.settings.background_research_refresh_seconds,
             "market_news_refresh_seconds": self.settings.background_market_news_refresh_seconds,
+            "market_review_refresh_seconds": self.settings.background_market_review_refresh_seconds,
+            "pre_market_refresh": {
+                "timezone": "Asia/Shanghai",
+                "time": (
+                    f"{self.settings.background_pre_market_refresh_hour:02d}:"
+                    f"{self.settings.background_pre_market_refresh_minute:02d}"
+                ),
+                "job_name": "china_pre_market_warmup",
+            },
             "evidence_task_refresh_seconds": self.settings.background_research_refresh_seconds,
             "calibration_refresh_seconds": self.settings.background_calibration_refresh_seconds,
             "data_quality_seconds": self.settings.background_data_quality_seconds,
@@ -176,30 +267,32 @@ class BackgroundScheduler:
                 and self.li_zong_strategy is not None
             ),
             "li_zong_refresh_seconds": self.settings.background_fundamentals_refresh_seconds,
+            "skipped_running_counts": skipped_running_counts,
             "latest_jobs": self.database.latest_background_jobs(),
         }
 
     def _loop(self) -> None:
-        next_market = 0.0
-        next_article = 0.0
-        next_info = 0.0
-        next_filings = 0.0
-        next_business_structure = 0.0
-        next_shareholders = 0.0
-        next_analyst_expectations = 0.0
-        next_fundamentals = 0.0
-        next_us_fundamentals = 0.0
-        next_earnings_quality = 0.0
-        next_financial_drivers = 0.0
-        next_peer_valuation = 0.0
-        next_research = 0.0
-        next_research_outcomes = 0.0
-        next_market_news = 0.0
-        next_evidence_tasks = 0.0
-        next_calibration = 0.0
-        next_data_quality = 0.0
+        initial_due = self.initial_due_times(time.monotonic())
+        next_market = initial_due["market_intraday_refresh"]
+        next_article = initial_due["market_pulse_article"]
+        next_info = initial_due["a_share_information_refresh"]
+        next_filings = initial_due["a_share_filing_refresh"]
+        next_business_structure = initial_due["business_structure_refresh"]
+        next_shareholders = initial_due["shareholder_structure_refresh"]
+        next_analyst_expectations = initial_due["analyst_expectations_refresh"]
+        next_fundamentals = initial_due["a_share_fundamentals_refresh"]
+        next_us_fundamentals = initial_due["us_equity_fundamentals_refresh"]
+        next_earnings_quality = initial_due["earnings_quality_refresh"]
+        next_financial_drivers = initial_due["financial_driver_refresh"]
+        next_peer_valuation = initial_due["peer_valuation_refresh"]
+        next_research = initial_due["stock_research_reports_refresh"]
+        next_research_outcomes = initial_due["research_outcomes_backfill"]
+        next_market_news = initial_due["market_news_refresh"]
+        next_evidence_tasks = initial_due["evidence_tasks_process"]
+        next_calibration = initial_due["outlook_calibration_refresh"]
+        next_data_quality = initial_due["data_quality_audit"]
         next_li_zong = (
-            0.0
+            initial_due["li_zong_strategy_refresh"]
             if self.tushare_snapshots is not None
             and self.tushare_snapshots.client is not None
             and self.li_zong_strategy is not None
@@ -207,6 +300,19 @@ class BackgroundScheduler:
         )
         while not self._stop.is_set():
             now = time.monotonic()
+            latest_warmup = self.database.latest_background_job(
+                "china_pre_market_warmup"
+            )
+            last_started_at = self._parse_job_time(
+                (latest_warmup or {}).get("started_at")
+            )
+            if is_china_pre_market_refresh_due(
+                datetime.now(tz=ZoneInfo("UTC")),
+                last_started_at,
+                hour=self.settings.background_pre_market_refresh_hour,
+                minute=self.settings.background_pre_market_refresh_minute,
+            ):
+                self._run_job("china_pre_market_warmup", self._refresh_pre_market_data)
             if now >= next_market:
                 self._run_job("market_intraday_refresh", self._refresh_markets)
                 next_market = time.monotonic() + max(
@@ -362,17 +468,86 @@ class BackgroundScheduler:
             )
             self._stop.wait(timeout=max(0.5, min(5.0, next_due - time.monotonic())))
 
-    def _run_job(self, job_name: str, function: Callable[[], dict[str, Any]]) -> None:
-        job_id = self.database.start_background_job(job_name)
-        try:
-            summary = function()
-            self.database.finish_background_job(job_id, "completed", summary=summary)
-        except Exception as exc:
-            self.database.finish_background_job(
-                job_id,
-                "failed",
-                error=f"{type(exc).__name__}: {exc}",
+    def _market_review_loop(self, *, initial_delay_seconds: float) -> None:
+        if self._stop.wait(timeout=initial_delay_seconds):
+            return
+        while not self._stop.is_set():
+            self._run_job(
+                "market_review_candidates_refresh",
+                self._refresh_market_review,
             )
+            self._stop.wait(
+                timeout=max(
+                    300,
+                    self.settings.background_market_review_refresh_seconds,
+                )
+            )
+
+    def _run_job(self, job_name: str, function: Callable[[], dict[str, Any]]) -> None:
+        acquired_running_marker = False
+        try:
+            with self._running_job_lock:
+                if job_name in self._running_jobs:
+                    self._skipped_running_counts[job_name] = (
+                        self._skipped_running_counts.get(job_name, 0) + 1
+                    )
+                    return
+                self._running_jobs.add(job_name)
+                acquired_running_marker = True
+            job_id = self.database.start_background_job(job_name)
+            try:
+                summary = function()
+                self.database.finish_background_job(job_id, "completed", summary=summary)
+            except Exception as exc:
+                self.database.finish_background_job(
+                    job_id,
+                    "failed",
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+        finally:
+            if acquired_running_marker:
+                with self._running_job_lock:
+                    self._running_jobs.discard(job_name)
+
+    @staticmethod
+    def _parse_job_time(value: Any) -> datetime | None:
+        if not value:
+            return None
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+
+    def _refresh_pre_market_data(self) -> dict[str, Any]:
+        """Warm shared datasets before the China cash session; never touches user data."""
+        refreshes: tuple[tuple[str, Callable[[], dict[str, Any]]], ...] = (
+            ("markets", self._refresh_markets),
+            ("market_news", self._refresh_market_news),
+            ("a_share_information", self._refresh_a_share_information),
+            ("a_share_filings", self._refresh_a_share_filings),
+            ("a_share_fundamentals", self._refresh_a_share_fundamentals),
+            ("business_structure", self._refresh_business_structure),
+            ("shareholders", self._refresh_shareholders),
+            ("analyst_expectations", self._refresh_analyst_expectations),
+            ("peer_valuations", self._refresh_peer_valuations),
+            ("earnings_quality", self._refresh_earnings_quality),
+            ("financial_drivers", self._refresh_financial_drivers),
+            ("research_reports", self._refresh_research_reports),
+        )
+        result: dict[str, Any] = {"timezone": "Asia/Shanghai", "jobs": {}}
+        for name, refresh in refreshes:
+            try:
+                result["jobs"][name] = {"status": "completed", "summary": refresh()}
+            except Exception as exc:
+                result["jobs"][name] = {
+                    "status": "failed",
+                    "error_type": type(exc).__name__,
+                }
+        result["completed"] = sum(
+            item["status"] == "completed" for item in result["jobs"].values()
+        )
+        result["requested"] = len(refreshes)
+        return result
 
     def _refresh_markets(self) -> dict[str, Any]:
         result = self.live_markets.snapshot()
@@ -864,6 +1039,35 @@ class BackgroundScheduler:
             "completed": completed,
             "markets": [packet.get("market_key") for packet in packets],
             "items": sum(len(packet.get("items") or []) for packet in packets),
+        }
+
+    def _refresh_market_review(self) -> dict[str, Any]:
+        candidate = self.market_review.refresh_candidates()
+        formal = self.market_review.create_formal_if_due()
+        counts = {
+            section: len((candidate.get("conclusions") or {}).get(section) or [])
+            for section in (
+                "core_events",
+                "highlights",
+                "risks",
+                "watch_directions",
+            )
+        }
+        self.broker.publish(
+            {
+                "type": "market_review_updated",
+                "time": candidate.get("generated_at") or utc_now(),
+                "period_start": candidate.get("period_start"),
+                "period_end": candidate.get("period_end"),
+                "formal": formal is not None,
+                "counts": counts,
+            }
+        )
+        return {
+            "period_start": candidate.get("period_start"),
+            "period_end": candidate.get("period_end"),
+            "formal_created": formal is not None,
+            "counts": counts,
         }
 
     def _process_evidence_tasks(self) -> dict[str, Any]:

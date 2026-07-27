@@ -10,7 +10,7 @@
 <body>
 <div class="app">
   <aside class="sidebar">
-    <div class="brand"><div class="logo"><img src="/static/brand/qingshu-app-icon.png" alt="清数智算"></div><div><strong>清数智算</strong><small>智能投研工作台</small></div></div>
+    <div class="brand"><div class="logo" aria-hidden="true"><i></i><i></i><i></i></div><div><strong>清数智算</strong><small>智能投研工作台</small></div></div>
     <nav class="nav" aria-label="主导航">
       <button class="active" data-page="today"><span class="nav-ico">◔</span><span>今日观察</span><span class="nav-arrow">›</span></button>
       <button data-page="score"><span class="nav-ico">☆</span><span>个股评分库</span><span class="nav-arrow">›</span></button>
@@ -45,16 +45,10 @@
       <div class="today-mid">
         <article class="card" id="marketOverviewCard"><div class="card-title"><h3>市场总览 <span class="info" title="圆环统一使用当前市场快照；涨跌停按最近完整交易日单独标注">i</span></h3></div><div class="card-body"><div class="overview-wrap"><div><span class="dot up"></span>上涨<strong class="up" style="font-size:22px;display:block">--</strong><small>--</small></div><div class="donut"><div class="donut-center"><small>总交易只数</small><strong>--</strong><small>只</small></div></div><div><span class="dot down"></span>下跌<strong class="down" style="font-size:22px;display:block">--</strong><small>--</small></div></div><div class="legend"><span class="up"><i class="dot"></i>上涨</span><span style="color:#aeb6c3"><i class="dot"></i>平盘</span><span class="down"><i class="dot"></i>下跌</span></div><p class="tiny" id="marketOverviewMeta" style="text-align:center;margin:10px 0 0">正在核对市场日期与涨跌停数据…</p></div></article>
         <article class="card" id="riseFallCard"><div class="card-title"><h3>涨跌结构 <span class="info">i</span></h3></div><div class="card-body"><div class="dist-head"><span>上涨　<b class="up">2,398</b>　45.80%</span><span>平盘　<b>316</b>　6.04%</span><span>下跌　<b class="down">2,523</b>　48.16%</span></div><div class="dist-chart"><div class="dist-col"><b>68</b><i style="height:8%"></i><small>涨停</small></div><div class="dist-col"><b>317</b><i style="height:25%"></i><small>&gt;7%</small></div><div class="dist-col"><b>625</b><i style="height:45%"></i><small>3~7%</small></div><div class="dist-col"><b>1,388</b><i style="height:83%"></i><small>0~3%</small></div><div class="dist-col gray"><b>316</b><i style="height:28%"></i><small>平盘</small></div><div class="dist-col green"><b>1,476</b><i style="height:88%"></i><small>0~-3%</small></div><div class="dist-col green"><b>786</b><i style="height:48%"></i><small>-3~-7%</small></div><div class="dist-col green"><b>236</b><i style="height:20%"></i><small>&lt;-7%</small></div><div class="dist-col green"><b>25</b><i style="height:5%"></i><small>跌停</small></div></div></div></article>
-        <article class="card" id="tradingActivityCard"><div class="card-title"><h3>成交活跃度</h3><span class="muted">近7日　⌄</span></div><div class="card-body"><div class="bar-chart"><div><b>12,846</b><i style="height:72%"></i><small>5/13</small></div><div><b>12,102</b><i style="height:67%"></i><small>5/14</small></div><div><b>11,635</b><i style="height:62%"></i><small>5/15</small></div><div><b>12,987</b><i style="height:74%"></i><small>5/16</small></div><div><b>13,421</b><i style="height:80%"></i><small>5/19</small></div><div><b>12,758</b><i style="height:70%"></i><small>5/20</small></div><div><b>13,469</b><i style="height:82%"></i><small>5/21</small></div></div><div class="chart-summary"><span>7日平均成交额　<b class="blue" style="font-size:18px">12,460</b> 亿元</span><span>较前7日　<b class="up">+8.10%</b></span></div></div></article>
+        <article class="card" id="tradingActivityCard"><div class="card-title"><h3>成交活跃度</h3><span class="muted">正在读取交易日数据</span></div><div class="card-body"><div class="bar-chart"><p class="today-card-loading">正在读取最近七个交易日成交额…</p></div><div class="chart-summary"><span><small>最新成交额</small><b>--</b></span><span><small>近7日完整均值</small><b>--</b></span><span><small>活跃度</small><b>--</b></span></div></div></article>
       </div>
       <div class="today-bottom">
-        <article class="card"><div class="card-title"><h3>行业轮动 <small class="muted">（申万一级行业）</small> <span class="info">i</span></h3></div><div class="rank-list" id="industryRotationList">
-          <div class="rank-row"><i class="rank-no">1</i><b>电子</b><span class="up">+2.48%</span><canvas class="sparkline mini-line" data-color="#f3262d" data-points="18,20,24,23,30,29,37"></canvas><span class="up">+5.12%</span><span>1,953.37</span></div>
-          <div class="rank-row"><i class="rank-no">2</i><b>电力设备</b><span class="up">+2.10%</span><canvas class="sparkline mini-line" data-color="#f3262d" data-points="12,15,14,20,22,26,29"></canvas><span class="up">+4.37%</span><span>1,428.86</span></div>
-          <div class="rank-row"><i class="rank-no">3</i><b>有色金属</b><span class="up">+1.88%</span><canvas class="sparkline mini-line" data-color="#f3262d" data-points="8,15,13,17,19,25,23"></canvas><span class="up">+3.06%</span><span>1,122.45</span></div>
-          <div class="rank-row"><i class="rank-no">4</i><b>医药生物</b><span class="up">+1.35%</span><canvas class="sparkline mini-line" data-color="#f3262d" data-points="8,9,12,11,15,14,18"></canvas><span class="up">+2.21%</span><span>986.12</span></div>
-          <div class="rank-row"><i class="rank-no">5</i><b>计算机</b><span class="up">+1.12%</span><canvas class="sparkline mini-line" data-color="#f3262d" data-points="4,8,7,13,12,15,18"></canvas><span class="up">+2.85%</span><span>835.64</span></div>
-        </div></article>
+        <article class="card"><div class="card-title"><h3>行业轮动 <small class="muted">（行业板块）</small> <span class="info" title="折线使用最近五个真实交易日收盘值">i</span></h3></div><div class="rank-list" id="industryRotationList"><p class="today-card-loading">正在读取真实行业历史…</p></div></article>
         <article class="card"><div class="card-title"><h3>热门方向概览 <span class="info">i</span></h3></div><div class="rank-list" id="hotThemesList">
           <div class="rank-row" style="grid-template-columns:30px 86px 65px 1fr"><i class="rank-no">1</i><b>AI算力</b><span class="up">+3.21%</span><span>中际旭创　 <span class="pill blue">算力</span> <span class="pill blue">光模块</span></span></div>
           <div class="rank-row" style="grid-template-columns:30px 86px 65px 1fr"><i class="rank-no">2</i><b>机器人</b><span class="up">+2.75%</span><span>埃斯顿　 <span class="pill blue">人形机器人</span></span></div>
@@ -134,57 +128,81 @@
     </section>
 
     <section class="page" id="page-research">
-      <h1>AI研究</h1>
-      <article class="card research-form"><div class="field"><label>研究标的</label><input id="researchTarget" value="宁德时代  300750.SZ" placeholder="单标的：宁德时代 300750.SZ；多标的用分号分隔"></div><div class="field"><label>研究问题</label><textarea id="researchQuestion" placeholder="例如：宁德时代未来12-18个月的投资价值如何？"></textarea></div><button class="btn primary" id="startResearch" style="height:57px;font-size:17px">✦ 开始研究</button></article>
-      <article class="card parallel"><div class="layers"><i></i><i></i><i></i></div><div><h3 style="margin-bottom:4px">详细回答 <small>（五维并行）</small></h3><p class="muted" style="margin:0" id="parallelHint">一次并行生成五维结构化小节，再基于同一快照完成一次综合写作。</p></div><div style="text-align:center"><b>可选增强</b><button class="btn block" style="margin-top:10px" id="startParallelAnalysis" type="button">生成详细回答</button></div></article>
-      <div class="research-work">
-        <article class="card assistant-card"><div class="assistant-head"><div class="bot">AI</div><div><h3 style="margin:0">AI研究助手　<small class="muted" id="researchAssistantMeta">等待研究问题</small></h3></div><span style="margin-left:auto" class="muted tiny" id="researchEvidenceMeta">证据快照未建立</span></div><div class="assistant-copy" id="assistantCopy"><p class="muted">请填写研究标的与问题后开始。主回答默认精简；右侧问题相关证据可按需核验。</p></div><div class="suggestions"><b>您可以继续问我：</b><div class="chips" style="margin-top:8px"><button class="chip" type="button">与行业可比公司对比</button><button class="chip" type="button">未来12个月业绩预测</button><button class="chip" id="analystExpectationsAction" type="button">分析师预期与评级汇总</button><button class="chip" type="button">关键财务指标趋势</button><button class="chip" type="button">潜在风险点梳理</button></div></div><div class="message-box"><textarea id="researchFollowup" rows="1" placeholder="继续提问或补充研究需求，Enter 发送，Shift+Enter 换行"></textarea><button class="send" id="researchSend" type="button" aria-label="发送">➤</button></div></article>
-         <aside><article class="card" style="padding:12px 16px;margin-bottom:10px"><h3 style="margin:0">五维研究 <small>（结果随 run 保存）</small></h3><p class="muted" style="margin:2px 0 0" id="dimensionHint">五维先生成结构化小节；详细回答会读齐五维后再统一写作。</p></article><div class="dimension-list" id="dimensionList"></div></aside>
+      <div class="page-title-row skill-page-title"><div><h1>AI研究工作台</h1><p class="muted">两套研究工具独立运行，点击哪一侧，只执行哪一侧。</p></div></div>
+      <nav class="skill-workspace-jump" aria-label="研究工具快捷切换"><a href="#lao-li-workspace">老李诊股</a><a href="#five-dimension-workspace">五维分析</a></nav>
+      <div class="skill-workspace-grid">
+        <section class="card skill-workspace skill-workspace-lao-li" id="lao-li-workspace" aria-labelledby="laoLiWorkspaceTitle">
+          <header class="skill-workspace-title"><div><span class="skill-kicker">独立对话 Skill</span><h2 id="laoLiWorkspaceTitle">老李诊股</h2><p>按主线、硬筛选、触发条件和失效条件形成纪律化判断。</p></div><span class="skill-version">老李体系</span></header>
+          <div class="skill-input-panel">
+            <label for="laoLiTarget">诊股标的</label><input id="laoLiTarget" value="宁德时代 300750.SZ" placeholder="输入股票名称或 A 股代码">
+            <label for="laoLiQuestion">你想了解什么</label><textarea id="laoLiQuestion" rows="3" placeholder="例如：按老李框架看，这只股票当前是否值得进入观察池？"></textarea>
+            <button class="btn primary skill-run-button" id="startLaoLiDiagnosis" type="button">开始诊股</button>
+          </div>
+          <div class="skill-run-meta"><strong id="laoLiStatus">等待诊股</strong><span id="laoLiEvidenceMeta">尚未建立证据快照</span></div>
+          <div class="skill-result-copy" id="laoLiAnswer" aria-live="polite"><p class="muted">输入股票和问题后运行。回答将按老李框架形成连续、可读的诊股结论。</p></div>
+          <div class="suggestions skill-suggestions"><b>常用追问</b><div class="chips"><button class="chip" type="button">判断板块主线资格</button><button class="chip" type="button">检查观察池条件</button><button class="chip" id="analystExpectationsAction" type="button">核验分析师预期</button><button class="chip" type="button">梳理失效条件</button></div></div>
+          <div class="message-box skill-followup"><textarea id="laoLiFollowup" rows="1" placeholder="继续追问，Enter 发送，Shift+Enter 换行"></textarea><button class="send" id="laoLiSend" type="button" aria-label="发送追问">➤</button></div>
+        </section>
+        <section class="card skill-workspace skill-workspace-five" id="five-dimension-workspace" aria-labelledby="fiveDimWorkspaceTitle">
+          <header class="skill-workspace-title"><div><span class="skill-kicker">独立研究 Skill 套件</span><h2 id="fiveDimWorkspaceTitle">五维分析</h2><p>基本面、行业面、估值面、技术面与风险面并行生成研究结果。</p></div><span class="skill-version">v7.0.0</span></header>
+          <div class="skill-input-panel five-dimension-input">
+            <label for="fiveDimTarget">分析标的</label><input id="fiveDimTarget" value="宁德时代 300750.SZ" placeholder="输入一只 A 股股票">
+            <label for="fiveDimFocus">研究重点（可选）</label><textarea id="fiveDimFocus" rows="3" placeholder="例如：重点分析盈利持续性、估值预期与主要反证"></textarea>
+            <button class="btn primary skill-run-button five" id="startFiveDimension" type="button">开始五维分析</button>
+          </div>
+          <div class="skill-run-meta"><strong id="fiveDimensionStatus">等待分析</strong><span id="fiveDimensionEvidenceMeta">五个维度将共用同一证据快照</span></div>
+          <div class="five-dimension-list" id="fiveDimensionList" aria-live="polite"></div>
+        </section>
       </div>
-      <article class="card" style="margin-top:16px"><h3 style="margin:0 0 6px">待补证与后台补齐</h3><p class="muted" id="evidenceTaskSummary">正在读取补证任务…</p><div id="evidenceTaskList" class="dimension-list"></div></article>
       <p class="footer-note">研究结论仅供参考，不构成任何投资建议</p>
     </section>
 
     <section class="page" id="page-watch">
       <div class="page-title-row"><h1>我的关注</h1></div>
       <div class="watch-layout">
-        <div><div class="watch-head"><div class="watch-filters"><button class="active" data-filter="all">全部</button><button data-filter="holding">持仓中</button><button data-filter="watching">观望中</button><button data-filter="researching">研究中</button><button data-filter="cleared">已清仓</button></div><div class="watch-head-actions"><button class="btn watch-batch-delete" id="batchDeleteWatch" type="button" disabled>批量删除</button></div></div>
+        <div><div class="watch-head"><div class="watch-filters"><button class="active" data-filter="all">全部</button><button data-filter="active">跟踪中</button><button data-filter="paused">已暂停</button><button data-filter="open">当前持仓</button></div><div class="watch-head-actions"><button class="btn watch-batch-delete" id="batchDeleteWatch" type="button" disabled>批量删除</button></div></div>
           <form id="watchAddForm" class="watch-add-form">
             <div class="watch-search-box"><input id="watchSearchInput" type="search" autocomplete="off" placeholder="搜索股票名称、代码或拼音" aria-label="搜索股票" aria-controls="watchSearchResults" aria-expanded="false"><div id="watchSearchResults" class="watch-search-results" role="listbox" aria-label="股票搜索结果"></div></div>
             <input id="watchAddSymbol" type="hidden"><input id="watchAddName" type="hidden">
-            <select id="watchAddStatus" aria-label="关注状态"><option value="holding">持仓中</option><option value="watching" selected>观望中</option><option value="researching">研究中</option><option value="cleared">已清仓</option></select>
-             <input id="watchAddReason" maxlength="1000" autocomplete="off" placeholder="填写关注理由" required>
-             <input id="watchAddPsychologicalPrice" type="number" min="0" step="0.0001" placeholder="心理价位（可选）">
-             <input id="watchAddPurchasePrice" type="number" min="0" step="0.0001" placeholder="实际买入价（可选）">
-             <input id="watchAddHoldingQuantity" type="number" min="0" step="1" placeholder="持仓数（可选）">
-             <input id="watchAddSellPrice" type="number" min="0" step="0.0001" placeholder="卖出价（可选）">
+            <select id="watchAddPriority" aria-label="关注级别"><option value="high">重点关注</option><option value="normal" selected>普通关注</option><option value="low">低频观察</option></select>
+            <input id="watchAddReason" maxlength="1000" autocomplete="off" placeholder="填写关注理由" required>
+            <input id="watchAddCatalyst" maxlength="1000" autocomplete="off" placeholder="催化条件（可选）">
+            <input id="watchAddInvalidation" maxlength="1000" autocomplete="off" placeholder="失效条件（可选）">
+            <select id="watchAddFrequency" aria-label="跟踪频率"><option value="daily">每日</option><option value="weekly" selected>每周</option><option value="monthly">每月</option><option value="event_driven">事件触发</option></select>
             <button class="btn primary" id="watchAddSubmit" type="submit" disabled>加入关注</button>
           </form>
-          <article class="card watch-table"><table><thead><tr><th><input id="watchSelectAll" type="checkbox" aria-label="选择当前列表全部股票"></th><th>股票 / 代码</th><th>最新价</th><th>日涨跌</th><th>状态</th><th>关注理由</th><th>心理价 / 买入价 / 持仓</th><th>行业 / 板块</th><th>最近更新</th><th>操作</th></tr></thead><tbody id="watchRows"><tr class="watch-loading"><td colspan="10">正在读取关注股票…</td></tr></tbody></table><div id="watchRecordCount" class="muted watch-record-count">正在读取关注股票…</div></article>
+          <article class="card watch-table"><table><thead><tr><th><input id="watchSelectAll" type="checkbox" aria-label="选择当前列表全部股票"></th><th>股票 / 代码</th><th>关注状态</th><th>研究状态</th><th>持仓状态</th><th>关注理由</th><th>验证条件</th><th>最近更新</th><th>操作</th></tr></thead><tbody id="watchRows"><tr class="watch-loading"><td colspan="9">正在读取关注股票…</td></tr></tbody></table><div id="watchRecordCount" class="muted watch-record-count">正在读取关注股票…</div></article>
         </div>
         <aside class="watch-side">
-          <article class="card"><div class="card-title"><h3>关注概览 <span class="info">?</span></h3></div><div class="card-body watch-summary"><div class="summary-box"><span>我的关注</span><strong class="blue" id="watchTotalCount">—</strong></div><div class="summary-box"><span>持仓中</span><strong class="down" id="watchHoldingCount">—</strong></div><div class="summary-box"><span>观望中</span><strong class="orange" id="watchWatchingCount">—</strong></div><div class="summary-box"><span>研究中</span><strong class="blue" id="watchResearchingCount">—</strong></div></div></article>
+          <article class="card"><div class="card-title"><h3>关注概览 <span class="info">?</span></h3></div><div class="card-body watch-summary"><div class="summary-box"><span>全部关注</span><strong class="blue" id="watchTotalCount">—</strong></div><div class="summary-box"><span>跟踪中</span><strong class="down" id="watchActiveCount">—</strong></div><div class="summary-box"><span>研究中</span><strong class="orange" id="watchResearchCount">—</strong></div><div class="summary-box"><span>当前持仓</span><strong class="blue" id="watchPositionCount">—</strong></div></div></article>
           <article class="card"><div class="card-title"><h3>状态分布 <span class="info">?</span></h3></div><div class="card-body status-wrap"><div class="status-donut" id="watchStatusDonut" data-count="0"></div><div class="status-legend" id="watchStatusLegend"><p class="muted">正在汇总状态…</p></div></div></article>
           <article class="card"><div class="card-title"><h3>本周待处理 <span class="info">?</span></h3></div><div class="card-body" id="watchTodoList"><p class="muted">正在整理下一动作…</p></div></article>
         </aside>
       </div>
-      <p class="footer-note">关注状态和关注理由由你自行维护；行情数据仅供研究参考</p>
+      <p class="footer-note">关注、研究和持仓是独立状态；加入关注不会创建持仓或成交。</p>
+      <dialog id="positionDialog" class="portfolio-dialog">
+        <form id="positionForm" method="dialog">
+          <div class="card-title"><h3 id="positionDialogTitle">创建持仓</h3><button class="watch-op-btn" id="positionDialogClose" type="button" aria-label="关闭">×</button></div>
+          <div class="portfolio-form-grid">
+            <input id="positionSymbol" type="hidden"><input id="positionName" type="hidden"><input id="positionId" type="hidden"><input id="positionVersion" type="hidden">
+            <label id="positionSideWrap">成交方向<select id="positionSide"><option value="buy">买入</option><option value="sell">卖出</option></select></label>
+            <label>数量<input id="positionQuantity" type="number" min="0.000001" step="0.000001" required></label>
+            <label>成交价<input id="positionPrice" type="number" min="0.000001" step="0.000001" required></label>
+            <label>交易费用<input id="positionFee" type="number" min="0" step="0.01" value="0" required></label>
+            <label>成交时间<input id="positionExecutedAt" type="datetime-local" required></label>
+            <label id="positionCurrentPriceWrap">当前价<input id="positionCurrentPrice" type="number" min="0.000001" step="0.000001"></label>
+          </div>
+          <div class="portfolio-form-actions"><button class="btn" id="positionDialogCancel" type="button">取消</button><button class="btn primary" id="positionSubmit" type="submit">保存</button></div>
+        </form>
+      </dialog>
     </section>
 
     <section class="page" id="page-review">
       <h1>股票复盘</h1>
       <div class="tabs"><button class="tab-btn active" data-review="personal">个人交易复盘</button><button class="tab-btn" data-review="market">大盘/市场复盘</button><span class="tab-badge">一周复盘一次 ›</span></div>
       <div class="review-pane active" id="review-personal">
-        <h2 style="font-size:18px">本周复盘（06.23 - 06.29）</h2>
-        <div class="review-grid"><div>
-          <article class="card personal-table"><div class="card-title"><h3>一、个人交易复盘</h3></div><div class="card-body"><p>本周已完成交易记录</p><table><thead><tr><th>交易日期</th><th>股票代码</th><th>股票名称</th><th>操作</th><th>成交价</th><th>数量</th><th>盈亏（元）</th><th>盈亏率</th><th>是否符合计划</th><th>备注</th><th>复盘状态</th></tr></thead><tbody><tr><td>06.23</td><td class="blue">300750</td><td>宁德时代</td><td class="up">买入</td><td>196.80</td><td>500</td><td class="up">+2,340.00</td><td class="up">+2.39%</td><td class="down">是</td><td>计划内低吸</td><td><span class="pill green">已复盘</span></td></tr><tr><td>06.24</td><td class="blue">002594</td><td>比亚迪</td><td class="down">卖出</td><td>257.60</td><td>300</td><td class="down">-1,860.00</td><td class="down">-2.39%</td><td class="up">否</td><td>冲高减仓过早</td><td><span class="pill orange">待复盘</span></td></tr><tr><td>06.25</td><td class="blue">600519</td><td>贵州茅台</td><td class="up">买入</td><td>1,618.00</td><td>100</td><td class="up">+1,580.00</td><td class="up">+0.98%</td><td class="down">是</td><td>长期配置计划</td><td><span class="pill green">已复盘</span></td></tr><tr><td>06.26</td><td class="blue">688036</td><td>传音控股</td><td class="down">卖出</td><td>124.30</td><td>600</td><td class="up">+3,720.00</td><td class="up">+5.31%</td><td class="down">是</td><td>止盈执行良好</td><td><span class="pill green">已复盘</span></td></tr><tr><td>06.27</td><td class="blue">000858</td><td>五粮液</td><td class="up">买入</td><td>139.20</td><td>200</td><td class="down">-560.00</td><td class="down">-2.00%</td><td class="up">否</td><td>追涨导致回撤</td><td><span class="pill orange">待复盘</span></td></tr></tbody></table><span class="muted">共 5 笔交易</span></div></article>
-          <article class="card"><div class="card-title"><h3>二、选中交易复盘对比 <small>（06.23　300750 宁德时代　买入）</small></h3></div><div class="card-body compare-cards"><div class="compare-card bluebox"><h3 class="blue" style="text-align:center">原计划（交易前计划）</h3><dl><dt>计划类型：</dt><dd>低吸布局</dd><dt>买入逻辑：</dt><dd>动力电池需求改善，公司份额稳步提升</dd><dt>计划买入价：</dt><dd>195.00 - 198.00</dd><dt>计划仓位：</dt><dd>20%</dd><dt>止损位：</dt><dd>188.00</dd><dt>止盈位：</dt><dd>210.00</dd><dt>时间预期：</dt><dd>2-4 周</dd><dt>关键跟踪点：</dt><dd>装机量数据、原材料价格走势</dd></dl></div><div class="vs">VS</div><div class="compare-card greenbox"><h3 class="down" style="text-align:center">实际执行（交易结果）</h3><dl><dt>实际成交价：</dt><dd>196.80</dd><dt>成交数量：</dt><dd>500 股</dd><dt>成交金额：</dt><dd>98,400.00 元</dd><dt>持仓仓位：</dt><dd>19.8%</dd><dt>持仓周期：</dt><dd>持有中（3天）</dd><dt>当前价格：</dt><dd>201.50</dd><dt>盈亏：</dt><dd class="up">+2,340.00 元</dd><dt>盈亏率：</dt><dd class="up">+2.39%</dd></dl></div><div class="compare-card bluebox"><h3>本笔交易复盘小结</h3><ul class="check-list"><li>计划匹配度：<span class="down">90%</span></li><li>执行纪律性：<span class="down">良好</span></li><li>操作亮点：按计划区间买入，仓位控制得当</li><li class="warn">改进点：可设置分批止盈，锁定部分利润</li><li>情绪复盘：市场回调时保持耐心，执行计划</li></ul><p><b>结论：</b>本次交易符合计划，执行良好，继续跟踪基本面与技术信号。</p></div></div></article>
-        </div><aside class="stack review-side">
-          <article class="card"><div class="card-title"><h3>本周复盘概览</h3></div><div class="card-body review-metrics"><div class="review-metric">交易次数<strong>5</strong></div><div class="review-metric">盈利次数<strong class="down">3</strong></div><div class="review-metric">亏损次数<strong>2</strong></div><div class="review-metric">总盈亏（元）<strong class="up">+5,220.00</strong></div><div class="review-metric">盈亏率<strong class="up">+1.62%</strong></div><div class="review-metric">胜率<strong>60.00%</strong></div><div class="review-metric">平均持仓周期<strong>2.6 天</strong></div><div class="review-metric">计划符合率<strong>60.00%</strong></div><div class="review-metric">纪律评分<strong>78 分</strong></div></div></article>
-          <article class="card"><div class="card-title"><h3>本周亮点</h3></div><div class="card-body"><ul class="check-list"><li>严格执行止盈策略，传音控股止盈及时</li><li>优先布局主线赛道，宁德时代低吸效果良好</li><li>仓位整体控制合理，单笔最大仓位不超过 20%</li></ul></div></article>
-          <article class="card"><div class="card-title"><h3>主要执行问题</h3></div><div class="card-body"><ul class="side-list"><li><span class="up">●</span>比亚迪冲高减仓过早，错失后续上涨空间</li><li><span class="up">●</span>五粮液追涨买入，导致短期回撤</li><li><span class="up">●</span>止损执行率偏低，需加强风险控制意识</li></ul></div></article>
-          <article class="card"><div class="card-title"><h3>下周交易计划</h3></div><div class="card-body"><ul class="side-list"><li><span class="n">1</span>关注新能源车产业链机会，等待回调买入信号</li><li><span class="n">2</span>控制仓位波动，单笔仓位不超过 20%</li><li><span class="n">3</span>严格执行止损止盈，避免情绪化交易</li><li><span class="n">4</span>重点跟踪：宁德时代、比亚迪、贵州茅台</li></ul></div></article>
-        </aside></div>
+        <h2 style="font-size:18px">个人复盘</h2>
+        <article class="card"><div class="card-body"><p class="muted">正在读取真实交易、持仓与研究复盘数据…</p></div></article>
       </div>
       <div class="review-pane" id="review-market">
         <div class="page-title-row market-review-heading">
@@ -217,11 +235,48 @@
       </div>
     </section>
 
-    <section class="page" id="page-profile">
-      <h1>个人中心</h1>
-      <div class="profile-top"><article class="card profile-card"><div class="identity"><div class="profile-pic"></div><div><h2 style="font-size:18px;margin-bottom:4px">投资探索者</h2><span class="pill orange">▼ 尊享会员</span><p style="margin:7px 0">ID：10003628</p><span class="muted">专注AI投研，洞见市场价值</span></div></div></article><article class="card profile-card"><h3>会员状态</h3><div class="member-line"><div class="crown">♛</div><div><h2 style="margin:0">尊享会员</h2><span class="muted">有效期至 2025-06-01</span></div></div><button class="btn" style="margin-top:28px">查看会员权益　›</button></article><article class="card profile-card"><h3>积分余额 <span class="info">?</span></h3><strong class="points">12,860</strong> 积分<p class="muted">今日获得 +120　　累计获得 25,680</p><button class="btn">积分明细　›</button></article><article class="card profile-card"><h3>账户概览</h3><div class="account-overview"><div>♡<span>我的关注</span><strong>128</strong></div><div>▤<span>研究报告</span><strong>56</strong></div><div>◔<span>API 调用</span><strong>2,568<small> 次</small></strong></div></div><button class="btn block">查看全部数据　›</button></article></div>
-      <div class="profile-main"><div class="stack"><article class="card api-card"><div class="card-title"><div><h3>API 自建 <span class="info">?</span></h3><span class="muted">接入自建API，扩展模型能力，支持多模型并行调用</span></div><button class="btn primary">♟　接入自建API　›</button></div><table><thead><tr><th>名称</th><th>模型</th><th>接口地址</th><th>状态</th><th>最近调用</th><th>操作</th></tr></thead><tbody><tr><td>DeepSeek-R1</td><td>deepseek-r1</td><td>https://api.deepseek.com/v1</td><td class="down">● 正常</td><td>1分钟前</td><td class="blue">调用测试　 编辑　 <span class="up">删除</span></td></tr><tr><td>通义千问-Max</td><td>qwen-max</td><td>https://dashscope.aliyuncs.com/compatible-mode/v1</td><td class="down">● 正常</td><td>8分钟前</td><td class="blue">调用测试　 编辑　 <span class="up">删除</span></td></tr><tr><td>Moonshot-v1</td><td>moonshot-v1-128k</td><td>https://api.moonshot.cn/v1</td><td class="orange">● 受限</td><td>1小时前</td><td class="blue">调用测试　 编辑　 <span class="up">删除</span></td></tr><tr><td>智谱清言-Plus</td><td>glm-4-plus</td><td>https://open.bigmodel.cn/api/paas/v4</td><td class="up">● 异常</td><td>昨天 18:23</td><td class="blue">调用测试　 编辑　 <span class="up">删除</span></td></tr></tbody></table><div class="api-config">查看全部 API 配置　<span class="blue">→</span></div></article><article class="card"><div class="card-title"><h3>账户信息</h3></div><div class="account-info"><div class="account-item"><span class="account-ico">▯</span><span>手机号<br>138*****5628<br><small class="muted">已绑定</small></span></div><div class="account-item"><span class="account-ico">✉</span><span>邮箱<br>inv****@qq.com<br><small class="muted">已绑定</small></span></div><div class="account-item"><span class="account-ico">☵</span><span>微信<br>未绑定<br><small class="blue">去绑定</small></span></div><div class="account-item"><span class="account-ico">♙</span><span>登录密码<br>********<br><small class="blue">修改</small></span></div><div class="account-item"><span class="account-ico">⬟</span><span>实名认证<br>已认证<br><small class="blue">查看</small></span></div></div></article></div><aside><article class="card" style="padding:16px 20px"><div style="display:flex;justify-content:space-between"><h2 style="font-size:18px">会员权益</h2><span class="pill orange">♛ 尊享会员</span></div><div class="benefit"><span class="benefit-ico">∞</span><span><b>AI深度研究</b><br><small class="muted">每日享100次深度研究，覆盖多维数据分析</small></span></div><div class="benefit"><span class="benefit-ico">▤</span><span><b>高级数据权限</b><br><small class="muted">解锁更多核心数据与实时行情权限</small></span></div><div class="benefit"><span class="benefit-ico">♟</span><span><b>自建API接入</b><br><small class="muted">支持多模型接入与并发调用管理</small></span></div><div class="benefit"><span class="benefit-ico">♧</span><span><b>专属客服支持</b><br><small class="muted">7×12小时专属客服，优先响应</small></span></div><div class="benefit"><span class="benefit-ico">▥</span><span><b>报告导出特权</b><br><small class="muted">无限制导出研究报告与数据图片</small></span></div><button class="btn gold block" style="margin-top:13px">了解更多会员权益</button></article></aside></div>
-      <p class="footer-note">演示数据，仅供参考</p>
+    <section class="page profile-workbench-page" id="page-profile">
+      <div class="page-title-row profile-workbench-title">
+        <div>
+          <h1>我的研究工作台</h1>
+          <p class="muted">汇总当前用户的关注、研究、持仓与复盘进度</p>
+        </div>
+        <span class="profile-data-time" id="profileDataTime">正在更新</span>
+      </div>
+      <div class="profile-summary-grid" id="profileSummaryCards" aria-live="polite">
+        <article class="card profile-summary-card is-loading"></article>
+        <article class="card profile-summary-card is-loading"></article>
+        <article class="card profile-summary-card is-loading"></article>
+        <article class="card profile-summary-card is-loading"></article>
+      </div>
+      <div class="profile-workbench-grid">
+        <div class="profile-workbench-main">
+          <article class="card profile-workbench-card">
+            <div class="card-title"><h2>优先待办</h2></div>
+            <div id="profileTodoList" aria-live="polite"><p class="muted">正在整理待办事项</p></div>
+          </article>
+          <article class="card profile-workbench-card">
+            <div class="card-title"><h2>最近研究</h2></div>
+            <div id="profileRecentResearch"><p class="muted">正在读取研究记录</p></div>
+          </article>
+          <article class="card profile-workbench-card">
+            <div class="card-title"><h2>最近关注变化</h2></div>
+            <div id="profileRecentWatchlist"><p class="muted">正在读取关注记录</p></div>
+          </article>
+        </div>
+        <aside class="profile-workbench-side">
+          <article class="card profile-workbench-card">
+            <div class="card-title"><h2>投资闭环</h2></div>
+            <div id="profileLifecycle"><p class="muted">正在统计研究资产</p></div>
+          </article>
+          <article class="card profile-workbench-card profile-quick-actions">
+            <div class="card-title"><h2>继续下一步</h2></div>
+            <button class="btn profile-action" type="button" data-page="watch">去关注</button>
+            <button class="btn primary profile-action" type="button" data-page="research">开始研究</button>
+            <button class="btn profile-action" type="button" data-page="review">查看持仓与复盘</button>
+          </article>
+        </aside>
+      </div>
     </section>
   </main>
 </div>
@@ -232,5 +287,6 @@
   <div class="toast" id="toast" role="status">操作成功</div>
   <script src="/static/qs-charts.js" defer></script>
   <script src="/static/high-fidelity-demo.js" defer></script>
+  <script src="/static/ai-skill-workspaces.js" defer></script>
 </body>
 </html>

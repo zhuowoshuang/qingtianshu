@@ -8,6 +8,7 @@ import json
 import math
 import re
 from statistics import median, quantiles
+import threading
 from typing import Any, Callable
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -16,9 +17,12 @@ import requests
 
 try:
     import exchange_calendars as exchange_calendars
-    import pandas as pd
 except ImportError:  # pragma: no cover - runtime dependency with safe fallback
     exchange_calendars = None
+
+try:
+    import pandas as pd
+except ImportError:  # pragma: no cover - optional for spreadsheet source parsing
     pd = None
 
 from app.db import Database
@@ -104,6 +108,26 @@ class YahooMarketProvider:
         self.database = database
         self.ttl_seconds = ttl_seconds
         self.http_get = http_get
+
+    def read_cached_history(
+        self,
+        symbol: str,
+        range_name: str = "1y",
+        interval: str = "1d",
+        *,
+        allow_stale: bool = True,
+    ) -> dict[str, Any] | None:
+        """Read a persisted snapshot without ever calling the upstream."""
+        cache_key = f"yahoo:{symbol}:{range_name}:{interval}"
+        cached = self.database.get_cache(cache_key, allow_stale=allow_stale)
+        if cached is None or "regular_market_timestamp" not in cached:
+            return None
+        cached, removed = self._sanitize_history(
+            cached, symbol=symbol, interval=interval
+        )
+        if removed:
+            self.database.delete_market_bars(symbol, interval, removed)
+        return cached
 
     def fetch_history(
         self,
@@ -500,8 +524,241 @@ class TencentChinaIndexProvider:
         }
 
 
+class TencentAShareMarketProvider:
+    """Daily A-share bars with an optional provider for non-daily intervals."""
+
+    URL = TencentChinaIndexProvider.URL
+    RANGE_COUNTS = TencentChinaIndexProvider.RANGE_COUNTS
+
+    def __init__(
+        self,
+        database: Database,
+        ttl_seconds: int = 300,
+        http_get: Callable[..., Any] = requests.get,
+        fallback_provider: Any | None = None,
+    ) -> None:
+        self.database = database
+        self.ttl_seconds = ttl_seconds
+        self.http_get = http_get
+        self.fallback_provider = fallback_provider
+
+    @staticmethod
+    def _identity(symbol: str) -> tuple[str, str]:
+        canonical = str(symbol or "").strip().upper().replace(".SH", ".SS")
+        match = re.fullmatch(r"(\d{6})\.(SS|SZ|BJ)", canonical)
+        if match is None:
+            raise ProviderError("腾讯 A 股日线仅支持标准沪深北证券代码")
+        code, exchange = match.groups()
+        prefix = {"SS": "sh", "SZ": "sz", "BJ": "bj"}[exchange]
+        return canonical, f"{prefix}{code}"
+
+    def read_cached_history(
+        self,
+        symbol: str,
+        range_name: str = "1y",
+        interval: str = "1d",
+        *,
+        allow_stale: bool = True,
+    ) -> dict[str, Any] | None:
+        if interval != "1d":
+            reader = getattr(self.fallback_provider, "read_cached_history", None)
+            return (
+                reader(
+                    symbol,
+                    range_name=range_name,
+                    interval=interval,
+                    allow_stale=allow_stale,
+                )
+                if callable(reader)
+                else None
+            )
+        canonical, _ = self._identity(symbol)
+        return self.database.get_cache(
+            f"tencent:a-share:v2:{canonical}:{range_name}:1d",
+            allow_stale=allow_stale,
+        )
+
+    def fetch_history(
+        self,
+        symbol: str,
+        range_name: str = "1y",
+        interval: str = "1d",
+    ) -> dict[str, Any]:
+        if interval != "1d":
+            if self.fallback_provider is None:
+                raise ProviderError("腾讯 A 股行情源当前仅提供日线")
+            return self.fallback_provider.fetch_history(
+                symbol,
+                range_name=range_name,
+                interval=interval,
+            )
+        canonical, quote_symbol = self._identity(symbol)
+        cache_key = f"tencent:a-share:v2:{canonical}:{range_name}:1d"
+        cached = self.database.get_cache(cache_key)
+        if cached is not None:
+            self._persist_history(cached, symbol=canonical)
+            return cached
+
+        count = self.RANGE_COUNTS.get(range_name, self.RANGE_COUNTS["1y"])
+        try:
+            response = self.http_get(
+                self.URL,
+                params={"param": f"{quote_symbol},day,,,{count},qfq"},
+                headers={
+                    "User-Agent": "Mozilla/5.0 QingshuFinanceAgent/1.0",
+                    "Referer": "https://gu.qq.com/",
+                },
+                timeout=8,
+            )
+            response.raise_for_status()
+            result = self._parse(
+                canonical,
+                quote_symbol,
+                range_name,
+                response.json(),
+            )
+            self.database.put_cache(cache_key, result, self.ttl_seconds)
+            self._persist_history(result, symbol=canonical)
+            return result
+        except Exception as exc:
+            stale = self.database.get_cache(cache_key, allow_stale=True)
+            if stale is not None:
+                result = deepcopy(stale)
+                result["cache_hit"] = True
+                result["is_stale"] = True
+                result.setdefault("warnings", []).append(
+                    f"腾讯 A 股日线刷新失败，已返回最近快照：{type(exc).__name__}"
+                )
+                self._persist_history(result, symbol=canonical)
+                return result
+            if isinstance(exc, ProviderError):
+                raise
+            raise ProviderError(
+                f"腾讯 A 股日线不可用：{type(exc).__name__}: {exc}"
+            ) from exc
+
+    def _persist_history(
+        self, history: dict[str, Any], *, symbol: str
+    ) -> None:
+        points = list(history.get("points") or [])
+        if not points:
+            return
+        self.database.upsert_market_bars(
+            symbol,
+            "1d",
+            points,
+            str(history.get("source") or "Tencent A-share daily bars"),
+            str(history.get("fetched_at") or utc_now()),
+        )
+
+    @staticmethod
+    def _parse(
+        symbol: str,
+        quote_symbol: str,
+        range_name: str,
+        payload: dict[str, Any],
+        *,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        if payload.get("code") not in {0, "0", None}:
+            raise ProviderError("腾讯 A 股日线返回错误")
+        data = (payload.get("data") or {}).get(quote_symbol) or {}
+        rows = data.get("qfqday") or data.get("day") or []
+        shanghai = ZoneInfo("Asia/Shanghai")
+        points: list[dict[str, Any]] = []
+        dropped_invalid = 0
+        dropped_incomplete = 0
+        for row in rows:
+            if not isinstance(row, list) or len(row) < 5:
+                dropped_invalid += 1
+                continue
+            try:
+                local_date = datetime.strptime(str(row[0]), "%Y-%m-%d").replace(
+                    hour=15,
+                    minute=0,
+                    tzinfo=shanghai,
+                )
+            except ValueError:
+                dropped_invalid += 1
+                continue
+            point = {
+                "timestamp": local_date.astimezone(timezone.utc).isoformat(
+                    timespec="seconds"
+                ),
+                "open": _number(row[1]),
+                "close": _number(row[2]),
+                "adjusted_close": _number(row[2]),
+                "high": _number(row[3]),
+                "low": _number(row[4]),
+                "volume": (
+                    _integer(row[5]) * 100
+                    if len(row) > 5 and _integer(row[5]) is not None
+                    else None
+                ),
+            }
+            if not _valid_ohlc(point):
+                dropped_invalid += 1
+                continue
+            if _is_incomplete_daily_bar(
+                point["timestamp"],
+                "Asia/Shanghai",
+                now=now,
+            ):
+                dropped_incomplete += 1
+                continue
+            points.append(point)
+        if not points:
+            raise ProviderError(f"腾讯 A 股日线未返回 {symbol} 的完整记录")
+        warnings = []
+        if dropped_invalid:
+            warnings.append(f"上游有 {dropped_invalid} 根无效日线，已跳过。")
+        if dropped_incomplete:
+            warnings.append(
+                f"上游有 {dropped_incomplete} 根当前交易日未完成日线，已保留上一完整交易日。"
+            )
+        return {
+            "symbol": symbol,
+            "display_name": str(data.get("qt", {}).get(quote_symbol, ["", ""])[1])
+            if isinstance(data.get("qt"), dict)
+            else symbol,
+            "currency": "CNY",
+            "exchange": (
+                "SSE"
+                if symbol.endswith(".SS")
+                else "SZSE"
+                if symbol.endswith(".SZ")
+                else "BSE"
+            ),
+            "timezone": "Asia/Shanghai",
+            "previous_close": points[-2]["close"] if len(points) > 1 else None,
+            "regular_market_price": points[-1]["close"],
+            "regular_market_timestamp": points[-1]["timestamp"],
+            "data_granularity": "1d",
+            "source": "Tencent A-share daily bars",
+            "source_url": TencentAShareMarketProvider.URL,
+            "market_timestamp": points[-1]["timestamp"],
+            "fetched_at": utc_now(),
+            "is_stale": False,
+            "cache_hit": False,
+            "coverage": {
+                "requested_range": range_name,
+                "interval": "1d",
+                "points": len(points),
+                "first_timestamp": points[0]["timestamp"],
+                "last_timestamp": points[-1]["timestamp"],
+                "dropped_invalid_ohlc": dropped_invalid,
+                "dropped_incomplete_daily": dropped_incomplete,
+            },
+            "warnings": warnings,
+            "points": points,
+        }
+
+
 class EastmoneySectorProvider:
     URL = "https://push2.eastmoney.com/api/qt/clist/get"
+    HISTORY_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+    CACHE_KEY = "eastmoney:sectors:100"
+    UPSTREAM_LIMIT = 100
 
     def __init__(
         self,
@@ -512,46 +769,159 @@ class EastmoneySectorProvider:
         self.database = database
         self.ttl_seconds = ttl_seconds
         self.http_get = http_get
+        self._refresh_lock = threading.Lock()
 
-    def fetch_hot_sectors(self, limit: int = 20) -> dict[str, Any]:
-        limit = max(1, min(limit, 100))
-        cache_key = f"eastmoney:sectors:{limit}"
+    def fetch_sector_history(
+        self,
+        code: str,
+        days: int = 5,
+        *,
+        allow_remote: bool = True,
+    ) -> dict[str, Any]:
+        normalized = str(code or "").strip().upper()
+        if not re.fullmatch(r"BK\d{4}", normalized):
+            raise ProviderError("东方财富板块代码格式无效")
+        days = max(3, min(int(days), 20))
+        cache_key = f"eastmoney:sector-history:{normalized}:{days}"
         cached = self.database.get_cache(cache_key)
         if cached is not None:
-            return cached
-
+            result = deepcopy(cached)
+            result["cache_hit"] = True
+            return result
+        if not allow_remote:
+            return {
+                "code": normalized,
+                "status": "unavailable",
+                "source": "Eastmoney sector daily history",
+                "cache_hit": False,
+                "points": [],
+                "warnings": ["板块历史缓存尚未建立。"],
+            }
         params = {
-            "pn": 1,
-            "pz": limit,
-            "po": 1,
-            "np": 1,
-            "ut": "bd1d9ddb04089700cf9c27f6f7426281",
-            "fltt": 2,
-            "invt": 2,
-            "fid": "f3",
-            "fs": "m:90+t:2+f:!50",
-            "fields": "f12,f14,f2,f3,f6,f62,f104,f105,f106,f124",
+            "secid": f"90.{normalized}",
+            "klt": 101,
+            "fqt": 1,
+            "lmt": days,
+            "end": "20500101",
+            "fields1": "f1,f2,f3,f4,f5,f6",
+            "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
         }
         try:
             response = self.http_get(
-                self.URL,
+                self.HISTORY_URL,
                 params=params,
                 headers={
-                    "User-Agent": "Mozilla/5.0 QingshuFinanceAgentDemo/0.1",
-                    "Referer": "https://quote.eastmoney.com/center/boardlist.html",
+                    "User-Agent": "Mozilla/5.0 QingshuFinanceAgent/1.0",
+                    "Referer": "https://quote.eastmoney.com/",
                 },
-                timeout=15,
+                timeout=6,
             )
             response.raise_for_status()
-            result = self._parse(response.json(), limit)
-            self.database.put_cache(cache_key, result, self.ttl_seconds)
+            rows = ((response.json().get("data") or {}).get("klines") or [])
+            points = []
+            for row in rows:
+                fields = str(row).split(",")
+                if (
+                    len(fields) < 3
+                    or not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", fields[0])
+                ):
+                    continue
+                close = _number(fields[2])
+                if close is None:
+                    continue
+                points.append(
+                    {
+                        "market_date": fields[0],
+                        "close": float(close),
+                    }
+                )
+            points = sorted(points, key=lambda item: item["market_date"])[-days:]
+            if len(points) < 3:
+                raise ProviderError("东方财富板块历史少于三个有效交易日")
+            result = {
+                "code": normalized,
+                "status": "available",
+                "source": "Eastmoney sector daily history",
+                "source_url": self.HISTORY_URL,
+                "fetched_at": utc_now(),
+                "cache_hit": False,
+                "points": points,
+                "warnings": [],
+            }
+            self.database.put_cache(cache_key, result, ttl_seconds=21_600)
             return result
         except Exception as exc:
             stale = self.database.get_cache(cache_key, allow_stale=True)
             if stale is not None:
-                stale.setdefault("warnings", []).append(f"东方财富请求失败：{type(exc).__name__}")
-                return stale
-            raise ProviderError(f"东方财富板块数据不可用：{type(exc).__name__}: {exc}") from exc
+                result = deepcopy(stale)
+                result["cache_hit"] = True
+                result.setdefault("warnings", []).append(
+                    f"板块历史刷新失败，沿用缓存：{type(exc).__name__}"
+                )
+                return result
+            if isinstance(exc, ProviderError):
+                raise
+            raise ProviderError(
+                f"东方财富板块历史不可用：{type(exc).__name__}: {exc}"
+            ) from exc
+
+    def fetch_hot_sectors(self, limit: int = 20) -> dict[str, Any]:
+        limit = max(1, min(limit, 100))
+        cached = self.database.get_cache(self.CACHE_KEY)
+        if cached is not None:
+            return self._slice(cached, limit)
+
+        with self._refresh_lock:
+            cached = self.database.get_cache(self.CACHE_KEY)
+            if cached is not None:
+                return self._slice(cached, limit)
+            params = {
+                "pn": 1,
+                "pz": self.UPSTREAM_LIMIT,
+                "po": 1,
+                "np": 1,
+                "ut": "bd1d9ddb04089700cf9c27f6f7426281",
+                "fltt": 2,
+                "invt": 2,
+                "fid": "f3",
+                "fs": "m:90+t:2+f:!50",
+                "fields": "f12,f14,f2,f3,f6,f62,f104,f105,f106,f124",
+            }
+            try:
+                response = self.http_get(
+                    self.URL,
+                    params=params,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 QingshuFinanceAgentDemo/0.1",
+                        "Referer": "https://quote.eastmoney.com/center/boardlist.html",
+                    },
+                    timeout=15,
+                )
+                response.raise_for_status()
+                result = self._parse(response.json(), self.UPSTREAM_LIMIT)
+                self.database.put_cache(self.CACHE_KEY, result, self.ttl_seconds)
+                return self._slice(result, limit)
+            except Exception as exc:
+                stale = self.database.get_cache(
+                    self.CACHE_KEY, allow_stale=True
+                )
+                if stale is not None:
+                    stale.setdefault("warnings", []).append(
+                        f"东方财富请求失败：{type(exc).__name__}"
+                    )
+                    return self._slice(stale, limit)
+                raise ProviderError(
+                    f"东方财富板块数据不可用：{type(exc).__name__}: {exc}"
+                ) from exc
+
+    @staticmethod
+    def _slice(packet: dict[str, Any], limit: int) -> dict[str, Any]:
+        result = deepcopy(packet)
+        result["sectors"] = list(result.get("sectors") or [])[:limit]
+        coverage = dict(result.get("coverage") or {})
+        coverage["returned"] = len(result["sectors"])
+        result["coverage"] = coverage
+        return result
 
     @staticmethod
     def _parse(payload: dict[str, Any], limit: int) -> dict[str, Any]:
@@ -1627,6 +1997,19 @@ class ResilientSectorProvider:
             result["degraded_from"] = "Eastmoney A-share sector ranking"
             return result
 
+    def fetch_sector_history(
+        self,
+        code: str,
+        days: int = 5,
+        *,
+        allow_remote: bool = True,
+    ) -> dict[str, Any]:
+        return self.primary.fetch_sector_history(
+            code,
+            days=days,
+            allow_remote=allow_remote,
+        )
+
 
 class SinaMarketBreadthProvider:
     COUNT_URL = (
@@ -1655,9 +2038,9 @@ class SinaMarketBreadthProvider:
         self.http_get = http_get
         self.max_workers = max(1, min(int(max_workers), 12))
 
-    def fetch_breadth(self) -> dict[str, Any]:
+    def fetch_breadth(self, *, force_refresh: bool = False) -> dict[str, Any]:
         cache_key = self.CACHE_KEY
-        cached = self.database.get_cache(cache_key)
+        cached = None if force_refresh else self.database.get_cache(cache_key)
         if cached is not None:
             resolved = self._resolve_zero_placeholder(
                 self._with_derived_ratios(self._with_inferred_market_date(cached))
@@ -1725,6 +2108,27 @@ class SinaMarketBreadthProvider:
                 for row in pages.get(page, [])
             ]
             result = self._parse(all_rows, total_expected=total_expected)
+            latest_tick_time = str(
+                (result.get("coverage") or {}).get("latest_tick_time") or ""
+            )
+            completed_session = latest_tick_time >= "15:00:00"
+            light_snapshots = (
+                self._light_snapshots(all_rows, result)
+                if self._is_usable_completed_snapshot(result)
+                and completed_session
+                else []
+            )
+            persisted = self.database.save_valuation_snapshots(light_snapshots)
+            result["light_snapshot"] = {
+                "persisted": persisted,
+                "market_date": result.get("market_date"),
+                "source": "Sina Finance all A-share snapshot",
+                "status": (
+                    "completed_session"
+                    if completed_session
+                    else "intraday_skipped"
+                ),
+            }
             result = self._resolve_zero_placeholder(result)
             if result.get("status") == "available":
                 result = self._attach_history_comparison(result)
@@ -1745,6 +2149,82 @@ class SinaMarketBreadthProvider:
             raise ProviderError(
                 f"新浪A股全市场广度不可用：{type(exc).__name__}: {exc}"
             ) from exc
+
+    @classmethod
+    def _light_snapshots(
+        cls,
+        rows: list[dict[str, Any]],
+        breadth: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        market_date = str(breadth.get("market_date") or "").strip()
+        fetched_at = str(breadth.get("fetched_at") or utc_now())
+        if not market_date:
+            return []
+        snapshots: list[dict[str, Any]] = []
+        for row in rows:
+            raw_symbol = str(row.get("symbol") or "").strip().lower()
+            code = str(row.get("code") or raw_symbol[2:]).strip()
+            canonical = None
+            if raw_symbol.startswith("sh") and code.startswith(
+                ("600", "601", "603", "605", "688", "689")
+            ):
+                canonical = f"{code}.SS"
+            elif raw_symbol.startswith("sz") and code.startswith(
+                ("000", "001", "002", "003", "300", "301")
+            ):
+                canonical = f"{code}.SZ"
+            elif raw_symbol.startswith("bj") and code.startswith(("4", "8", "92")):
+                canonical = f"{code}.BJ"
+            if canonical is None or len(code) != 6:
+                continue
+            name = str(row.get("name") or "").strip()
+            previous_close = _number(row.get("settlement"))
+            current_price = _number(row.get("trade"))
+            warnings: list[str] = []
+            if current_price is None or current_price <= 0:
+                current_price = previous_close
+                warnings.append("当日无有效成交价，沿用最近前收价。")
+            if current_price is None or not name:
+                continue
+            tick_time = str(row.get("ticktime") or "15:00:00").strip()
+            try:
+                datetime.strptime(tick_time, "%H:%M:%S")
+            except ValueError:
+                tick_time = "15:00:00"
+            total_market_cap = _number(row.get("mktcap"))
+            float_market_cap = _number(row.get("nmc"))
+            snapshots.append(
+                {
+                    "symbol": canonical,
+                    "name": name,
+                    "currency": "CNY",
+                    "price": current_price,
+                    "previous_close": previous_close,
+                    "pct_change": _number(row.get("changepercent")),
+                    "turnover_rate_pct": _number(row.get("turnoverratio")),
+                    "pe_ttm": _number(row.get("per")),
+                    "pe_dynamic": None,
+                    "pe_static": None,
+                    "pb": _number(row.get("pb")),
+                    "float_market_cap": (
+                        float_market_cap * 10_000
+                        if float_market_cap is not None
+                        else None
+                    ),
+                    "total_market_cap": (
+                        total_market_cap * 10_000
+                        if total_market_cap is not None
+                        else None
+                    ),
+                    "market_timestamp": f"{market_date}T{tick_time}+08:00",
+                    "source": "Sina Finance all A-share snapshot",
+                    "source_url": cls.DATA_URL,
+                    "field_mapping": "sina_hs_a_light_snapshot_v1",
+                    "warnings": warnings,
+                    "fetched_at": fetched_at,
+                }
+            )
+        return snapshots
 
     def _resolve_zero_placeholder(self, payload: dict[str, Any]) -> dict[str, Any]:
         if self._is_usable_completed_snapshot(payload):

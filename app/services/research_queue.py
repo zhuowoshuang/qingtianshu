@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from redis.exceptions import RedisError
+
 from app.db import Database
 
 
 class ResearchQueue:
-    """Redis Stream publisher backed by the durable SQLite outbox."""
+    """Redis Stream publisher backed by the durable database outbox."""
 
     def __init__(self, database: Database, redis_client: Any) -> None:
         self.database = database
@@ -19,7 +21,7 @@ class ResearchQueue:
                 self.redis_client.xadd(
                     str(item["stream_name"]), {"task_id": str(item["task_id"])}
                 )
-            except (ConnectionError, OSError, TimeoutError) as exc:
+            except (RedisError, ConnectionError, OSError, TimeoutError) as exc:
                 self.database.record_research_outbox_failure(
                     str(item["outbox_id"]), type(exc).__name__
                 )

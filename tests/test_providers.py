@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from app.db import Database
+from app.providers import tushare as tushare_module
 from app.providers.market import (
     CSIIndustryIndexProvider,
     EastmoneyGlobalIndexProvider,
@@ -14,9 +17,66 @@ from app.providers.market import (
     SinaGoldProvider,
     SinaIndustrySectorProvider,
     SinaMarketBreadthProvider,
+    TencentAShareMarketProvider,
     TencentChinaIndexProvider,
     YahooMarketProvider,
 )
+from app.providers.llm_gateway import LLMGatewayClient
+from app.providers.tushare import TushareClient, TushareProviderError
+
+
+def test_llm_gateway_does_not_expose_reasoning_content_as_user_answer():
+    payload = {
+        "choices": [
+            {"message": {"reasoning_content": "internal chain of thought"}}
+        ]
+    }
+
+    assert LLMGatewayClient._extract_answer(payload) == ""
+
+
+def test_llm_gateway_disables_deepseek_thinking_for_fast_visible_answer(
+    settings, monkeypatch
+):
+    configured = replace(
+        settings,
+        llm_gateway_enabled=True,
+        llm_gateway_api_key="test-only",
+        llm_gateway_model="deepseek-v4-pro",
+    )
+    captured = {}
+
+    class Response:
+        status_code = 200
+        text = ""
+
+        @staticmethod
+        def json():
+            return {
+                "id": "response-1",
+                "choices": [
+                    {
+                        "message": {"content": "连接正常"},
+                        "finish_reason": "stop",
+                    }
+                ],
+            }
+
+    def fake_post(url, *, headers, json, timeout):
+        captured.update({"url": url, "json": json, "timeout": timeout})
+        return Response()
+
+    monkeypatch.setattr("app.providers.llm_gateway.requests.post", fake_post)
+
+    answer, usage = LLMGatewayClient(configured).complete(
+        prompt="测试",
+        max_tokens=20,
+    )
+
+    assert answer == "连接正常"
+    assert captured["json"]["thinking"] == {"type": "disabled"}
+    assert isinstance(usage["duration_ms"], int)
+    assert usage["duration_ms"] >= 0
 from app.providers.market_news import GoogleNewsMarketProvider
 from app.services.market_news import _rank_for_focus
 
@@ -81,6 +141,43 @@ def test_yahoo_provider_parses_and_caches(tmp_path: Path):
     stored = database.get_market_bars("000001.SS", "1d", limit=10)
     assert len(stored) == 2
     assert stored[-1]["adjusted_close"] == 12
+
+
+def test_yahoo_cached_history_never_calls_remote(tmp_path: Path):
+    database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
+    database.initialize()
+    database.put_cache(
+        "yahoo:300750.SZ:1d:1m",
+        {
+            "symbol": "300750.SZ",
+            "timezone": "Asia/Shanghai",
+            "regular_market_timestamp": "2026-07-24T07:00:00+00:00",
+            "market_timestamp": "2026-07-24T07:00:00+00:00",
+            "fetched_at": "2026-07-24T07:01:00+00:00",
+            "points": [
+                {
+                    "timestamp": "2026-07-24T07:00:00+00:00",
+                    "open": 260.0,
+                    "high": 263.0,
+                    "low": 259.0,
+                    "close": 262.0,
+                    "volume": 100,
+                }
+            ],
+        },
+        1,
+    )
+
+    def forbidden_remote(*_args, **_kwargs):
+        raise AssertionError("cached-only read called the remote provider")
+
+    provider = YahooMarketProvider(database, http_get=forbidden_remote)
+    packet = provider.read_cached_history(
+        "300750.SZ", range_name="1d", interval="1m", allow_stale=True
+    )
+
+    assert packet is not None
+    assert packet["points"][-1]["close"] == 262.0
 
 
 def test_yahoo_provider_returns_explicit_stale_cache_on_failure(tmp_path: Path):
@@ -290,6 +387,65 @@ def test_tencent_china_index_provider_persists_and_caches(tmp_path: Path):
     assert [item["close"] for item in stored] == [4598.32, 4739.23]
 
 
+def test_tencent_a_share_provider_persists_daily_history_and_reuses_cache(
+    tmp_path: Path,
+):
+    database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
+    database.initialize()
+    calls = []
+    payload = {
+        "code": 0,
+        "data": {
+            "sh600000": {
+                "qfqday": [
+                    [
+                        "2026-07-23",
+                        "9.10",
+                        "9.05",
+                        "9.12",
+                        "9.01",
+                        "400000",
+                    ],
+                    [
+                        "2026-07-24",
+                        "9.08",
+                        "9.04",
+                        "9.12",
+                        "9.02",
+                        "506751",
+                    ],
+                ]
+            }
+        },
+    }
+
+    def http_get(*args, **kwargs):
+        calls.append((args, kwargs))
+        return FakeResponse(payload)
+
+    provider = TencentAShareMarketProvider(
+        database, ttl_seconds=60, http_get=http_get
+    )
+    first = provider.fetch_history("600000.SS", range_name="1y", interval="1d")
+    second = provider.fetch_history("600000.SS", range_name="1y", interval="1d")
+
+    assert len(calls) == 1
+    assert first["source"] == "Tencent A-share daily bars"
+    assert first["points"][-1]["close"] == 9.04
+    assert first["points"][-1]["volume"] == 50_675_100
+    assert first["market_timestamp"] == "2026-07-24T07:00:00+00:00"
+    assert second["cache_hit"] is True
+    assert (
+        database.get_cache(
+            "tencent:a-share:v2:600000.SS:1y:1d",
+            allow_stale=True,
+        )
+        is not None
+    )
+    stored = database.get_market_bars("600000.SS", "1d", limit=10)
+    assert [item["close"] for item in stored] == [9.05, 9.04]
+
+
 def test_eastmoney_provider_parses_sector_fields(tmp_path: Path):
     database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
     database.initialize()
@@ -311,14 +467,101 @@ def test_eastmoney_provider_parses_sector_fields(tmp_path: Path):
             ],
         }
     }
+    calls = []
+
+    def http_get(*args, **kwargs):
+        calls.append(kwargs)
+        return FakeResponse(payload)
+
     provider = EastmoneySectorProvider(
         database,
-        http_get=lambda *args, **kwargs: FakeResponse(payload),
+        http_get=http_get,
     )
     result = provider.fetch_hot_sectors(limit=5)
+    second = provider.fetch_hot_sectors(limit=100)
     assert result["coverage"]["total_available"] == 496
     assert result["sectors"][0]["name"] == "算力"
     assert result["sectors"][0]["main_net_inflow"] == 90000000
+    assert second["cache_hit"] is True
+    assert len(calls) == 1
+    assert calls[0]["params"]["pz"] == 100
+
+
+def test_eastmoney_sector_history_uses_real_daily_closes_and_cache(tmp_path: Path):
+    database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
+    database.initialize()
+    payload = {
+        "data": {
+            "klines": [
+                "2026-07-20,100,101,102,99,1,2,3,4,5,6",
+                "2026-07-21,101,103,104,100,1,2,3,4,5,6",
+                "2026-07-22,103,102,105,101,1,2,3,4,5,6",
+                "2026-07-23,102,106,107,101,1,2,3,4,5,6",
+                "2026-07-24,106,108,109,105,1,2,3,4,5,6",
+            ]
+        }
+    }
+    calls = []
+
+    def http_get(*args, **kwargs):
+        calls.append(kwargs)
+        return FakeResponse(payload)
+
+    provider = EastmoneySectorProvider(database, http_get=http_get)
+
+    first = provider.fetch_sector_history("BK0001", days=5)
+    second = provider.fetch_sector_history("BK0001", days=5)
+
+    assert [item["market_date"] for item in first["points"]] == [
+        "2026-07-20",
+        "2026-07-21",
+        "2026-07-22",
+        "2026-07-23",
+        "2026-07-24",
+    ]
+    assert [item["close"] for item in first["points"]] == [
+        101.0,
+        103.0,
+        102.0,
+        106.0,
+        108.0,
+    ]
+    assert first["status"] == "available"
+    assert first["source"] == "Eastmoney sector daily history"
+    assert second["cache_hit"] is True
+    assert len(calls) == 1
+    assert calls[0]["params"]["secid"] == "90.BK0001"
+    assert calls[0]["timeout"] == 6
+
+
+def test_tushare_client_passes_timeout_and_opens_circuit(monkeypatch):
+    calls = {"pro_api": [], "daily": 0}
+
+    class FakePro:
+        def daily(self, **params):
+            calls["daily"] += 1
+            raise RuntimeError("upstream unavailable")
+
+    class FakeTushare:
+        @staticmethod
+        def set_token(token):
+            return None
+
+        @staticmethod
+        def pro_api(token, timeout=30):
+            calls["pro_api"].append((token, timeout))
+            return FakePro()
+
+    monkeypatch.setattr(tushare_module, "ts", FakeTushare())
+    client = TushareClient("secret", timeout_seconds=7)
+
+    assert calls["pro_api"] == [("secret", 7)]
+    for _ in range(3):
+        with pytest.raises(TushareProviderError):
+            client.query("daily")
+    with pytest.raises(TushareProviderError, match="熔断"):
+        client.query("daily")
+    assert calls["daily"] == 3
 
 
 def test_csi_industry_provider_builds_official_constituents_and_history(
@@ -777,6 +1020,180 @@ def test_sina_market_breadth_provider_fetches_complete_snapshot_and_caches(
             (SinaMarketBreadthProvider.CACHE_KEY,),
         ).fetchone()["expires_at"]
     assert stored_expiry == fixed_expiry
+
+
+def test_sina_market_breadth_persists_all_a_share_light_snapshots(tmp_path: Path):
+    database = Database(tmp_path / "light-snapshot.db", tmp_path / "workspaces")
+    database.initialize()
+    rows = [
+        {
+            "symbol": "sh600000",
+            "code": "600000",
+            "name": "浦发银行",
+            "trade": "10.25",
+            "settlement": "10.00",
+            "changepercent": 2.5,
+            "amount": 1_000_000,
+            "volume": 100_000,
+            "per": 6.2,
+            "pb": 0.65,
+            "mktcap": 30_000_000,
+            "nmc": 29_000_000,
+            "turnoverratio": 0.35,
+            "ticktime": "15:00:00",
+        },
+        {
+            "symbol": "sz000001",
+            "code": "000001",
+            "name": "平安银行",
+            "trade": "12.10",
+            "settlement": "12.00",
+            "changepercent": 0.8333,
+            "amount": 2_000_000,
+            "volume": 200_000,
+            "per": 7.1,
+            "pb": 0.72,
+            "mktcap": 25_000_000,
+            "nmc": 24_000_000,
+            "turnoverratio": 0.42,
+            "ticktime": "15:00:01",
+        },
+        {
+            "symbol": "bj920001",
+            "code": "920001",
+            "name": "纬达光电",
+            "trade": "10.70",
+            "settlement": "11.41",
+            "changepercent": -6.223,
+            "amount": 3_000_000,
+            "volume": 300_000,
+            "per": -82.308,
+            "pb": 2.319,
+            "mktcap": 164_412.13828,
+            "nmc": 94_899.3914,
+            "turnoverratio": 1.59481,
+            "ticktime": "15:30:02",
+        },
+        {
+            "symbol": "sh900901",
+            "code": "900901",
+            "name": "云赛B股",
+            "trade": "0.50",
+            "settlement": "0.49",
+            "changepercent": 2.04,
+            "amount": 10_000,
+            "ticktime": "15:00:00",
+        },
+    ]
+
+    def http_get(url, **_kwargs):
+        if url == SinaMarketBreadthProvider.COUNT_URL:
+            return FakeResponse("4")
+        return FakeResponse(rows)
+
+    provider = SinaMarketBreadthProvider(
+        database,
+        ttl_seconds=60,
+        http_get=http_get,
+        max_workers=1,
+    )
+
+    result = provider.fetch_breadth(force_refresh=True)
+
+    assert result["light_snapshot"]["persisted"] == 3
+    shanghai = database.latest_valuation_snapshot("600000.SS")
+    shenzhen = database.latest_valuation_snapshot("000001.SZ")
+    beijing = database.latest_valuation_snapshot("920001.BJ")
+    assert shanghai["price"] == 10.25
+    assert shanghai["previous_close"] == 10.0
+    assert shanghai["total_market_cap"] == 300_000_000_000
+    assert shenzhen["pct_change"] == 0.8333
+    assert beijing["market_timestamp"].endswith("15:30:02+08:00")
+    assert database.latest_valuation_snapshot("900901.SS") is None
+
+
+def test_sina_market_breadth_force_refresh_bypasses_aggregate_cache(tmp_path: Path):
+    database = Database(tmp_path / "force-refresh.db", tmp_path / "workspaces")
+    database.initialize()
+    rows = [
+        {
+            "symbol": "sh600000",
+            "code": "600000",
+            "name": "浦发银行",
+            "trade": "10.25",
+            "settlement": "10.00",
+            "changepercent": 2.5,
+            "amount": 1_000_000,
+            "ticktime": "15:00:00",
+        },
+        {
+            "symbol": "sz000001",
+            "code": "000001",
+            "name": "平安银行",
+            "trade": "12.10",
+            "settlement": "12.00",
+            "changepercent": -0.5,
+            "amount": 2_000_000,
+            "ticktime": "15:00:01",
+        },
+    ]
+    calls = []
+
+    def http_get(url, **_kwargs):
+        calls.append(url)
+        if url == SinaMarketBreadthProvider.COUNT_URL:
+            return FakeResponse("2")
+        return FakeResponse(rows)
+
+    provider = SinaMarketBreadthProvider(database, http_get=http_get)
+
+    provider.fetch_breadth()
+    provider.fetch_breadth()
+    provider.fetch_breadth(force_refresh=True)
+
+    assert calls.count(SinaMarketBreadthProvider.COUNT_URL) == 2
+
+
+def test_sina_market_breadth_does_not_persist_intraday_universe_snapshot(
+    tmp_path: Path,
+):
+    database = Database(tmp_path / "intraday-skip.db", tmp_path / "workspaces")
+    database.initialize()
+    rows = [
+        {
+            "symbol": "sh600000",
+            "code": "600000",
+            "name": "浦发银行",
+            "trade": "10.25",
+            "settlement": "10.00",
+            "changepercent": 2.5,
+            "amount": 1_000_000,
+            "ticktime": "10:15:00",
+        },
+        {
+            "symbol": "sz000001",
+            "code": "000001",
+            "name": "平安银行",
+            "trade": "12.10",
+            "settlement": "12.00",
+            "changepercent": -0.5,
+            "amount": 2_000_000,
+            "ticktime": "10:15:01",
+        },
+    ]
+
+    def http_get(url, **_kwargs):
+        if url == SinaMarketBreadthProvider.COUNT_URL:
+            return FakeResponse("2")
+        return FakeResponse(rows)
+
+    provider = SinaMarketBreadthProvider(database, http_get=http_get)
+
+    result = provider.fetch_breadth(force_refresh=True)
+
+    assert result["light_snapshot"]["persisted"] == 0
+    assert result["light_snapshot"]["status"] == "intraday_skipped"
+    assert database.latest_valuation_snapshot("600000.SS") is None
 
 
 def test_sina_market_breadth_infers_previous_session_before_open():

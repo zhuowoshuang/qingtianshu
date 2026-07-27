@@ -1,0 +1,4 @@
+interface:
+  display_name: "老李交易员视角"
+  short_description: "按老李体系完成A股主线判定、八项硬筛选和触发信号检查"
+  default_prompt: "使用 $lao-li-trader-perspective 分析这只A股或板块是否符合老李的交易体系。"

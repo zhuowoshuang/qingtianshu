@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 from fastapi.testclient import TestClient
 
+from app.db import Database
 from app.main import create_app
 from app.services.industry_comparison import IndustryComparisonService
 
@@ -288,12 +290,127 @@ def test_anchor_rolls_back_when_latest_cashflow_cannot_support_ttm():
     assert any("自动回退" in warning for warning in packet["warnings"])
 
 
+def test_industry_comparison_packet_survives_service_restart(tmp_path: Path):
+    database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
+    database.initialize()
+    first_service = IndustryComparisonService(
+        FakeIndustryTushareClient(),
+        database=database,
+    )
+
+    first = first_service.get_packet("300750.SZ")
+    restarted_service = IndustryComparisonService(None, database=database)
+    restored = restarted_service.get_packet("300750.SZ")
+
+    assert first["industry"]["code"] == "801737.SI"
+    assert restored["industry"]["code"] == "801737.SI"
+    assert restored["cache"]["state"] == "fresh"
+
+    with database.connect() as connection:
+        cache_row = connection.execute(
+            """
+            SELECT fetched_at, expires_at FROM market_cache
+            WHERE cache_key = ?
+            """,
+            (
+                "industry-comparison:"
+                "sw2_five_factor_comparison_v1:300750.SZ",
+            ),
+        ).fetchone()
+    assert cache_row is not None
+    fetched_at = datetime.fromisoformat(cache_row["fetched_at"])
+    expires_at = datetime.fromisoformat(cache_row["expires_at"])
+    if fetched_at.tzinfo is None:
+        fetched_at = fetched_at.replace(tzinfo=timezone.utc)
+    assert (expires_at - fetched_at).total_seconds() >= 604_700
+
+
+def test_cached_only_read_never_calls_the_provider(tmp_path: Path):
+    class ExplodingClient:
+        calls = 0
+
+        def query(self, api_name: str, **params):
+            self.calls += 1
+            raise AssertionError(f"provider called by web read: {api_name}")
+
+    database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
+    database.initialize()
+    source = ExplodingClient()
+    service = IndustryComparisonService(
+        source,
+        database=database,
+        background_refresh=False,
+    )
+
+    packet = service.get_packet("301418.SZ", allow_remote=False)
+
+    assert packet["status"] == "warming"
+    assert packet["cache"]["state"] == "warming"
+    assert source.calls == 0
+
+
+def test_batch_frame_cache_survives_service_restart_and_provider_outage(
+    tmp_path: Path,
+):
+    database = Database(tmp_path / "db.sqlite", tmp_path / "workspaces")
+    database.initialize()
+    expected = pd.DataFrame(
+        [
+            {
+                "ts_code": "301418.SZ",
+                "trade_date": "20260724",
+                "pe_ttm": 42.5,
+            }
+        ]
+    )
+
+    class InitialClient:
+        def query(self, api_name: str, **params):
+            assert api_name == "daily_basic"
+            return expected.copy()
+
+    first_service = IndustryComparisonService(
+        InitialClient(),
+        database=database,
+    )
+    first = first_service._query_frame(
+        "daily_basic",
+        trade_date="20260724",
+        fields="ts_code,trade_date,pe_ttm",
+    )
+
+    class OfflineClient:
+        def query(self, api_name: str, **params):
+            raise AssertionError("fresh persistent frame should avoid provider")
+
+    restarted_service = IndustryComparisonService(
+        OfflineClient(),
+        database=database,
+    )
+    restored = restarted_service._query_frame(
+        "daily_basic",
+        trade_date="20260724",
+        fields="ts_code,trade_date,pe_ttm",
+    )
+
+    assert restored.to_dict(orient="records") == first.to_dict(orient="records")
+
+
 def test_industry_comparison_route_returns_real_contract(settings):
     app = create_app(
         settings=settings,
         tushare_client=FakeIndustryTushareClient(),
     )
     with TestClient(app) as client:
+        accepted = client.get(
+            "/api/v1/stocks/300750.SZ/industry-comparison"
+        )
+        assert accepted.status_code == 200
+        accepted_payload = accepted.json()
+        assert accepted_payload["status"] == "warming"
+        assert accepted_payload["refresh"]["status"] == "queued"
+
+        app.state.industry_comparison.refresh_packet("300750.SZ")
         response = client.get(
             "/api/v1/stocks/300750.SZ/industry-comparison"
         )

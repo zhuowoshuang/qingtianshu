@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+import hashlib
 import json
 import math
 import threading
@@ -57,33 +59,228 @@ class IndustryComparisonService:
         self,
         tushare_client: Any | None,
         *,
+        database: Any | None = None,
         cache_seconds: int = 3_600,
         batch_cache_seconds: int = 21_600,
+        stale_seconds: int = 604_800,
+        background_refresh: bool = False,
     ) -> None:
         self.client = tushare_client
+        self.database = database
         self.cache_seconds = max(300, int(cache_seconds))
         self.batch_cache_seconds = max(self.cache_seconds, int(batch_cache_seconds))
+        self.stale_seconds = max(self.cache_seconds, int(stale_seconds))
+        self.background_refresh = background_refresh
         self._lock = threading.RLock()
+        self._build_lock = threading.Lock()
         self._packet_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._frame_cache: dict[str, tuple[float, pd.DataFrame]] = {}
+        self._refreshing: set[str] = set()
+        self._executor = (
+            ThreadPoolExecutor(
+                max_workers=1,
+                thread_name_prefix="qingshu-industry-refresh",
+            )
+            if background_refresh
+            else None
+        )
 
-    def get_packet(self, symbol: str, *, force: bool = False) -> dict[str, Any]:
+    def get_packet(
+        self,
+        symbol: str,
+        *,
+        force: bool = False,
+        allow_remote: bool = True,
+    ) -> dict[str, Any]:
         canonical = _canonical_a_share(symbol)
         now = time.monotonic()
-        with self._lock:
-            cached = self._packet_cache.get(canonical)
-            if cached and cached[0] > now and not force:
-                return _deep_copy(cached[1])
+        if not force:
+            with self._lock:
+                cached = self._packet_cache.get(canonical)
+                if cached and cached[0] > now:
+                    return self._with_cache_state(
+                        cached[1],
+                        state="fresh",
+                    )
+
+            persistent = self._persistent_cache(canonical)
+            if persistent is not None and self._packet_is_fresh(persistent):
+                with self._lock:
+                    self._packet_cache[canonical] = (
+                        time.monotonic() + self.cache_seconds,
+                        persistent,
+                    )
+                return self._with_cache_state(
+                    persistent,
+                    state="fresh",
+                )
+
+        stale = persistent if not force else None
+        if stale is None:
+            stale = self._persistent_cache(
+                canonical,
+                allow_stale=True,
+            )
+        if stale is not None and self._stale_is_usable(stale):
+            if self.background_refresh and allow_remote:
+                self._schedule_refresh(canonical)
+                return self._with_cache_state(
+                    stale,
+                    state="stale",
+                    refreshing=True,
+                )
+            if not force:
+                return self._with_cache_state(stale, state="stale")
+
+        if self.background_refresh and allow_remote:
+            self._schedule_refresh(canonical)
+            return self._warming_packet(canonical)
+
+        if not allow_remote:
+            return self._warming_packet(canonical)
+
+        return self._refresh_packet(canonical)
+
+    def prewarm(self, symbols: Iterable[str]) -> None:
+        if not self.background_refresh:
+            return
+        for symbol in dict.fromkeys(symbols):
+            try:
+                canonical = _canonical_a_share(symbol)
+            except ValueError:
+                continue
+            if self._persistent_cache(canonical) is None:
+                self._schedule_refresh(canonical)
+
+    def refresh_packet(self, symbol: str) -> dict[str, Any]:
+        """Refresh one public comparison snapshot from the Worker."""
+        return self._refresh_packet(_canonical_a_share(symbol))
+
+    def close(self) -> None:
+        if self._executor is not None:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+
+    def _refresh_packet(self, canonical: str) -> dict[str, Any]:
         if self.client is None:
             raise ValueError("Tushare 数据接口尚未配置")
+        with self._build_lock:
+            packet = self._build_packet(canonical)
+            with self._lock:
+                self._packet_cache[canonical] = (
+                    time.monotonic() + self.cache_seconds,
+                    packet,
+                )
+            if self.database is not None:
+                self.database.put_cache(
+                    self._cache_key(canonical),
+                    packet,
+                    self.stale_seconds,
+                )
+            return self._with_cache_state(packet, state="refreshed")
 
-        packet = self._build_packet(canonical)
+    def _schedule_refresh(self, canonical: str) -> None:
+        if self._executor is None:
+            return
         with self._lock:
-            self._packet_cache[canonical] = (
-                time.monotonic() + self.cache_seconds,
-                packet,
+            if canonical in self._refreshing:
+                return
+            self._refreshing.add(canonical)
+        self._executor.submit(self._refresh_job, canonical)
+
+    def _refresh_job(self, canonical: str) -> None:
+        try:
+            self._refresh_packet(canonical)
+        except Exception:
+            pass
+        finally:
+            with self._lock:
+                self._refreshing.discard(canonical)
+
+    def _persistent_cache(
+        self,
+        canonical: str,
+        *,
+        allow_stale: bool = False,
+    ) -> dict[str, Any] | None:
+        if self.database is None:
+            return None
+        return self.database.get_cache(
+            self._cache_key(canonical),
+            allow_stale=allow_stale,
+        )
+
+    def _cache_key(self, canonical: str) -> str:
+        return f"industry-comparison:{self.METHOD}:{canonical}"
+
+    def _stale_is_usable(self, packet: dict[str, Any]) -> bool:
+        age = self._packet_age_seconds(packet)
+        return age is not None and age <= self.stale_seconds
+
+    def _packet_is_fresh(self, packet: dict[str, Any]) -> bool:
+        age = self._packet_age_seconds(packet)
+        return age is not None and age <= self.cache_seconds
+
+    @staticmethod
+    def _packet_age_seconds(packet: dict[str, Any]) -> float | None:
+        generated_at = packet.get("generatedAt") or packet.get("fetched_at")
+        if not generated_at:
+            return None
+        try:
+            generated = datetime.fromisoformat(
+                str(generated_at).replace("Z", "+00:00")
             )
-        return _deep_copy(packet)
+            if generated.tzinfo is None:
+                generated = generated.replace(tzinfo=timezone.utc)
+            age = datetime.now(timezone.utc) - generated.astimezone(timezone.utc)
+            return max(0.0, age.total_seconds())
+        except (TypeError, ValueError):
+            return None
+
+    def _with_cache_state(
+        self,
+        packet: dict[str, Any],
+        *,
+        state: str,
+        refreshing: bool = False,
+    ) -> dict[str, Any]:
+        result = _deep_copy(packet)
+        result["cache"] = {
+            "state": state,
+            "refreshing": refreshing,
+        }
+        return result
+
+    def _warming_packet(self, canonical: str) -> dict[str, Any]:
+        return {
+            "symbol": _to_tushare_symbol(canonical),
+            "internalSymbol": canonical,
+            "name": canonical,
+            "status": "warming",
+            "industry": {},
+            "reportPeriod": None,
+            "valuationTradeDate": None,
+            "generatedAt": utc_now(),
+            "coverage": {
+                "industryMembers": 0,
+                "financialMembersAtAnchor": 0,
+                "valuationMembers": 0,
+                "availableFactors": 0,
+                "totalFactors": 5,
+            },
+            "radar": {
+                "labels": [],
+                "subject": [],
+                "industryMedian": [],
+            },
+            "topMetricComparison": {"series": []},
+            "factors": [],
+            "warnings": ["行业对比数据正在后台准备，请稍后刷新。"],
+            "sources": [],
+            "cache": {
+                "state": "warming",
+                "refreshing": True,
+            },
+        }
 
     def _build_packet(self, canonical: str) -> dict[str, Any]:
         subject_code = _to_tushare_symbol(canonical)
@@ -1078,7 +1275,23 @@ class IndustryComparisonService:
             cached = self._frame_cache.get(key)
             if cached and cached[0] > now:
                 return cached[1].copy()
-        frame = self.client.query(api_name, **params)
+
+        persistent = self._persistent_frame(key)
+        if persistent is not None:
+            with self._lock:
+                self._frame_cache[key] = (
+                    time.monotonic() + self.batch_cache_seconds,
+                    persistent.copy(),
+                )
+            return persistent
+
+        stale = self._persistent_frame(key, allow_stale=True)
+        try:
+            frame = self.client.query(api_name, **params)
+        except Exception:
+            if stale is not None:
+                return stale
+            raise
         if not isinstance(frame, pd.DataFrame):
             frame = pd.DataFrame(frame or [])
         with self._lock:
@@ -1086,7 +1299,73 @@ class IndustryComparisonService:
                 time.monotonic() + self.batch_cache_seconds,
                 frame.copy(),
             )
+        self._store_frame(key, frame)
         return frame
+
+    def _frame_cache_key(self, query_key: str) -> str:
+        digest = hashlib.sha256(query_key.encode("utf-8")).hexdigest()
+        return f"industry-frame:{self.METHOD}:{digest}"
+
+    def _persistent_frame(
+        self,
+        query_key: str,
+        *,
+        allow_stale: bool = False,
+    ) -> pd.DataFrame | None:
+        if self.database is None:
+            return None
+        payload = self.database.get_cache(
+            self._frame_cache_key(query_key),
+            allow_stale=allow_stale,
+        )
+        if payload is None:
+            return None
+        if allow_stale:
+            age = self._frame_age_seconds(payload)
+            if age is None or age > self.stale_seconds:
+                return None
+        records = payload.get("records")
+        columns = payload.get("columns")
+        if not isinstance(records, list) or not isinstance(columns, list):
+            return None
+        return pd.DataFrame(records, columns=columns)
+
+    def _store_frame(self, query_key: str, frame: pd.DataFrame) -> None:
+        if self.database is None:
+            return
+        records = json.loads(
+            frame.to_json(
+                orient="records",
+                date_format="iso",
+                force_ascii=False,
+            )
+        )
+        self.database.put_cache(
+            self._frame_cache_key(query_key),
+            {
+                "source": "Tushare industry comparison batch",
+                "fetched_at": utc_now(),
+                "columns": [str(column) for column in frame.columns],
+                "records": records,
+            },
+            self.batch_cache_seconds,
+        )
+
+    @staticmethod
+    def _frame_age_seconds(payload: dict[str, Any]) -> float | None:
+        fetched_at = payload.get("fetched_at")
+        if not fetched_at:
+            return None
+        try:
+            fetched = datetime.fromisoformat(
+                str(fetched_at).replace("Z", "+00:00")
+            )
+            if fetched.tzinfo is None:
+                fetched = fetched.replace(tzinfo=timezone.utc)
+            age = datetime.now(timezone.utc) - fetched.astimezone(timezone.utc)
+            return max(0.0, age.total_seconds())
+        except (TypeError, ValueError):
+            return None
 
 
 def _canonical_a_share(symbol: str) -> str:

@@ -9,6 +9,7 @@ import sqlite3
 from typing import Any
 from uuid import uuid4
 
+from app.db_runtime import DatabaseRuntime
 from app.utils import json_dumps, utc_now, write_json
 
 
@@ -17,16 +18,30 @@ class Database:
     SCHEMA_BASELINE_MIGRATION = "0001_schema_baseline"
     MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
-    def __init__(self, path: Path, workspace_root: Path):
+    def __init__(
+        self,
+        path: Path,
+        workspace_root: Path,
+        *,
+        runtime: DatabaseRuntime | None = None,
+    ):
         self.path = Path(path)
         self.workspace_root = Path(workspace_root)
+        self.runtime = runtime or DatabaseRuntime.sqlite(self.path)
 
-    def connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA journal_mode = WAL")
-        return connection
+    @classmethod
+    def from_settings(cls, settings: Any) -> "Database":
+        return cls(
+            settings.database_path,
+            settings.workspace_root,
+            runtime=DatabaseRuntime.from_settings(settings),
+        )
+
+    def connect(self):
+        return self.runtime.connect()
+
+    def transaction(self, *, write: bool = False):
+        return self.runtime.connect(write=write)
 
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -978,6 +993,8 @@ class Database:
                 (self.SCHEMA_BASELINE_MIGRATION, utc_now()),
             )
             self._apply_pending_migrations(connection)
+            self._supersede_duplicate_data_refresh_tasks(connection)
+            self._backfill_watchlist_items_v2(connection)
 
     def _apply_pending_migrations(self, connection: sqlite3.Connection) -> None:
         """Apply forward-only SQL migrations after the legacy baseline schema exists."""
@@ -996,6 +1013,54 @@ class Database:
                 "INSERT INTO schema_migrations(migration_id, applied_at) VALUES (?, ?)",
                 (migration_id, utc_now()),
             )
+
+    @staticmethod
+    def _supersede_duplicate_data_refresh_tasks(
+        connection: sqlite3.Connection,
+    ) -> int:
+        """Keep one equivalent active task and preserve replaced rows for audit."""
+        rows = connection.execute(
+            """
+            SELECT id, task_kind, payload_json, status
+            FROM data_refresh_tasks
+            WHERE status IN ('pending', 'leased', 'retry_wait')
+            ORDER BY task_kind, payload_json,
+                     CASE status WHEN 'leased' THEN 0 ELSE 1 END,
+                     created_at DESC
+            """
+        ).fetchall()
+        seen: set[tuple[str, str]] = set()
+        superseded: list[str] = []
+        for row in rows:
+            identity = (str(row["task_kind"]), str(row["payload_json"]))
+            if identity not in seen:
+                seen.add(identity)
+                continue
+            if row["status"] in {"pending", "retry_wait"}:
+                superseded.append(str(row["id"]))
+        if not superseded:
+            return 0
+        now = utc_now()
+        connection.executemany(
+            """
+            UPDATE data_refresh_tasks
+            SET status = 'failed', last_error_type = 'Superseded',
+                last_error = 'equivalent newer refresh task is active',
+                updated_at = ?, finished_at = ?
+            WHERE id = ? AND status IN ('pending', 'retry_wait')
+            """,
+            [(now, now, task_id) for task_id in superseded],
+        )
+        connection.executemany(
+            """
+            UPDATE data_refresh_task_outbox
+            SET published_at = COALESCE(published_at, ?),
+                last_error = 'superseded before publication'
+            WHERE task_id = ?
+            """,
+            [(now, task_id) for task_id in superseded],
+        )
+        return len(superseded)
 
     @staticmethod
     def _ensure_column(
@@ -1050,6 +1115,64 @@ class Database:
                 source="watchlist_migration",
                 observed_at=str(row["updated_at"] or row["created_at"]),
             )
+
+    @staticmethod
+    def _is_a_share_symbol(symbol: str) -> bool:
+        value = str(symbol or "").upper()
+        return (
+            len(value) == 9
+            and value[:6].isdigit()
+            and value[6:] in {".SS", ".SZ", ".BJ"}
+        )
+
+    def _backfill_watchlist_items_v2(
+        self, connection: sqlite3.Connection
+    ) -> None:
+        rows = connection.execute(
+            "SELECT * FROM watchlist ORDER BY created_at ASC"
+        ).fetchall()
+        for row in rows:
+            self._upsert_watchlist_item_from_legacy(connection, row)
+
+    def _upsert_watchlist_item_from_legacy(
+        self, connection: sqlite3.Connection, row: sqlite3.Row
+    ) -> None:
+        symbol = str(row["symbol"])
+        if not self._is_a_share_symbol(symbol):
+            return
+        reason = str(row["thesis"] or "").strip() or "历史关注记录，待补充关注理由"
+        observed_at = str(row["updated_at"] or row["created_at"] or utc_now())
+        existing = connection.execute(
+            """
+            SELECT id FROM watchlist_items
+            WHERE user_id = ? AND symbol = ?
+            """,
+            (row["user_id"], symbol),
+        ).fetchone()
+        item_id = str(existing["id"]) if existing is not None else str(uuid4())
+        connection.execute(
+            """
+            INSERT INTO watchlist_items(
+                id, user_id, symbol, name, priority, reason,
+                catalyst_condition, invalidation_condition,
+                tracking_frequency, tracking_status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'normal', ?, NULL, NULL, 'weekly',
+                      'active', ?, ?)
+            ON CONFLICT(user_id, symbol) DO UPDATE SET
+                name = COALESCE(excluded.name, watchlist_items.name),
+                reason = excluded.reason,
+                updated_at = excluded.updated_at
+            """,
+            (
+                item_id,
+                row["user_id"],
+                symbol,
+                row["name"],
+                reason,
+                observed_at,
+                observed_at,
+            ),
+        )
 
     def _sync_stock_domain_from_watchlist(
         self,
@@ -1448,6 +1571,7 @@ class Database:
             row = connection.execute(
                 "SELECT * FROM watchlist WHERE user_id = ? AND symbol = ?", (user_id, symbol)
             ).fetchone()
+            self._upsert_watchlist_item_from_legacy(connection, row)
             self._sync_stock_domain_from_watchlist(
                 connection,
                 user_id=user_id,
@@ -1468,6 +1592,215 @@ class Database:
                 "SELECT * FROM watchlist WHERE user_id = ? ORDER BY updated_at DESC", (user_id,)
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def upsert_watchlist_item_v2(
+        self,
+        *,
+        user_id: str,
+        symbol: str,
+        name: str | None,
+        priority: str,
+        reason: str,
+        catalyst_condition: str | None,
+        invalidation_condition: str | None,
+        tracking_frequency: str,
+        tracking_status: str,
+    ) -> dict[str, Any]:
+        now = utc_now()
+        with self.connect() as connection:
+            existing = connection.execute(
+                """
+                SELECT id FROM watchlist_items
+                WHERE user_id = ? AND symbol = ?
+                """,
+                (user_id, symbol),
+            ).fetchone()
+            item_id = str(existing["id"]) if existing is not None else str(uuid4())
+            connection.execute(
+                """
+                INSERT INTO watchlist_items(
+                    id, user_id, symbol, name, priority, reason,
+                    catalyst_condition, invalidation_condition,
+                    tracking_frequency, tracking_status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, symbol) DO UPDATE SET
+                    name = excluded.name,
+                    priority = excluded.priority,
+                    reason = excluded.reason,
+                    catalyst_condition = excluded.catalyst_condition,
+                    invalidation_condition = excluded.invalidation_condition,
+                    tracking_frequency = excluded.tracking_frequency,
+                    tracking_status = excluded.tracking_status,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    item_id,
+                    user_id,
+                    symbol,
+                    name,
+                    priority,
+                    reason,
+                    catalyst_condition,
+                    invalidation_condition,
+                    tracking_frequency,
+                    tracking_status,
+                    now,
+                    now,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO watchlist(
+                    user_id, symbol, name, market, thesis, focus_status,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, 'A股', ?, 'watching', ?, ?)
+                ON CONFLICT(user_id, symbol) DO UPDATE SET
+                    name = excluded.name,
+                    market = 'A股',
+                    thesis = excluded.thesis,
+                    updated_at = excluded.updated_at
+                """,
+                (user_id, symbol, name, reason, now, now),
+            )
+            self._sync_stock_domain_from_watchlist(
+                connection,
+                user_id=user_id,
+                symbol=symbol,
+                name=name,
+                market="A股",
+                thesis=reason,
+                source="watchlist_v2_confirmed",
+                observed_at=now,
+            )
+        self._sync_watchlist_file(user_id)
+        item = self.get_watchlist_item_v2(user_id, symbol)
+        if item is None:
+            raise RuntimeError("关注记录保存失败")
+        return item
+
+    def get_watchlist_item_v2(
+        self, user_id: str, symbol: str
+    ) -> dict[str, Any] | None:
+        items = self.list_watchlist_items_v2(user_id, symbol=symbol)
+        return items[0] if items else None
+
+    def list_watchlist_items_v2(
+        self, user_id: str, *, symbol: str | None = None
+    ) -> list[dict[str, Any]]:
+        where = "wi.user_id = ?"
+        params: list[Any] = [user_id]
+        if symbol is not None:
+            where += " AND wi.symbol = ?"
+            params.append(symbol)
+        with self.connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT wi.*,
+                    COALESCE((
+                        SELECT rc.research_status
+                        FROM research_cases rc
+                        WHERE rc.user_id = wi.user_id AND rc.symbol = wi.symbol
+                        ORDER BY rc.updated_at DESC LIMIT 1
+                    ), 'none') AS research_status,
+                    CASE
+                        WHEN EXISTS(
+                            SELECT 1 FROM positions p
+                            WHERE p.user_id = wi.user_id
+                              AND p.symbol = wi.symbol AND p.status = 'open'
+                        ) THEN 'open'
+                        WHEN EXISTS(
+                            SELECT 1 FROM positions p
+                            WHERE p.user_id = wi.user_id AND p.symbol = wi.symbol
+                        ) THEN 'history'
+                        ELSE 'none'
+                    END AS position_status,
+                    legacy.psychological_price AS legacy_psychological_price,
+                    legacy.purchase_price AS legacy_purchase_price,
+                    legacy.holding_quantity AS legacy_holding_quantity,
+                    legacy.sell_price AS legacy_sell_price
+                FROM watchlist_items wi
+                LEFT JOIN watchlist legacy
+                  ON legacy.user_id = wi.user_id AND legacy.symbol = wi.symbol
+                WHERE {where}
+                ORDER BY wi.updated_at DESC
+                """,
+                tuple(params),
+            ).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            legacy = {
+                "psychological_price": item.pop("legacy_psychological_price"),
+                "purchase_price": item.pop("legacy_purchase_price"),
+                "holding_quantity": item.pop("legacy_holding_quantity"),
+                "sell_price": item.pop("legacy_sell_price"),
+            }
+            item["legacy_position_hint"] = (
+                legacy if any(value not in (None, "") for value in legacy.values()) else None
+            )
+            items.append(item)
+        return items
+
+    def delete_watchlist_item_v2(self, user_id: str, symbol: str) -> bool:
+        now = utc_now()
+        with self.connect() as connection:
+            existing = connection.execute(
+                """
+                SELECT id FROM watchlist_items
+                WHERE user_id = ? AND symbol = ?
+                """,
+                (user_id, symbol),
+            ).fetchone()
+            if existing is None:
+                return False
+            connection.execute(
+                "DELETE FROM watchlist_items WHERE user_id = ? AND symbol = ?",
+                (user_id, symbol),
+            )
+            connection.execute(
+                "DELETE FROM watchlist WHERE user_id = ? AND symbol = ?",
+                (user_id, symbol),
+            )
+            open_position = connection.execute(
+                """
+                SELECT 1 FROM positions
+                WHERE user_id = ? AND symbol = ? AND status = 'open'
+                LIMIT 1
+                """,
+                (user_id, symbol),
+            ).fetchone()
+            workspace = connection.execute(
+                """
+                SELECT * FROM stock_workspaces
+                WHERE user_id = ? AND symbol = ?
+                """,
+                (user_id, symbol),
+            ).fetchone()
+            if workspace is not None:
+                if open_position is not None:
+                    connection.execute(
+                        """
+                        UPDATE stock_workspaces
+                        SET relation_type = 'holding', tracking_status = 'paused',
+                            workflow_status = 'idle', version = version + 1,
+                            updated_at = ?, ended_at = NULL
+                        WHERE id = ?
+                        """,
+                        (now, workspace["id"]),
+                    )
+                else:
+                    connection.execute(
+                        """
+                        UPDATE stock_workspaces
+                        SET relation_type = 'ended', priority = NULL,
+                            tracking_status = 'paused', workflow_status = 'idle',
+                            version = version + 1, updated_at = ?, ended_at = ?
+                        WHERE id = ?
+                        """,
+                        (now, now, workspace["id"]),
+                    )
+        self._sync_watchlist_file(user_id)
+        return True
 
     def list_distinct_watchlist_symbols(
         self, *, exclude_user_id: str | None = None
@@ -2250,6 +2583,7 @@ class Database:
         question: str,
         snapshot: dict[str, Any],
         dimensions: dict[str, Any],
+        workflow: str = "lao_li_diagnosis_v1",
     ) -> dict[str, Any]:
         now = utc_now()
         with self.connect() as connection:
@@ -2257,9 +2591,9 @@ class Database:
                 """
                 INSERT INTO ai_research_runs(
                     run_id, user_id, conversation_id, targets_json, question,
-                    status, detail_status, snapshot_json, dimensions_json,
+                    status, detail_status, snapshot_json, dimensions_json, workflow,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'running', 'idle', ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, 'running', 'idle', ?, ?, ?, ?, ?)
                 """,
                 (
                     run_id,
@@ -2269,6 +2603,7 @@ class Database:
                     question.strip(),
                     json_dumps(snapshot),
                     json_dumps(dimensions),
+                    workflow,
                     now,
                     now,
                 ),
@@ -2287,6 +2622,12 @@ class Database:
         snapshot: dict[str, Any],
         dimensions: dict[str, Any],
         workspace_path: str | Path,
+        max_concurrent_per_user: int | None = None,
+        request_id: str | None = None,
+        trace_id: str | None = None,
+        timeout_seconds: int = 900,
+        budget_limit_usd: float | None = None,
+        workflow: str = "lao_li_diagnosis_v1",
     ) -> tuple[dict[str, Any], bool]:
         """Atomically persist a research run, executable task and outbox record."""
         now = utc_now()
@@ -2314,6 +2655,19 @@ class Database:
                 item["task_id"] = str(task["id"])
                 return item, True
 
+            if max_concurrent_per_user is not None:
+                active = connection.execute(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM research_tasks
+                    WHERE user_id = ?
+                      AND status IN ('pending', 'leased', 'retry_wait')
+                    """,
+                    (user_id,),
+                ).fetchone()
+                if int(active["count"]) >= max(1, max_concurrent_per_user):
+                    raise ValueError("research_concurrency_limit")
+
             run_id = str(uuid4())
             task_id = str(uuid4())
             connection.execute(
@@ -2331,7 +2685,7 @@ class Database:
                             "conversation_id": conversation_id,
                             "targets": targets,
                             "question": question.strip(),
-                            "workflow": "five_dimensions_then_one_synthesis_v1",
+                            "workflow": workflow,
                         }
                     ),
                     str(workspace_path),
@@ -2343,9 +2697,9 @@ class Database:
                 INSERT INTO ai_research_runs(
                     run_id, user_id, conversation_id, targets_json, question,
                     status, execution_status, detail_status, snapshot_json,
-                    dimensions_json, idempotency_key, request_fingerprint,
+                    dimensions_json, idempotency_key, request_fingerprint, workflow,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'running', 'pending', 'idle', ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, 'running', 'pending', 'idle', ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     run_id,
@@ -2357,6 +2711,7 @@ class Database:
                     json_dumps(dimensions),
                     idempotency_key,
                     request_fingerprint,
+                    workflow,
                     now,
                     now,
                 ),
@@ -2365,10 +2720,23 @@ class Database:
                 """
                 INSERT INTO research_tasks(
                     id, run_id, user_id, task_kind, status, payload_json,
-                    available_at, created_at, updated_at
-                ) VALUES (?, ?, ?, 'main', 'pending', '{}', ?, ?, ?)
+                    available_at, request_id, trace_id, timeout_seconds,
+                    budget_limit_usd, created_at, updated_at
+                ) VALUES (?, ?, ?, 'main', 'pending', ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (task_id, run_id, user_id, now, now, now),
+                (
+                    task_id,
+                    run_id,
+                    user_id,
+                    json_dumps({"workflow": workflow}),
+                    now,
+                    request_id,
+                    trace_id,
+                    max(1, timeout_seconds),
+                    budget_limit_usd,
+                    now,
+                    now,
+                ),
             )
             connection.execute(
                 """
@@ -2433,6 +2801,309 @@ class Database:
             ).fetchone()
         return int(row["count"])
 
+    def create_data_refresh_task(
+        self,
+        *,
+        kind: str,
+        idempotency_key: str,
+        payload: dict[str, Any],
+        request_id: str | None = None,
+        trace_id: str | None = None,
+        max_attempts: int = 3,
+    ) -> tuple[dict[str, Any], bool]:
+        if kind not in {"stock_quote", "stock_kline", "industry_score"}:
+            raise ValueError("unsupported_data_refresh_kind")
+        key = idempotency_key.strip()
+        if not key:
+            raise ValueError("data_refresh_idempotency_key_required")
+        now = utc_now()
+        payload_json = json_dumps(payload)
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                """
+                SELECT * FROM data_refresh_tasks
+                WHERE idempotency_key = ?
+                  AND status IN ('pending', 'leased', 'retry_wait')
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (key,),
+            ).fetchone()
+            if existing is not None:
+                return self._data_refresh_task_row(existing), True
+            existing = connection.execute(
+                """
+                SELECT * FROM data_refresh_tasks
+                WHERE task_kind = ? AND payload_json = ?
+                  AND status IN ('pending', 'leased', 'retry_wait')
+                ORDER BY CASE status WHEN 'leased' THEN 0 ELSE 1 END,
+                         created_at DESC
+                LIMIT 1
+                """,
+                (kind, payload_json),
+            ).fetchone()
+            if existing is not None:
+                return self._data_refresh_task_row(existing), True
+            task_id = str(uuid4())
+            connection.execute(
+                """
+                INSERT INTO data_refresh_tasks(
+                    id, task_kind, idempotency_key, status, payload_json,
+                    max_attempts, available_at, request_id, trace_id,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    task_id,
+                    kind,
+                    key,
+                    payload_json,
+                    max(1, int(max_attempts)),
+                    now,
+                    request_id,
+                    trace_id,
+                    now,
+                    now,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO data_refresh_task_outbox(
+                    id, task_id, stream_name, created_at
+                ) VALUES (?, ?, 'qingshu:data-refresh', ?)
+                """,
+                (str(uuid4()), task_id, now),
+            )
+            row = connection.execute(
+                "SELECT * FROM data_refresh_tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return self._data_refresh_task_row(row), False
+
+    def get_data_refresh_task(self, task_id: str) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM data_refresh_tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return self._data_refresh_task_row(row) if row is not None else None
+
+    def list_pending_data_refresh_outbox(
+        self, limit: int = 100
+    ) -> list[dict[str, Any]]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT outbox.id AS outbox_id, outbox.task_id,
+                       outbox.stream_name, outbox.publish_attempt_count
+                FROM data_refresh_task_outbox AS outbox
+                JOIN data_refresh_tasks AS task ON task.id = outbox.task_id
+                WHERE outbox.published_at IS NULL
+                  AND task.status IN ('pending', 'retry_wait')
+                  AND task.available_at <= ?
+                ORDER BY CASE task.task_kind
+                    WHEN 'stock_kline' THEN 0
+                    WHEN 'stock_quote' THEN 1
+                    ELSE 2
+                END, outbox.created_at ASC
+                LIMIT ?
+                """,
+                (utc_now(), max(1, min(int(limit), 1000))),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def mark_data_refresh_outbox_published(self, outbox_id: str) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE data_refresh_task_outbox
+                SET published_at = ?,
+                    publish_attempt_count = publish_attempt_count + 1,
+                    last_error = NULL
+                WHERE id = ? AND published_at IS NULL
+                """,
+                (utc_now(), outbox_id),
+            )
+
+    def record_data_refresh_outbox_failure(
+        self, outbox_id: str, error: str
+    ) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE data_refresh_task_outbox
+                SET publish_attempt_count = publish_attempt_count + 1,
+                    last_error = ?
+                WHERE id = ? AND published_at IS NULL
+                """,
+                (error[:500], outbox_id),
+            )
+
+    def pending_data_refresh_outbox_count(self) -> int:
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT COUNT(*) AS count FROM data_refresh_task_outbox
+                WHERE published_at IS NULL
+                """
+            ).fetchone()
+        return int(row["count"])
+
+    def claim_data_refresh_task(
+        self, task_id: str, worker_id: str, lease_seconds: int = 300
+    ) -> dict[str, Any] | None:
+        now = datetime.now(timezone.utc)
+        now_text = now.isoformat(timespec="seconds")
+        lease_expires_at = (
+            now + timedelta(seconds=max(1, int(lease_seconds)))
+        ).isoformat(timespec="seconds")
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE data_refresh_tasks
+                SET status = 'leased', lease_owner = ?, lease_expires_at = ?,
+                    attempt_count = attempt_count + 1, updated_at = ?
+                WHERE id = ?
+                  AND status IN ('pending', 'retry_wait')
+                  AND available_at <= ?
+                  AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
+                """,
+                (
+                    worker_id,
+                    lease_expires_at,
+                    now_text,
+                    task_id,
+                    now_text,
+                    now_text,
+                ),
+            )
+            if cursor.rowcount != 1:
+                return None
+            row = connection.execute(
+                "SELECT * FROM data_refresh_tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return self._data_refresh_task_row(row)
+
+    def finish_data_refresh_task(
+        self,
+        task_id: str,
+        status: str,
+        error_type: str | None = None,
+        error: str | None = None,
+    ) -> bool:
+        if status not in {"completed", "failed"}:
+            raise ValueError("invalid_data_refresh_terminal_status")
+        now = utc_now()
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE data_refresh_tasks
+                SET status = ?, lease_owner = NULL, lease_expires_at = NULL,
+                    last_error_type = ?, last_error = ?, updated_at = ?,
+                    finished_at = ?
+                WHERE id = ? AND status = 'leased'
+                """,
+                (
+                    status,
+                    error_type,
+                    error[:1000] if error else None,
+                    now,
+                    now,
+                    task_id,
+                ),
+            )
+        return cursor.rowcount == 1
+
+    def retry_data_refresh_task(
+        self,
+        task_id: str,
+        error_type: str,
+        error: str,
+        delay_seconds: int,
+    ) -> bool:
+        available_at = (
+            datetime.now(timezone.utc)
+            + timedelta(seconds=max(0, int(delay_seconds)))
+        ).isoformat(timespec="seconds")
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """
+                SELECT attempt_count, max_attempts FROM data_refresh_tasks
+                WHERE id = ? AND status = 'leased'
+                """,
+                (task_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            final = int(row["attempt_count"]) >= int(row["max_attempts"])
+            status = "failed" if final else "retry_wait"
+            connection.execute(
+                """
+                UPDATE data_refresh_tasks
+                SET status = ?, available_at = ?, lease_owner = NULL,
+                    lease_expires_at = NULL, last_error_type = ?,
+                    last_error = ?, updated_at = ?, finished_at = ?
+                WHERE id = ? AND status = 'leased'
+                """,
+                (
+                    status,
+                    available_at,
+                    error_type,
+                    error[:1000],
+                    now,
+                    now if final else None,
+                    task_id,
+                ),
+            )
+            if not final:
+                connection.execute(
+                    """
+                    UPDATE data_refresh_task_outbox
+                    SET published_at = NULL, last_error = NULL
+                    WHERE task_id = ?
+                    """,
+                    (task_id,),
+                )
+        return True
+
+    def reclaim_expired_data_refresh_tasks(self) -> int:
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            rows = connection.execute(
+                """
+                SELECT id FROM data_refresh_tasks
+                WHERE status = 'leased' AND lease_expires_at <= ?
+                """,
+                (now,),
+            ).fetchall()
+            for row in rows:
+                connection.execute(
+                    """
+                    UPDATE data_refresh_tasks
+                    SET status = 'retry_wait', available_at = ?,
+                        lease_owner = NULL, lease_expires_at = NULL,
+                        last_error_type = 'LeaseExpired',
+                        last_error = 'worker lease expired', updated_at = ?
+                    WHERE id = ? AND status = 'leased'
+                    """,
+                    (now, now, row["id"]),
+                )
+                connection.execute(
+                    """
+                    UPDATE data_refresh_task_outbox SET published_at = NULL
+                    WHERE task_id = ?
+                    """,
+                    (row["id"],),
+                )
+        return len(rows)
+
+    @staticmethod
+    def _data_refresh_task_row(row: sqlite3.Row) -> dict[str, Any]:
+        item = dict(row)
+        item["payload"] = json.loads(item.pop("payload_json") or "{}")
+        return item
+
     def claim_research_task(
         self, task_id: str, worker_id: str, lease_seconds: int = 300
     ) -> dict[str, Any] | None:
@@ -2446,33 +3117,370 @@ class Database:
                 """
                 UPDATE research_tasks
                 SET status = 'leased', lease_owner = ?, lease_expires_at = ?,
-                    attempt_count = attempt_count + 1, updated_at = ?
+                    heartbeat_at = ?, attempt_count = attempt_count + 1,
+                    updated_at = ?
                 WHERE id = ? AND status IN ('pending', 'retry_wait')
                   AND available_at <= ?
                 """,
-                (worker_id, lease_expires_at, now_text, task_id, now_text),
+                (
+                    worker_id,
+                    lease_expires_at,
+                    now_text,
+                    now_text,
+                    task_id,
+                    now_text,
+                ),
             )
             if cursor.rowcount == 0:
                 return None
             row = connection.execute(
                 "SELECT * FROM research_tasks WHERE id = ?", (task_id,)
             ).fetchone()
+            connection.execute(
+                """
+                UPDATE ai_research_runs
+                SET execution_status = 'running',
+                    attempt_count = ?,
+                    started_at = COALESCE(started_at, ?),
+                    next_attempt_at = NULL,
+                    version = version + 1,
+                    updated_at = ?
+                WHERE run_id = ? AND execution_status IN ('pending', 'retry_wait')
+                """,
+                (
+                    int(row["attempt_count"]),
+                    now_text,
+                    now_text,
+                    str(row["run_id"]),
+                ),
+            )
         return self._research_task_row(row)
 
-    def finish_research_task(self, task_id: str, status: str, error: str | None = None) -> None:
+    def finish_research_task(
+        self, task_id: str, status: str, error: str | None = None
+    ) -> bool:
         if status not in {"completed", "failed", "cancelled", "expired"}:
             raise ValueError("invalid terminal research task status")
         now = utc_now()
         with self.connect() as connection:
-            connection.execute(
+            cursor = connection.execute(
                 """
                 UPDATE research_tasks
                 SET status = ?, lease_owner = NULL, lease_expires_at = NULL,
-                    last_error = ?, updated_at = ?, finished_at = ?
+                    last_error = ?, last_error_type = ?, updated_at = ?,
+                    finished_at = ?
                 WHERE id = ? AND status = 'leased'
                 """,
-                (status, error[:240] if error else None, now, now, task_id),
+                (
+                    status,
+                    error[:240] if error else None,
+                    error.split(":", 1)[0][:80] if error else None,
+                    now,
+                    now,
+                    task_id,
+                ),
             )
+            if cursor.rowcount == 0:
+                return False
+            task = connection.execute(
+                "SELECT run_id FROM research_tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+            legacy_status = status if status in {"completed", "failed"} else None
+            assignments = [
+                "execution_status = ?",
+                "version = version + 1",
+                "updated_at = ?",
+                "finished_at = ?",
+            ]
+            values: list[Any] = [status, now, now]
+            if legacy_status is not None:
+                assignments.extend(("status = ?", "error = ?"))
+                values.extend((legacy_status, error[:240] if error else None))
+            values.append(str(task["run_id"]))
+            connection.execute(
+                f"""
+                UPDATE ai_research_runs
+                SET {", ".join(assignments)}
+                WHERE run_id = ? AND execution_status NOT IN
+                    ('completed', 'failed', 'cancelled', 'expired')
+                """,
+                values,
+            )
+        return True
+
+    def retry_research_task(
+        self, task_id: str, error: str, delay_seconds: int
+    ) -> str | None:
+        now = datetime.now(timezone.utc)
+        now_text = now.isoformat(timespec="seconds")
+        available_at = (now + timedelta(seconds=max(0, delay_seconds))).isoformat(
+            timespec="seconds"
+        )
+        with self.connect() as connection:
+            task = connection.execute(
+                """
+                SELECT run_id, attempt_count, max_attempts
+                FROM research_tasks
+                WHERE id = ? AND status = 'leased'
+                """,
+                (task_id,),
+            ).fetchone()
+            if task is None:
+                return None
+            exhausted = int(task["attempt_count"]) >= int(task["max_attempts"])
+            if exhausted:
+                connection.execute(
+                    """
+                    UPDATE research_tasks
+                    SET status = 'failed', lease_owner = NULL,
+                        lease_expires_at = NULL, last_error = ?,
+                        last_error_type = 'recoverable_exhausted',
+                        updated_at = ?, finished_at = ?
+                    WHERE id = ? AND status = 'leased'
+                    """,
+                    (error[:240], now_text, now_text, task_id),
+                )
+                connection.execute(
+                    """
+                    UPDATE ai_research_runs
+                    SET status = 'failed', execution_status = 'failed',
+                        error = ?, version = version + 1, updated_at = ?,
+                        finished_at = ?
+                    WHERE run_id = ? AND execution_status NOT IN
+                        ('completed', 'failed', 'cancelled', 'expired')
+                    """,
+                    (error[:240], now_text, now_text, str(task["run_id"])),
+                )
+                return "failed"
+            connection.execute(
+                """
+                UPDATE research_tasks
+                SET status = 'retry_wait', lease_owner = NULL,
+                    lease_expires_at = NULL, last_error = ?,
+                    last_error_type = 'recoverable', available_at = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'leased'
+                """,
+                (error[:240], available_at, now_text, task_id),
+            )
+            connection.execute(
+                """
+                UPDATE research_task_outbox
+                SET published_at = NULL, last_error = NULL
+                WHERE task_id = ?
+                """,
+                (task_id,),
+            )
+            connection.execute(
+                """
+                UPDATE ai_research_runs
+                SET execution_status = 'retry_wait', next_attempt_at = ?,
+                    error = ?, version = version + 1, updated_at = ?
+                WHERE run_id = ? AND execution_status NOT IN
+                    ('completed', 'failed', 'cancelled', 'expired')
+                """,
+                (available_at, error[:240], now_text, str(task["run_id"])),
+            )
+        return "retry_wait"
+
+    def reclaim_expired_research_tasks(self) -> int:
+        now = utc_now()
+        reclaimed = 0
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, run_id, attempt_count, max_attempts
+                FROM research_tasks
+                WHERE status = 'leased' AND lease_expires_at <= ?
+                """,
+                (now,),
+            ).fetchall()
+            for row in rows:
+                exhausted = int(row["attempt_count"]) >= int(row["max_attempts"])
+                next_status = "failed" if exhausted else "retry_wait"
+                connection.execute(
+                    """
+                    UPDATE research_tasks
+                    SET status = ?, lease_owner = NULL, lease_expires_at = NULL,
+                        last_error = 'worker lease expired', available_at = ?,
+                        updated_at = ?, finished_at = ?
+                    WHERE id = ? AND status = 'leased' AND lease_expires_at <= ?
+                    """,
+                    (
+                        next_status,
+                        now,
+                        now,
+                        now if exhausted else None,
+                        str(row["id"]),
+                        now,
+                    ),
+                )
+                if not exhausted:
+                    connection.execute(
+                        """
+                        UPDATE research_task_outbox
+                        SET published_at = NULL, last_error = NULL
+                        WHERE task_id = ?
+                        """,
+                        (str(row["id"]),),
+                    )
+                connection.execute(
+                    """
+                    UPDATE ai_research_runs
+                    SET execution_status = ?, next_attempt_at = ?,
+                        error = 'worker lease expired', version = version + 1,
+                        updated_at = ?, finished_at = ?
+                    WHERE run_id = ? AND execution_status NOT IN
+                        ('completed', 'failed', 'cancelled', 'expired')
+                    """,
+                    (
+                        next_status,
+                        None if exhausted else now,
+                        now,
+                        now if exhausted else None,
+                        str(row["run_id"]),
+                    ),
+                )
+                reclaimed += 1
+        return reclaimed
+
+    def expire_timed_out_research_tasks(self) -> int:
+        now = utc_now()
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, run_id
+                FROM research_tasks
+                WHERE status IN ('pending', 'leased', 'retry_wait')
+                  AND julianday(created_at) + (timeout_seconds / 86400.0)
+                      <= julianday(?)
+                """,
+                (now,),
+            ).fetchall()
+            for row in rows:
+                connection.execute(
+                    """
+                    UPDATE research_tasks
+                    SET status = 'expired', lease_owner = NULL,
+                        lease_expires_at = NULL, last_error = 'task timeout',
+                        last_error_type = 'timeout', updated_at = ?,
+                        finished_at = ?
+                    WHERE id = ? AND status IN ('pending', 'leased', 'retry_wait')
+                    """,
+                    (now, now, str(row["id"])),
+                )
+                connection.execute(
+                    """
+                    UPDATE ai_research_runs
+                    SET execution_status = 'expired', error = 'task timeout',
+                        version = version + 1, updated_at = ?, finished_at = ?
+                    WHERE run_id = ? AND execution_status NOT IN
+                        ('completed', 'failed', 'cancelled', 'expired')
+                    """,
+                    (now, now, str(row["run_id"])),
+                )
+        return len(rows)
+
+    def heartbeat_research_task(
+        self, task_id: str, worker_id: str, lease_seconds: int = 300
+    ) -> bool:
+        now = datetime.now(timezone.utc)
+        now_text = now.isoformat(timespec="seconds")
+        lease_expires_at = (now + timedelta(seconds=lease_seconds)).isoformat(
+            timespec="seconds"
+        )
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE research_tasks
+                SET heartbeat_at = ?, lease_expires_at = ?, updated_at = ?
+                WHERE id = ? AND status = 'leased' AND lease_owner = ?
+                """,
+                (now_text, lease_expires_at, now_text, task_id, worker_id),
+            )
+        return cursor.rowcount == 1
+
+    def request_ai_research_cancellation(
+        self, user_id: str, run_id: str
+    ) -> dict[str, Any] | None:
+        now = utc_now()
+        with self.connect() as connection:
+            run = connection.execute(
+                """
+                SELECT execution_status
+                FROM ai_research_runs
+                WHERE run_id = ? AND user_id = ?
+                """,
+                (run_id, user_id),
+            ).fetchone()
+            if run is None:
+                return None
+            if str(run["execution_status"]) in {
+                "completed",
+                "failed",
+                "cancelled",
+                "expired",
+            }:
+                return self.get_ai_research_run(user_id, run_id)
+            task = connection.execute(
+                "SELECT status FROM research_tasks WHERE run_id = ?", (run_id,)
+            ).fetchone()
+            cancel_immediately = task is not None and str(task["status"]) in {
+                "pending",
+                "retry_wait",
+            }
+            connection.execute(
+                """
+                UPDATE ai_research_runs
+                SET cancel_requested_at = ?,
+                    execution_status = CASE
+                        WHEN ? THEN 'cancelled'
+                        ELSE execution_status
+                    END,
+                    finished_at = CASE WHEN ? THEN ? ELSE finished_at END,
+                    version = version + 1,
+                    updated_at = ?
+                WHERE run_id = ? AND user_id = ?
+                """,
+                (
+                    now,
+                    cancel_immediately,
+                    cancel_immediately,
+                    now,
+                    now,
+                    run_id,
+                    user_id,
+                ),
+            )
+            if cancel_immediately:
+                connection.execute(
+                    """
+                    UPDATE research_tasks
+                    SET status = 'cancelled', updated_at = ?, finished_at = ?
+                    WHERE run_id = ? AND status IN ('pending', 'retry_wait')
+                    """,
+                    (now, now, run_id),
+                )
+        return self.get_ai_research_run(user_id, run_id)
+
+    def is_research_task_cancel_requested(self, task_id: str) -> bool:
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT run.cancel_requested_at, run.execution_status
+                FROM research_tasks AS task
+                JOIN ai_research_runs AS run ON run.run_id = task.run_id
+                WHERE task.id = ?
+                """,
+                (task_id,),
+            ).fetchone()
+        return bool(
+            row
+            and (
+                row["cancel_requested_at"] is not None
+                or str(row["execution_status"]) == "cancelled"
+            )
+        )
 
     def get_research_task(self, task_id: str) -> dict[str, Any] | None:
         with self.connect() as connection:
@@ -2537,27 +3545,37 @@ class Database:
         with self.connect() as connection:
             row = connection.execute(
                 """
-                SELECT * FROM ai_research_runs
-                WHERE run_id = ? AND user_id = ?
+                SELECT run.*, task.id AS task_id
+                FROM ai_research_runs AS run
+                LEFT JOIN research_tasks AS task ON task.run_id = run.run_id
+                WHERE run.run_id = ? AND run.user_id = ?
                 """,
                 (run_id, user_id),
             ).fetchone()
         return self._ai_research_row(row)
 
     def latest_ai_research_run(
-        self, user_id: str, conversation_id: str | None = None
+        self,
+        user_id: str,
+        conversation_id: str | None = None,
+        workflow: str | None = None,
     ) -> dict[str, Any] | None:
         where = "user_id = ?"
         params: list[Any] = [user_id]
         if conversation_id:
             where += " AND conversation_id = ?"
             params.append(conversation_id)
+        if workflow:
+            where += " AND workflow = ?"
+            params.append(workflow)
         with self.connect() as connection:
             row = connection.execute(
                 f"""
-                SELECT * FROM ai_research_runs
-                WHERE {where}
-                ORDER BY created_at DESC, rowid DESC
+                SELECT run.*, task.id AS task_id
+                FROM ai_research_runs AS run
+                LEFT JOIN research_tasks AS task ON task.run_id = run.run_id
+                WHERE {where.replace("user_id", "run.user_id").replace("conversation_id", "run.conversation_id")}
+                ORDER BY run.created_at DESC, run.rowid DESC
                 LIMIT 1
                 """,
                 params,
@@ -2594,16 +3612,46 @@ class Database:
             assignments.append("finished_at = ?")
             values.append(utc_now())
         values.extend((run_id, user_id))
+        terminal_guard = (
+            " AND execution_status NOT IN ('cancelled', 'expired')"
+            if status in {"completed", "failed"}
+            else ""
+        )
         with self.connect() as connection:
             cursor = connection.execute(
                 f"""
                 UPDATE ai_research_runs SET {", ".join(assignments)}
-                WHERE run_id = ? AND user_id = ?
+                WHERE run_id = ? AND user_id = ?{terminal_guard}
                 """,
                 values,
             )
         if cursor.rowcount == 0:
             return None
+        return self.get_ai_research_run(user_id, run_id)
+
+    def update_ai_research_snapshot(
+        self,
+        *,
+        user_id: str,
+        run_id: str,
+        snapshot: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE ai_research_runs
+                SET snapshot_json = ?, version = version + 1, updated_at = ?
+                WHERE run_id = ? AND user_id = ?
+                  AND execution_status = 'running'
+                  AND snapshot_json = '{}'
+                """,
+                (json_dumps(snapshot), utc_now(), run_id, user_id),
+            )
+        if cursor.rowcount == 0:
+            current = self.get_ai_research_run(user_id, run_id)
+            if current is None or not (current.get("snapshot") or {}).get("items"):
+                return None
+            return current
         return self.get_ai_research_run(user_id, run_id)
 
     @staticmethod
@@ -2617,6 +3665,356 @@ class Database:
         item["snapshot"] = json.loads(item.pop("snapshot_json") or "{}")
         item["dimensions"] = json.loads(item.pop("dimensions_json") or "{}")
         return item
+
+    def create_position(
+        self,
+        *,
+        user_id: str,
+        symbol: str,
+        name: str | None,
+        account_type: str,
+        quantity: str,
+        cost_price: str,
+        current_price: str | None,
+        status: str,
+        data_as_of: str | None,
+    ) -> dict[str, Any]:
+        position_id = str(uuid4())
+        now = utc_now()
+        with self.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO positions(
+                    id, user_id, symbol, name, account_type, status, quantity,
+                    cost_price, current_price, data_as_of, opened_at, created_at,
+                    updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    position_id,
+                    user_id,
+                    symbol,
+                    name,
+                    account_type,
+                    status,
+                    quantity,
+                    cost_price,
+                    current_price,
+                    data_as_of,
+                    now,
+                    now,
+                    now,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM positions WHERE id = ? AND user_id = ?",
+                (position_id, user_id),
+            ).fetchone()
+        return dict(row)  # type: ignore[arg-type]
+
+    def get_position(
+        self, user_id: str, position_id: str
+    ) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            return self._row(
+                connection.execute(
+                    "SELECT * FROM positions WHERE id = ? AND user_id = ?",
+                    (position_id, user_id),
+                ).fetchone()
+            )
+
+    def get_trade_by_idempotency(
+        self, user_id: str, idempotency_key: str
+    ) -> dict[str, Any] | None:
+        with self.connect() as connection:
+            return self._row(
+                connection.execute(
+                    """
+                    SELECT * FROM trades
+                    WHERE user_id = ? AND idempotency_key = ?
+                    """,
+                    (user_id, idempotency_key),
+                ).fetchone()
+            )
+
+    def create_position_with_initial_trade(
+        self,
+        *,
+        user_id: str,
+        symbol: str,
+        name: str | None,
+        account_type: str,
+        quantity: str,
+        price: str,
+        fee: str,
+        executed_at: str,
+        current_price: str | None,
+        data_as_of: str | None,
+        idempotency_key: str,
+        request_fingerprint: str,
+        method_version: str,
+    ) -> dict[str, Any]:
+        now = utc_now()
+        with self.connect() as connection:
+            existing = connection.execute(
+                """
+                SELECT * FROM trades
+                WHERE user_id = ? AND idempotency_key = ?
+                """,
+                (user_id, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                if existing["request_fingerprint"] != request_fingerprint:
+                    return {"status": "idempotency_conflict"}
+                position = connection.execute(
+                    "SELECT * FROM positions WHERE id = ? AND user_id = ?",
+                    (existing["position_id"], user_id),
+                ).fetchone()
+                return {
+                    "status": "reused",
+                    "position": dict(position),
+                    "trade": dict(existing),
+                }
+
+            position_id = str(uuid4())
+            trade_id = str(uuid4())
+            connection.execute(
+                """
+                INSERT INTO positions(
+                    id, user_id, symbol, name, account_type, status, quantity,
+                    cost_price, current_price, data_as_of, opened_at, created_at,
+                    updated_at, version, method_version
+                ) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                """,
+                (
+                    position_id,
+                    user_id,
+                    symbol,
+                    name,
+                    account_type,
+                    quantity,
+                    price,
+                    current_price,
+                    data_as_of,
+                    executed_at,
+                    now,
+                    now,
+                    method_version,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO trades(
+                    id, user_id, position_id, symbol, side, status, executed_at,
+                    price, quantity, fee, realized_pnl, created_at,
+                    idempotency_key, request_fingerprint, position_closed
+                ) VALUES (?, ?, ?, ?, 'buy', 'executed', ?, ?, ?, ?, NULL, ?,
+                          ?, ?, 0)
+                """,
+                (
+                    trade_id,
+                    user_id,
+                    position_id,
+                    symbol,
+                    executed_at,
+                    price,
+                    quantity,
+                    fee,
+                    now,
+                    idempotency_key,
+                    request_fingerprint,
+                ),
+            )
+            position = connection.execute(
+                "SELECT * FROM positions WHERE id = ?", (position_id,)
+            ).fetchone()
+            trade = connection.execute(
+                "SELECT * FROM trades WHERE id = ?", (trade_id,)
+            ).fetchone()
+        return {
+            "status": "created",
+            "position": dict(position),
+            "trade": dict(trade),
+        }
+
+    def append_position_trade_cas(
+        self,
+        *,
+        user_id: str,
+        position_id: str,
+        symbol: str,
+        side: str,
+        quantity: str,
+        price: str,
+        fee: str,
+        realized_pnl: str | None,
+        executed_at: str,
+        idempotency_key: str,
+        request_fingerprint: str,
+        base_version: int,
+        new_quantity: str,
+        new_cost_price: str,
+        position_closed: bool,
+    ) -> dict[str, Any]:
+        now = utc_now()
+        with self.connect() as connection:
+            existing = connection.execute(
+                """
+                SELECT * FROM trades
+                WHERE user_id = ? AND idempotency_key = ?
+                """,
+                (user_id, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                if existing["request_fingerprint"] != request_fingerprint:
+                    return {"status": "idempotency_conflict"}
+                position = connection.execute(
+                    "SELECT * FROM positions WHERE id = ? AND user_id = ?",
+                    (existing["position_id"], user_id),
+                ).fetchone()
+                return {
+                    "status": "reused",
+                    "position": dict(position),
+                    "trade": dict(existing),
+                }
+
+            current = connection.execute(
+                """
+                SELECT * FROM positions
+                WHERE id = ? AND user_id = ?
+                """,
+                (position_id, user_id),
+            ).fetchone()
+            if current is None:
+                return {"status": "not_found"}
+            if int(current["version"]) != int(base_version) or current["status"] != "open":
+                return {"status": "version_conflict"}
+
+            cursor = connection.execute(
+                """
+                UPDATE positions
+                SET quantity = ?, cost_price = ?,
+                    status = ?, closed_at = ?, version = version + 1,
+                    updated_at = ?
+                WHERE id = ? AND user_id = ? AND version = ? AND status = 'open'
+                """,
+                (
+                    new_quantity,
+                    new_cost_price,
+                    "closed" if position_closed else "open",
+                    executed_at if position_closed else None,
+                    now,
+                    position_id,
+                    user_id,
+                    base_version,
+                ),
+            )
+            if cursor.rowcount != 1:
+                return {"status": "version_conflict"}
+
+            trade_id = str(uuid4())
+            connection.execute(
+                """
+                INSERT INTO trades(
+                    id, user_id, position_id, symbol, side, status, executed_at,
+                    price, quantity, fee, realized_pnl, created_at,
+                    idempotency_key, request_fingerprint, position_closed
+                ) VALUES (?, ?, ?, ?, ?, 'executed', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    trade_id,
+                    user_id,
+                    position_id,
+                    symbol,
+                    side,
+                    executed_at,
+                    price,
+                    quantity,
+                    fee,
+                    realized_pnl,
+                    now,
+                    idempotency_key,
+                    request_fingerprint,
+                    1 if position_closed else 0,
+                ),
+            )
+            position = connection.execute(
+                "SELECT * FROM positions WHERE id = ?", (position_id,)
+            ).fetchone()
+            trade = connection.execute(
+                "SELECT * FROM trades WHERE id = ?", (trade_id,)
+            ).fetchone()
+        return {
+            "status": "created",
+            "position": dict(position),
+            "trade": dict(trade),
+        }
+
+    def create_trade(
+        self,
+        *,
+        user_id: str,
+        position_id: str | None,
+        symbol: str,
+        side: str,
+        executed_at: str,
+        price: str,
+        quantity: str,
+        fee: str,
+        realized_pnl: str | None,
+    ) -> dict[str, Any]:
+        trade_id = str(uuid4())
+        with self.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO trades(
+                    id, user_id, position_id, symbol, side, status, executed_at,
+                    price, quantity, fee, realized_pnl, created_at
+                ) VALUES (?, ?, ?, ?, ?, 'executed', ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    trade_id,
+                    user_id,
+                    position_id,
+                    symbol,
+                    side,
+                    executed_at,
+                    price,
+                    quantity,
+                    fee,
+                    realized_pnl,
+                    utc_now(),
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM trades WHERE id = ? AND user_id = ?",
+                (trade_id, user_id),
+            ).fetchone()
+        return dict(row)  # type: ignore[arg-type]
+
+    def list_positions(self, user_id: str) -> list[dict[str, Any]]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM positions
+                WHERE user_id = ?
+                ORDER BY updated_at DESC
+                """,
+                (user_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_trades(self, user_id: str) -> list[dict[str, Any]]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM trades
+                WHERE user_id = ? AND status = 'executed'
+                ORDER BY executed_at DESC
+                """,
+                (user_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def list_user_runs(
         self, user_id: str, limit: int = 500
@@ -2639,6 +4037,158 @@ class Database:
                 item[key.removesuffix("_json")] = json.loads(raw) if raw else None
             items.append(item)
         return items
+
+    def get_profile_workbench_snapshot(
+        self, user_id: str, recent_limit: int = 5
+    ) -> dict[str, Any]:
+        limit = max(1, min(int(recent_limit), 10))
+        with self.connect() as connection:
+            counts = connection.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM watchlist
+                        WHERE user_id = ?
+                          AND (symbol LIKE '%.SH' OR symbol LIKE '%.SZ'
+                               OR symbol LIKE '%.BJ')) AS watchlist_count,
+                    (SELECT COUNT(*) FROM ai_research_runs WHERE user_id = ?) AS research_total,
+                    (SELECT COUNT(*) FROM ai_research_runs
+                        WHERE user_id = ? AND execution_status IN
+                            ('pending', 'running', 'retry_wait')) AS research_running,
+                    (SELECT COUNT(*) FROM positions
+                        WHERE user_id = ? AND status = 'open') AS position_count,
+                    (SELECT COUNT(*) FROM trades
+                        WHERE user_id = ? AND status = 'executed') AS trade_count
+                """,
+                (user_id, user_id, user_id, user_id, user_id),
+            ).fetchone()
+            todo_rows = connection.execute(
+                """
+                SELECT run.run_id, run.question, run.targets_json,
+                    run.execution_status, run.updated_at, task.status AS task_status
+                FROM ai_research_runs AS run
+                LEFT JOIN research_tasks AS task ON task.run_id = run.run_id
+                WHERE run.user_id = ?
+                  AND run.execution_status IN
+                      ('pending', 'running', 'retry_wait', 'failed')
+                ORDER BY
+                    CASE run.execution_status
+                        WHEN 'failed' THEN 0
+                        WHEN 'retry_wait' THEN 1
+                        WHEN 'running' THEN 2
+                        ELSE 3
+                    END,
+                    run.updated_at DESC
+                LIMIT ?
+                """,
+                (user_id, limit),
+            ).fetchall()
+            research_rows = connection.execute(
+                """
+                SELECT run.run_id, run.question, run.targets_json,
+                    run.execution_status, run.updated_at, task.status AS task_status
+                FROM ai_research_runs AS run
+                LEFT JOIN research_tasks AS task ON task.run_id = run.run_id
+                WHERE run.user_id = ?
+                ORDER BY run.updated_at DESC, run.rowid DESC
+                LIMIT ?
+                """,
+                (user_id, limit),
+            ).fetchall()
+            watchlist_rows = connection.execute(
+                """
+                SELECT symbol, name, thesis, focus_status, updated_at
+                FROM watchlist
+                WHERE user_id = ?
+                  AND (symbol LIKE '%.SH' OR symbol LIKE '%.SZ'
+                       OR symbol LIKE '%.BJ')
+                ORDER BY updated_at DESC
+                LIMIT ?
+                """,
+                (user_id, limit),
+            ).fetchall()
+
+        def research_item(row: sqlite3.Row) -> dict[str, Any]:
+            targets = json.loads(row["targets_json"] or "[]")
+            target = targets[0] if targets else {}
+            return {
+                "run_id": str(row["run_id"]),
+                "symbol": target.get("symbol"),
+                "name": target.get("name"),
+                "question": str(row["question"]),
+                "status": str(row["execution_status"]),
+                "task_status": row["task_status"],
+                "updated_at": str(row["updated_at"]),
+                "href": "#research",
+            }
+
+        todos = []
+        for row in todo_rows:
+            item = research_item(row)
+            failed = item["status"] == "failed"
+            todos.append(
+                {
+                    **item,
+                    "kind": "research_failed" if failed else "research_running",
+                    "title": "研究失败，等待处理" if failed else "研究任务进行中",
+                    "status_label": "需要重试" if failed else "进行中",
+                }
+            )
+        watchlist_count = int(counts["watchlist_count"])
+        research_total = int(counts["research_total"])
+        research_running = int(counts["research_running"])
+        position_count = int(counts["position_count"])
+        trade_count = int(counts["trade_count"])
+        return {
+            "generated_at": utc_now(),
+            "summary": {
+                "pending_count": len(todos),
+                "watchlist_count": watchlist_count,
+                "research_total": research_total,
+                "research_running": research_running,
+                "position_count": position_count,
+                "trade_count": trade_count,
+                "review_pending_count": None,
+            },
+            "todos": todos,
+            "recent_research": [research_item(row) for row in research_rows],
+            "recent_watchlist": [
+                {
+                    "symbol": str(row["symbol"]),
+                    "name": row["name"],
+                    "reason": row["thesis"],
+                    "status": str(row["focus_status"]),
+                    "updated_at": str(row["updated_at"]),
+                    "href": "#watch",
+                }
+                for row in watchlist_rows
+            ],
+            "lifecycle": [
+                {
+                    "key": "watch",
+                    "label": "关注",
+                    "count": watchlist_count,
+                    "href": "#watch",
+                },
+                {
+                    "key": "research",
+                    "label": "研究",
+                    "count": research_total,
+                    "href": "#research",
+                },
+                {
+                    "key": "position",
+                    "label": "持仓",
+                    "count": position_count,
+                    "href": "#review",
+                },
+                {
+                    "key": "review",
+                    "label": "复盘",
+                    "count": trade_count,
+                    "href": "#review",
+                },
+            ],
+        }
 
     def save_conversation_quality_snapshot(
         self,
@@ -4078,10 +5628,36 @@ class Database:
             item["evidence"] = json.loads(item.pop("evidence_json"))
         return item
 
-    def save_valuation_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
-        snapshot_id = str(uuid4())
+    def save_valuation_snapshots(self, snapshots: list[dict[str, Any]]) -> int:
+        rows = [
+            (
+                str(uuid4()),
+                snapshot["symbol"],
+                snapshot["name"],
+                snapshot.get("currency") or "CNY",
+                snapshot.get("price"),
+                snapshot.get("previous_close"),
+                snapshot.get("pct_change"),
+                snapshot.get("turnover_rate_pct"),
+                snapshot.get("pe_ttm"),
+                snapshot.get("pe_dynamic"),
+                snapshot.get("pe_static"),
+                snapshot.get("pb"),
+                snapshot.get("float_market_cap"),
+                snapshot.get("total_market_cap"),
+                snapshot["market_timestamp"],
+                snapshot["source"],
+                snapshot["source_url"],
+                snapshot.get("field_mapping") or "unknown",
+                json_dumps(snapshot.get("warnings", [])),
+                snapshot.get("fetched_at") or utc_now(),
+            )
+            for snapshot in snapshots
+        ]
+        if not rows:
+            return 0
         with self.connect() as connection:
-            connection.execute(
+            connection.executemany(
                 """
                 INSERT INTO valuation_snapshots(
                     id, symbol, name, currency, price, previous_close, pct_change,
@@ -4107,29 +5683,12 @@ class Database:
                     warnings_json = excluded.warnings_json,
                     fetched_at = excluded.fetched_at
                 """,
-                (
-                    snapshot_id,
-                    snapshot["symbol"],
-                    snapshot["name"],
-                    snapshot.get("currency") or "CNY",
-                    snapshot.get("price"),
-                    snapshot.get("previous_close"),
-                    snapshot.get("pct_change"),
-                    snapshot.get("turnover_rate_pct"),
-                    snapshot.get("pe_ttm"),
-                    snapshot.get("pe_dynamic"),
-                    snapshot.get("pe_static"),
-                    snapshot.get("pb"),
-                    snapshot.get("float_market_cap"),
-                    snapshot.get("total_market_cap"),
-                    snapshot["market_timestamp"],
-                    snapshot["source"],
-                    snapshot["source_url"],
-                    snapshot.get("field_mapping") or "unknown",
-                    json_dumps(snapshot.get("warnings", [])),
-                    snapshot.get("fetched_at") or utc_now(),
-                ),
+                rows,
             )
+        return len(rows)
+
+    def save_valuation_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
+        self.save_valuation_snapshots([snapshot])
         return self.latest_valuation_snapshot(snapshot["symbol"])  # type: ignore[return-value]
 
     def latest_valuation_snapshot(self, symbol: str) -> dict[str, Any] | None:

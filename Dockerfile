@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     QINGSHU_DATA_DIR=/data \
-    HERMES_ENABLED=false
+    HERMES_ENABLED=false \
+    PATH=/app/.venv/bin:$PATH
 
 WORKDIR /app
 
@@ -13,12 +14,16 @@ RUN groupadd --system qingshu \
     && mkdir -p /data \
     && chown -R qingshu:qingshu /app /data
 
-COPY pyproject.toml ./
-COPY app ./app
-RUN pip install --no-cache-dir .
+COPY pyproject.toml uv.lock ./
+RUN pip install --no-cache-dir uv==0.8.24 \
+    && uv sync --frozen --no-dev --no-install-project
 
+COPY app ./app
 COPY scripts ./scripts
-RUN chown -R qingshu:qingshu /app
+COPY ["lao-li-trader-perspective(1)", "./lao-li-trader-perspective(1)"]
+COPY ["tacily-ai搜索", "./tacily-ai搜索"]
+RUN uv sync --frozen --no-dev \
+    && chown -R qingshu:qingshu /app
 
 USER qingshu
 
